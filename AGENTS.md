@@ -1,3 +1,31 @@
+﻿# Engineering instructions
+
+## Product constraints
+- This application is for FPCT Ararat City Church only.
+- Do not implement multi-tenancy, tenant resolution, workspace switching, or church_id columns.
+- The application should be easy to clone into a separate, independent installation for another church.
+- Initial scope is a premium public website and maintainable content workflows, not a full church ERP.
+- Support English (en) and Kiswahili (sw) from the beginning.
+
+## Architecture
+- Use Clean Architecture within a modular monolith.
+- Domain: pure business concepts and invariants.
+- Application: use cases and ports.
+- Infrastructure: database, storage, email, and external-service adapters.
+- Presentation: Next.js routes, server components, forms, and UI.
+- Next.js route handlers must remain thin.
+- Keep dependency wiring in src/composition.
+- Domain and application modules must not import framework or infrastructure packages.
+
+## Quality
+- TypeScript strict mode.
+- Validate external input at boundaries.
+- Never trust client-supplied authorization or ownership.
+- No fake production data or invented church information.
+- Add automated tests for business rules and critical workflows.
+- Follow accessible semantic HTML and WCAG 2.2 AA practices.
+- Keep secrets server-side and out of source control.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

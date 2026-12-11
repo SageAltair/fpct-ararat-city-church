@@ -897,3 +897,19 @@ body { background: #fff; color: var(--ink); }
   .scripture-list-context { display: none; }
   .scripture-list-copy h3 { font-size: 23px; }
 }
+
+/* Mobile portrait photography: preserve full faces and natural framing. */
+@media (max-width: 680px) {
+  .intro-image {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+  }
+
+  .intro-image img {
+    object-fit: contain;
+    object-position: center top;
+  }
+}

@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
  const s=await auth.api.getSession({headers:await headers()});
  if(!s)return NextResponse.json({error:"Authentication required."},{status:401});
  if(!(await hasPermission(s.user.id,"ministries",["read"])))return NextResponse.json({error:"You cannot view ministries."},{status:403});
- return NextResponse.json({ministries:await listMinistries(req.nextUrl.searchParams.get("q")??"")});
+ return NextResponse.json({ministries:await listMinistries(req.nextUrl.searchParams.get("q")??"",s.user.role==="ministry_leader"?s.user.id:undefined)});
 }
 export async function POST(req: NextRequest) {
  const s=await auth.api.getSession({headers:await headers()});

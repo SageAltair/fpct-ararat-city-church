@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test:authorization": "tsx scripts/test-role-permissions.ts",
     "db:auth:migrate": "tsx scripts/migrate-auth.ts",
     "db:migrate:church": "tsx scripts/migrate-church.ts",
     "db:seed:content": "tsx scripts/seed-featured-publications.ts",

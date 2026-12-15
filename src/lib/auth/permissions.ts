@@ -5,9 +5,9 @@ const churchStatements = {
   ...defaultStatements,
   dashboard: ["read"],
   members: ["read", "create", "update", "delete", "export", "read_own", "update_own"],
-  visitors: ["read", "create", "update", "delete", "convert"],
+  visitors: ["read", "create", "update", "delete", "convert", "export"],
   attendance: ["read", "record", "update", "export"],
-  ministries: ["read", "create", "update", "delete", "manage_teams"],
+  ministries: ["read", "create", "update", "delete", "manage_teams", "export"],
   events: ["read", "create", "update", "delete", "manage_registrations"],
   sermons: ["read", "create", "update", "delete", "publish"],
   media: ["read", "upload", "update", "delete"],
@@ -28,8 +28,8 @@ const churchStatements = {
 export const accessControl = createAccessControl(churchStatements);
 const fullChurchPermissions = {
   dashboard:["read"], members:["read","create","update","delete","export","read_own","update_own"],
-  visitors:["read","create","update","delete","convert"], attendance:["read","record","update","export"],
-  ministries:["read","create","update","delete","manage_teams"], events:["read","create","update","delete","manage_registrations"],
+  visitors:["read","create","update","delete","convert","export"], attendance:["read","record","update","export"],
+  ministries:["read","create","update","delete","manage_teams","export"], events:["read","create","update","delete","manage_registrations"],
   sermons:["read","create","update","delete","publish"], media:["read","upload","update","delete"],
   prayer_requests:["read","create","update","assign","delete","read_own"], service_requests:["read","create","review","assign","read_own","cancel_own"], pastoral_care:["read","create","update","assign","close"],
   discipleship:["read","create","update","manage_enrollments"], giving:["read","record","update","refund","export"],
@@ -39,7 +39,7 @@ export const churchRoles = {
  super_admin:accessControl.newRole({...adminAc.statements,...fullChurchPermissions}),
  church_admin:accessControl.newRole({
   dashboard:["read"],members:["read","create","update","export"],
-  visitors:["read","create","update","convert"],attendance:["read","record","update","export"],ministries:["read","create","update","manage_teams"],
+  visitors:["read","create","update","convert","export"],attendance:["read","record","update","export"],ministries:["read","create","update","manage_teams","export"],
   events:["read","create","update","delete","manage_registrations"],sermons:["read","create","update","publish"],media:["read","upload","update"],
   prayer_requests:["read","create","update","assign"],service_requests:["read","review","assign"],pastoral_care:["read","create","update","assign","close"],
   discipleship:["read","create","update","manage_enrollments"],giving:["read","record","update","export"],expenses:["read","create","update","export"],
@@ -52,12 +52,12 @@ export const churchRoles = {
   discipleship:["read","create","update","manage_enrollments"],reports:["read"],announcements:["read","create","update","publish"],notifications:["create","read_own","update_own"],profile:["read_own","update_own"],
  }),
  secretary:accessControl.newRole({
-  dashboard:["read"],members:["read","create","update","export"],visitors:["read","create","update","convert"],attendance:["read","record","update","export"],
+  dashboard:["read"],members:["read","create","update","export"],visitors:["read","create","update","convert","export"],attendance:["read","record","update","export"],
   ministries:["read"],events:["read","create","update","manage_registrations"],sermons:["read"],media:["read"],prayer_requests:["create"],
-  service_requests:["read","review","assign"],reports:["read"],announcements:["read","create","update","publish"],notifications:["create","read_own","update_own"],profile:["read_own","update_own"],
+  service_requests:["read","review","assign"],reports:["read","export"],announcements:["read","create","update","publish"],notifications:["create","read_own","update_own"],profile:["read_own","update_own"],
  }),
  ministry_leader:accessControl.newRole({
-  dashboard:["read"],members:["read"],attendance:["read","record","update"],ministries:["read","update","manage_teams"],
+  dashboard:["read"],attendance:["read","record","update"],ministries:["read","update","manage_teams"],
   events:["read","create","update","manage_registrations"],sermons:["read"],media:["read"],prayer_requests:["create"],
   service_requests:["read_assigned","review_assigned"],reports:["read"],announcements:["read","create"],notifications:["create","read_own","update_own"],profile:["read_own","update_own"],
  }),

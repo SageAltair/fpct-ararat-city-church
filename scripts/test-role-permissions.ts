@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { churchRoles } from "../src/lib/auth/permissions";
+
+type Role = keyof typeof churchRoles;
+let passed = 0;
+function permission(role: Role, resource: string, action: string, expected: boolean) {
+  const result = churchRoles[role].authorize({ [resource]: [action] } as never);
+  assert.equal(result.success, expected, role + " " + resource + "." + action + ": expected " + expected);
+  passed++;
+}
+function source(path: string) {
+  return readFileSync(resolve(process.cwd(), path), "utf8");
+}
+permission("super_admin", "user", "list", true);
+permission("super_admin", "session", "revoke", true);
+for (const role of ["church_admin", "pastor", "secretary", "ministry_leader", "finance_officer", "media_editor", "member"] as const) {
+  permission(role, "user", "list", false);
+  permission(role, "session", "revoke", false);
+}
+permission("church_admin", "members", "read", true);
+permission("pastor", "members", "read", true);
+permission("secretary", "members", "read", true);
+permission("ministry_leader", "members", "read", false);
+permission("finance_officer", "members", "read", false);
+permission("media_editor", "members", "read", false);
+permission("member", "members", "read", false);
+permission("member", "members", "read_own", true);
+permission("member", "members", "update_own", true);
+permission("finance_officer", "giving", "read", true);
+permission("finance_officer", "giving", "export", true);
+permission("finance_officer", "expenses", "approve", true);
+permission("finance_officer", "members", "read", false);
+permission("pastor", "giving", "read", false);
+permission("secretary", "expenses", "approve", false);
+permission("media_editor", "giving", "read", false);
+permission("member", "expenses", "read", false);
+permission("secretary", "reports", "export", true);
+permission("ministry_leader", "reports", "export", false);
+permission("finance_officer", "reports", "export", true);
+permission("pastor", "pastoral_care", "close", true);
+permission("secretary", "pastoral_care", "close", false);
+permission("media_editor", "media", "delete", true);
+permission("media_editor", "sermons", "publish", true);
+permission("member", "prayer_requests", "read_own", true);
+permission("member", "prayer_requests", "read", false);
+permission("super_admin", "visitors", "export", true);
+permission("church_admin", "visitors", "export", true);
+permission("secretary", "visitors", "export", true);
+permission("pastor", "visitors", "export", false);
+permission("ministry_leader", "visitors", "export", false);
+permission("super_admin", "ministries", "export", true);
+permission("church_admin", "ministries", "export", true);
+permission("secretary", "ministries", "export", false);
+permission("pastor", "ministries", "export", false);
+permission("ministry_leader", "ministries", "export", false);
+permission("ministry_leader", "ministries", "read", true);
+permission("ministry_leader", "ministries", "manage_teams", true);
+permission("ministry_leader", "attendance", "record", true);
+permission("ministry_leader", "service_requests", "read_assigned", true);
+permission("ministry_leader", "service_requests", "review_assigned", true);
+permission("ministry_leader", "service_requests", "read", false);
+permission("member", "service_requests", "read_own", true);
+permission("member", "service_requests", "cancel_own", true);
+permission("secretary", "service_requests", "read", true);
+permission("pastor", "service_requests", "read", true);
+permission("church_admin", "service_requests", "read", true);
+
+const requestRoute = source("src/app/api/service-requests/route.ts");
+assert.match(requestRoute, /canReadAssigned/);
+assert.match(requestRoute, /assignedTo:s\.user\.id/);
+assert.match(requestRoute, /listMyServiceRequests\(s\.user\.id\)/);
+passed += 3;
+const reportRoute = source("src/app/api/reports/export/route.ts");
+assert.match(reportRoute, /visitors:\[\["visitors","read"\],\["visitors","export"\]\]/);
+assert.match(reportRoute, /ministries:\[\["ministries","read"\],\["ministries","export"\]\]/);
+passed += 2;
+const ministryRepo = source("src/modules/ministries/infrastructure/repository.ts");
+assert.match(ministryRepo, /mine\.assignment_role IN \('leader','assistant_leader'\)/);
+assert.match(ministryRepo, /me\.auth_user_id=\$2/);
+passed += 2;
+const ministryPage = source("src/app/admin/ministries/[id]/page.tsx");
+assert.match(ministryPage, /s\.user\.role==="ministry_leader"&&!\(await canManageMinistry\(id,s\.user\.id\)\)/);
+const ministryApi = source("src/app/api/ministries/[id]/route.ts");
+assert.match(ministryApi, /s\.user\.role==="ministry_leader"&&!\(await canManageMinistry\(id,s\.user\.id\)\)/);
+const assignmentsApi = source("src/app/api/ministries/[id]/assignments/route.ts");
+assert.match(assignmentsApi, /getMinistryDetails\(id\)/);
+assert.match(assignmentsApi, /canManageMinistry\(id,s\.user\.id\)/);
+passed += 4;
+const reportsPage = source("src/app/admin/reports/page.tsx");
+assert.match(reportsPage, /exp\("visitors",visitorExport\)/);
+assert.match(reportsPage, /exp\("ministries",ministryExport\)/);
+assert.match(reportsPage, /canManageRecipients&&<section/);
+assert.match(reportsPage, /canManageRecipients\?getRecentReportDeliveries\(12\):Promise\.resolve\(\[\]\)/);
+passed += 4;
+console.log("PASS: " + passed + " role and route authorization assertions across " + Object.keys(churchRoles).length + " roles.");

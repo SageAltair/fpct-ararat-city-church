@@ -1,0 +1,57 @@
+import { databasePool } from "@/lib/auth";
+import type { PoolClient } from "pg";
+export const serviceRequestTypes = ["baptism","child_dedication","wedding","membership_certificate","membership_letter","counselling","pastoral_visit","benevolence","ministry_join","other"] as const;
+export type ServiceRequestType = typeof serviceRequestTypes[number];
+export const serviceRequestStatuses = ["submitted","under_review","approved","declined","completed","cancelled"] as const;
+export type ServiceRequestStatus = typeof serviceRequestStatuses[number];
+const memberSelect = "id,request_number,request_type,subject,details,preferred_date,confidentiality,status,decision_note,created_at,updated_at,reviewed_at,completed_at,cancelled_at";
+const staffSelect = "r.id,r.request_number,r.request_type,r.subject,r.details,r.preferred_date,r.confidentiality,r.status,r.decision_note,r.staff_note,r.created_at,r.updated_at,r.reviewed_at,r.completed_at,r.member_id,r.submitted_by,r.assigned_to,r.reviewed_by,concat_ws(' ',m.first_name,m.middle_name,m.last_name) AS member_name,m.member_number,u.name AS assigned_name";
+async function audit(c:PoolClient,actor:string,action:string,id:string,metadata:Record<string,unknown>={}) { await c.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,$2,'service_request',$3,$4::jsonb)",[actor,action,id,JSON.stringify(metadata)]); }
+async function notify(c:PoolClient,userId:string,title:string,body:string,link:string,actor:string) { await c.query("INSERT INTO app.notifications(recipient_user_id,title,body,notification_type,link_url,created_by) VALUES($1,$2,$3,'general',$4,$5)",[userId,title,body,link,actor]); }
+export async function listMyServiceRequests(userId:string) { return (await databasePool.query("SELECT "+memberSelect+" FROM app.service_requests WHERE submitted_by=$1 ORDER BY created_at DESC LIMIT 100",[userId])).rows; }
+export async function listServiceRequests(options:{assignedTo?:string;includePastoral?:boolean}) {
+ const conditions:string[]=[];const values:unknown[]=[];
+ if(options.assignedTo){values.push(options.assignedTo);conditions.push("r.assigned_to=$"+values.length);}
+ if(!options.includePastoral)conditions.push("r.confidentiality='standard'");
+ const where=conditions.length?"WHERE "+conditions.join(" AND "):"";
+ return (await databasePool.query("SELECT "+staffSelect+" FROM app.service_requests r JOIN app.members m ON m.id=r.member_id LEFT JOIN public.\"user\" u ON u.id=r.assigned_to "+where+" ORDER BY CASE r.status WHEN 'submitted' THEN 0 WHEN 'under_review' THEN 1 WHEN 'approved' THEN 2 WHEN 'declined' THEN 3 WHEN 'completed' THEN 4 ELSE 5 END,r.created_at DESC LIMIT 300",values)).rows;
+}
+export async function isServiceRequestAssignee(userId:string,requestId:string) { return Boolean((await databasePool.query('SELECT 1 FROM app.service_requests r JOIN public."user" u ON u.id=$1 WHERE r.id=$2 AND u.role=ANY(CASE WHEN r.confidentiality=\'pastoral\' THEN ARRAY[\'super_admin\',\'pastor\']::text[] ELSE ARRAY[\'super_admin\',\'pastor\',\'church_admin\',\'secretary\',\'ministry_leader\']::text[] END)',[userId,requestId])).rowCount); }
+export async function listServiceRequestAssignees() {
+ const roles=["super_admin","pastor","church_admin","secretary","ministry_leader"];
+ return (await databasePool.query('SELECT id,name,role FROM public."user" WHERE role=ANY($1::text[]) ORDER BY name',[roles])).rows;
+}
+export async function createServiceRequest(input:{requestType:ServiceRequestType;subject:string;details:string;preferredDate?:string|null;confidential?:boolean},userId:string) {
+ const c=await databasePool.connect();try{await c.query("BEGIN");
+ const member=await c.query("SELECT id FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL AND membership_status='active' LIMIT 1",[userId]);
+ if(!member.rowCount)throw new Error("ACTIVE_MEMBER_PROFILE_REQUIRED");
+ const confidential=input.confidential||["counselling","pastoral_visit","benevolence"].includes(input.requestType)?"pastoral":"standard";
+ const result=await c.query("INSERT INTO app.service_requests(member_id,submitted_by,request_type,subject,details,preferred_date,confidentiality) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,request_number,status,created_at",[member.rows[0].id,userId,input.requestType,input.subject.trim(),input.details.trim(),input.preferredDate||null,confidential]);
+ const item=result.rows[0];const roles=confidential==="pastoral"?["super_admin","pastor"]:["super_admin","pastor","church_admin","secretary"];
+ const staff=await c.query('SELECT id FROM public."user" WHERE role=ANY($1::text[])',[roles]);
+ for(const person of staff.rows)await notify(c,person.id,"New member service request",confidential==="pastoral"?"A confidential pastoral request is awaiting review.":"A member has submitted a service request for review.","/admin/requests",userId);
+ await audit(c,userId,"service_request.submitted",item.id,{request_type:input.requestType,confidentiality:confidential});await c.query("COMMIT");return item;
+ }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
+}
+export async function cancelOwnServiceRequest(id:string,userId:string) {
+ const c=await databasePool.connect();try{await c.query("BEGIN");
+ const result=await c.query("UPDATE app.service_requests SET status='cancelled',cancelled_at=now() WHERE id=$1 AND submitted_by=$2 AND status IN ('submitted','under_review') RETURNING id,request_number",[id,userId]);
+ if(!result.rowCount){await c.query("ROLLBACK");return null;}const item=result.rows[0];await audit(c,userId,"service_request.cancelled",id,{});
+ const leaders=await c.query('SELECT id FROM public."user" WHERE role IN (\'super_admin\',\'pastor\',\'church_admin\',\'secretary\')');
+ for(const person of leaders.rows)await notify(c,person.id,"Service request cancelled",item.request_number+" was cancelled by the member.","/admin/requests",userId);
+ await c.query("COMMIT");return {...item,status:"cancelled"};
+ }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
+}
+export async function updateServiceRequest(id:string,input:{status:ServiceRequestStatus;assignedTo?:string|null;decisionNote?:string;staffNote?:string},actor:string,scope:{assignedOnly?:boolean;includePastoral?:boolean}) {
+ const c=await databasePool.connect();try{await c.query("BEGIN");
+ const current=await c.query("SELECT id,request_number,submitted_by,status,confidentiality,assigned_to FROM app.service_requests WHERE id=$1 AND ($2::boolean OR confidentiality='standard') AND (NOT $3::boolean OR assigned_to=$4) FOR UPDATE",[id,scope.includePastoral??false,scope.assignedOnly??false,actor]);
+ if(!current.rowCount){await c.query("ROLLBACK");return null;}const old=current.rows[0] as {id:string;request_number:string;submitted_by:string;status:ServiceRequestStatus;confidentiality:string;assigned_to:string|null};
+ const allowed:Record<ServiceRequestStatus,ServiceRequestStatus[]>={submitted:["under_review","approved","declined"],under_review:["approved","declined"],approved:["completed"],declined:[],completed:[],cancelled:[]};
+ if(input.status!==old.status&&!allowed[old.status].includes(input.status))throw new Error("INVALID_REQUEST_TRANSITION");
+ const result=await c.query("UPDATE app.service_requests SET status=$2,assigned_to=CASE WHEN $3::boolean THEN $4 ELSE assigned_to END,decision_note=CASE WHEN $5::boolean THEN $6 ELSE decision_note END,staff_note=CASE WHEN $7::boolean THEN $8 ELSE staff_note END,reviewed_by=CASE WHEN $2 IN ('under_review','approved','declined') THEN $9 ELSE reviewed_by END,reviewed_at=CASE WHEN $2 IN ('under_review','approved','declined') THEN now() ELSE reviewed_at END,completed_at=CASE WHEN $2='completed' THEN now() ELSE completed_at END WHERE id=$1 RETURNING id,request_number,status,submitted_by",[id,input.status,input.assignedTo!==undefined,input.assignedTo??null,input.decisionNote!==undefined,input.decisionNote??null,input.staffNote!==undefined,input.staffNote??null,actor]);
+ const item=result.rows[0];await audit(c,actor,"service_request.updated",id,{previous_status:old.status,status:input.status,assigned_to:input.assignedTo});
+ if(input.assignedTo&&input.assignedTo!==old.assigned_to)await notify(c,input.assignedTo,"Service request assigned to you",item.request_number+" requires follow-up.","/admin/requests",actor);
+ if(input.status!==old.status||input.decisionNote!==undefined){const messages:Record<ServiceRequestStatus,string>={submitted:"Your request has been received.",under_review:"Your request is now being reviewed by the church.",approved:"Your request has been approved. The church will coordinate the next steps.",declined:"Your request was not approved. Please read the note from the church or contact the office.",completed:"Your request has been marked as completed.",cancelled:"Your request was cancelled."};await notify(c,item.submitted_by,"Update on "+item.request_number,[messages[input.status],input.decisionNote?.trim()].filter(Boolean).join(" "),"/member/requests",actor);}
+ await c.query("COMMIT");return item;
+ }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
+}

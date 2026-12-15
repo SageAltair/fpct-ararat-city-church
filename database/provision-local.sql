@@ -1,0 +1,4 @@
+-- Provisioning is handled by scripts/provision-local.ps1.
+-- That script prompts for the local PostgreSQL administrator password,
+-- generates project-specific credentials, and stores them in ignored .env.local.
+-- Do not place database passwords in SQL files or source control.

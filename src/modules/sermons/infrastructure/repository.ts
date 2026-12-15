@@ -1,0 +1,67 @@
+import { databasePool } from "@/lib/auth";
+import { recordContentAudit } from "@/modules/content/infrastructure/audit";
+
+function dateOnly(value: string | Date) {
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  return String(value).slice(0, 10);
+}
+
+export async function listSermons(publicOnly = false) {
+  const result = await databasePool.query(
+    `SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content,
+       audio_url, video_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date,
+       language, status, published_at, created_by, updated_by, created_at, updated_at, content_type
+     FROM app.sermons
+     WHERE ($1::boolean = false OR status = 'published')
+     ORDER BY app.sermons.sermon_date DESC, app.sermons.created_at DESC LIMIT 300`,
+    [publicOnly],
+  );
+  return result.rows;
+}
+
+export async function createSermon(values: Record<string, unknown>, actor: string) {
+  const result = await databasePool.query(
+    `INSERT INTO app.sermons
+      (title,title_sw,preacher,scripture_reference,summary,content,audio_url,video_url,sermon_date,
+       language,status,published_at,created_by,updated_by,content_type)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
+       CASE WHEN $11='published' THEN now() END,$12,$12,$13) RETURNING *`,
+    [
+      values.title, values.titleSw || null, values.preacher || "FPCT Ararat City Church",
+      values.scripture || null, values.summary || null, values.content || null,
+      values.audioUrl || null, values.videoUrl || null, values.sermonDate, values.language,
+      values.status, actor, values.contentType || "sermon",
+    ],
+  );
+  const sermon = result.rows[0];
+  await recordContentAudit(actor, "content.created", sermon.id, {
+    title: values.title, content_type: values.contentType || "sermon", status: values.status,
+  });
+  return { ...sermon, sermon_date: dateOnly(sermon.sermon_date) };
+}
+
+export async function updateSermon(id: string, values: Record<string, unknown>, actor: string) {
+  const result = await databasePool.query(
+    `UPDATE app.sermons SET title=$2,title_sw=$3,preacher=$4,scripture_reference=$5,summary=$6,
+      content=$7,audio_url=$8,video_url=$9,sermon_date=$10,language=$11,status=$12,
+      published_at=CASE WHEN $12='published' THEN coalesce(published_at,now()) ELSE NULL END,
+      updated_by=$13,content_type=$14 WHERE id=$1 RETURNING *`,
+    [
+      id, values.title, values.titleSw || null, values.preacher || "FPCT Ararat City Church",
+      values.scripture || null, values.summary || null, values.content || null,
+      values.audioUrl || null, values.videoUrl || null, values.sermonDate, values.language,
+      values.status, actor, values.contentType || "sermon",
+    ],
+  );
+  if (!result.rowCount) return null;
+  await recordContentAudit(actor, "content.updated", id, {
+    status: values.status, content_type: values.contentType || "sermon",
+  });
+  const sermon = result.rows[0];
+  return { ...sermon, sermon_date: dateOnly(sermon.sermon_date) };
+}

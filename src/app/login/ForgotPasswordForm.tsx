@@ -1,0 +1,68 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+
+export default function ForgotPasswordForm() {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      const response = await fetch("/api/auth/request-password-reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          email: email.trim(),
+          redirectTo: window.location.origin + "/reset-password",
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.status === false) {
+        throw new Error("The server could not process this request. Please try again.");
+      }
+      setMessage("If an account exists for that address, a reset link has been sent.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to request a reset link. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="group">
+      <summary className="cursor-pointer list-none text-right text-xs font-semibold text-[#315b46] transition hover:text-[#a18450] [&::-webkit-details-marker]:hidden">
+        Forgot password?
+      </summary>
+      <form className="mt-5 space-y-3" onSubmit={submit}>
+        <label className="block">
+          <span className="mb-2 block text-xs font-semibold text-[#34483c]">Account email address</span>
+          <input
+            autoComplete="email"
+            className="h-[48px] w-full border border-[#dcded6] bg-white px-4 text-sm outline-none transition focus:border-[#315b46] focus:ring-2 focus:ring-[#315b46]/10"
+            type="email"
+            placeholder="name@example.com"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <button
+          className="h-[48px] w-full border border-[#315b46] text-sm font-semibold text-[#315b46] transition hover:bg-[#f1f4ef] disabled:opacity-60"
+          disabled={busy}
+          type="submit"
+        >
+          {busy ? "Sending…" : "Send reset link"}
+        </button>
+        {message ? <p role="status" className="text-xs leading-5 text-[#536b58]">{message}</p> : null}
+        {error ? <p role="alert" className="text-xs leading-5 text-red-700">{error}</p> : null}
+      </form>
+    </details>
+  );
+}

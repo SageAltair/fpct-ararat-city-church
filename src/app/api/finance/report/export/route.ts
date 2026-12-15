@@ -1,0 +1,8 @@
+import {NextRequest,NextResponse} from "next/server";
+import {headers} from "next/headers";
+import {auth} from "@/lib/auth";
+import {hasPermission} from "@/lib/auth/guards";
+import {getFinanceReport} from "@/modules/finance/infrastructure/repository";
+export const runtime="nodejs";
+const cell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
+export async function GET(req:NextRequest){const s=await auth.api.getSession({headers:await headers()});if(!s)return NextResponse.json({error:"Authentication required."},{status:401});if(!(await hasPermission(s.user.id,"reports",["export"]))||!(await hasPermission(s.user.id,"giving",["read"]))||!(await hasPermission(s.user.id,"expenses",["read"])))return NextResponse.json({error:"Forbidden."},{status:403});const from=req.nextUrl.searchParams.get("from"),to=req.nextUrl.searchParams.get("to");if(!from||!to||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(from)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(to)||from>to)return NextResponse.json({error:"Valid from and to dates are required."},{status:422});const r=await getFinanceReport(from,to);const lines=[["FPCT Ararat City Church","Financial summary"],["Period",from,to],[],["Monthly movement"],["Month","Giving (TZS)","Paid expenses (TZS)"],...r.monthly.map((x)=>[x.month,x.giving,x.expenses]),[],["Giving by fund"],["Fund","Net giving (TZS)"],...r.byFund.map((x)=>[x.name,x.amount]),[],["Paid expenses by category"],["Category","Paid expenses (TZS)"],...r.byExpense.map((x)=>[x.name,x.amount])];const body="\uFEFF"+lines.map(row=>row.map(cell).join(",")).join("\r\n");return new NextResponse(body,{headers:{"content-type":"text/csv; charset=utf-8","content-disposition":'attachment; filename="fpct-financial-report-'+from+'-to-'+to+'.csv"',"cache-control":"no-store"}})}

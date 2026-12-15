@@ -1,0 +1,60 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { requireSession, hasPermission } from "@/lib/auth/guards";
+import { getMember, getMemberPortalRole } from "@/modules/members/infrastructure/repository";
+import { MemberForm } from "@/modules/members/presentation/MemberForm";
+import { LinkMemberAccountButton } from "@/modules/members/presentation/LinkMemberAccountButton";
+import { InviteMemberAccountButton } from "@/modules/members/presentation/InviteMemberAccountButton";
+import { getMemberAttendanceHistory } from "@/modules/attendance/infrastructure/repository";
+import MemberRoleManager from "@/modules/members/presentation/MemberRoleManager";
+import AdminText from "@/app/admin/AdminText";
+import AdminDate from "@/app/admin/AdminDate";
+
+type Props = { params: Promise<{ id: string }> };
+function memberProfileValue(label:string,value:unknown){
+ if(value===null||value===undefined||value==="")return <AdminText sw="Haijarekodiwa" en="Not recorded"/>;
+ if(label==="Date of birth"||label==="Membership date")return <AdminDate value={String(value)} format="date"/>;
+ const values:Record<string,Record<string,[string,string]>>={
+  Gender:{female:["Mwanamke","Female"],male:["Mwanaume","Male"],other:["Nyingine","Other"],undisclosed:["Haijatajwa","Not disclosed"]},
+  "Marital status":{single:["Hajaoa/Hajaolewa","Single"],married:["Ameoa/Ameolewa","Married"],widowed:["Mjane","Widowed"],divorced:["Talaka","Divorced"],undisclosed:["Haijatajwa","Not disclosed"]},
+  Baptism:{unknown:["Haijarekodiwa","Not recorded"],not_baptized:["Bado hajabatizwa","Not yet baptized"],baptized:["Amebatizwa","Baptized"]}
+ };
+ const translated=values[label]?.[String(value)];
+ return translated?<AdminText sw={translated[0]} en={translated[1]}/>:String(value);
+}
+
+export default async function MemberProfilePage({ params }: Props) {
+  const session = await requireSession();
+  if (!(await hasPermission(session.user.id, "members", ["read"]))) redirect("/admin");
+  const { id } = await params;
+  let member = null;
+  try {
+    const privateAccess = ["super_admin", "church_admin", "pastor"].includes(session.user.role ?? "");
+    member = await getMember(id, privateAccess);
+  } catch { notFound(); }
+  if (!member) notFound();
+  const linkedRole = member.auth_user_id && session.user.role === "super_admin" ? await getMemberPortalRole(id) : "member";
+  const canEdit = await hasPermission(session.user.id, "members", ["update"]);
+  const canReadAttendance = await hasPermission(session.user.id, "attendance", ["read"]);
+  const attendanceHistory = canReadAttendance ? await getMemberAttendanceHistory(id) : [];
+  return (
+    <main className="min-h-screen bg-[#f6f6f2] px-5 py-10 text-[#263b30] sm:px-8">
+      <div className="mx-auto max-w-5xl">
+        <Link href="/admin/members" className="text-xs text-[#7b847c] hover:text-[#173d30]">← <AdminText sw="Rudi kwa washirika" en="Back to members"/></Link>
+        <div className="mt-7 flex flex-wrap items-end justify-between gap-4">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#a18450]"><AdminText sw="Wasifu wa mshirika" en="Member profile"/> · {member.member_number}</p><h1 className="mt-2 font-serif text-5xl tracking-tight text-[#203b30]">{member.first_name} {member.middle_name ? member.middle_name + " " : ""}{member.last_name}</h1><p className="mt-3 text-sm text-[#6c766e]">{member.email ?? <AdminText sw="Hakuna barua pepe iliyorekodiwa" en="No email recorded"/>} {member.phone_number ? " · " + member.phone_number : ""}</p></div>
+          <span className="border border-[#dce5dc] bg-[#f2f6f1] px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-[#41634a]">{({active:<AdminText sw="Hai" en="Active"/>,inactive:<AdminText sw="Sio hai" en="Inactive"/>,transferred:<AdminText sw="Amehamia" en="Transferred"/>,deceased:<AdminText sw="Amefariki" en="Deceased"/>} as Record<string,React.ReactNode>)[member.membership_status]||member.membership_status}</span>
+        </div>
+        {!member.auth_user_id && ["super_admin", "church_admin"].includes(session.user.role ?? "") && <div className="mt-6 border border-[#e1e3dc] bg-white p-5"><LinkMemberAccountButton memberId={member.id}/>{session.user.role === "super_admin" && <InviteMemberAccountButton memberId={member.id}/>}</div>}
+        {member.auth_user_id && <p className="mt-5 text-xs text-[#758075]"><AdminText sw="Akaunti ya mshirika imeunganishwa." en="A member account is linked."/></p>}
+        {member.auth_user_id && session.user.role === "super_admin" && <MemberRoleManager memberId={member.id} currentRole={linkedRole} />}
+        {canEdit ? <div className="mt-9 border border-[#e1e3dc] bg-white p-5 sm:p-8"><MemberForm mode="edit" initial={member}/></div> : (
+          <div className="mt-9 grid gap-px border border-[#e1e3dc] bg-[#e1e3dc] sm:grid-cols-2">
+            {[["Member number",member.member_number],["Preferred name",member.preferred_name],["Date of birth",member.date_of_birth],["Gender",member.gender],["Marital status",member.marital_status],["Phone",member.phone_number],["Email",member.email],["Address",member.address_line],["Ward / District",[member.ward,member.district].filter(Boolean).join(" / ")],["Region",member.region],["Membership date",member.membership_date],["Baptism",member.baptism_status],["Ministry interests",member.ministry_interests?.join(", ")]].map(([label,value]) => <div key={String(label)} className="bg-white p-5"><p className="text-[10px] uppercase tracking-[.14em] text-[#858d83]"><AdminText sw={(({"Member number":"Nambari ya mshirika","Preferred name":"Jina analopendelea","Date of birth":"Tarehe ya kuzaliwa","Gender":"Jinsia","Phone":"Simu","Email":"Barua pepe","Address":"Anuani","Ward / District":"Kata / Wilaya","Region":"Mkoa","Membership date":"Tarehe ya kujiunga","Baptism":"Ubatizo","Ministry interests":"Huduma anazopenda"} as Record<string,string>)[String(label)]||String(label))} en={String(label)}/></p><p className="mt-2 text-sm text-[#294333]">{memberProfileValue(String(label),value)}</p></div>)}
+          </div>
+        )}
+        {canReadAttendance && <section className="mt-9 overflow-hidden border border-[#e1e3dc] bg-white"><div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e8eae4] px-5 py-4"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a18450]"><AdminText sw="Rekodi ya ushiriki" en="Participation record"/></p><h2 className="mt-1 font-serif text-2xl text-[#203b30]"><AdminText sw="Historia ya mahudhurio" en="Attendance history"/></h2></div><p className="text-xs text-[#7b847c]"><AdminText sw="Vipindi 100 vya hivi karibuni" en="Latest 100 sessions"/></p></div>{attendanceHistory.length===0?<p className="px-5 py-10 text-sm text-[#778078]"><AdminText sw="Bado hakuna mahudhurio yaliyorekodiwa kwa mshirika huyu." en="No attendance has been recorded for this member yet."/></p>:<div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead className="bg-[#f8f8f4] text-[10px] uppercase tracking-[.13em] text-[#7b847c]"><tr><th className="px-5 py-4"><AdminText sw="Ibada / tukio" en="Service / event"/></th><th className="px-5 py-4"><AdminText sw="Tarehe" en="Date"/></th><th className="px-5 py-4"><AdminText sw="Kipindi" en="Session"/></th><th className="px-5 py-4"><AdminText sw="Uthibitisho wa mahudhurio" en="Check-in"/></th></tr></thead><tbody>{attendanceHistory.map(row=><tr key={row.id} className="border-t border-[#edf0ea]"><td className="px-5 py-4 font-semibold">{row.title}<span className="mt-1 block text-[10px] font-normal text-[#7b847c]">{row.venue}</span></td><td className="px-5 py-4 text-xs">{row.session_date}</td><td className="px-5 py-4 font-mono text-xs text-[#667168]">{row.session_number}</td><td className="px-5 py-4 text-xs text-[#667168]"><AdminDate value={row.checked_in_at} format="time"/></td></tr>)}</tbody></table></div>}</section>}
+      </div>
+    </main>
+  );
+}

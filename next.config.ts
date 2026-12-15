@@ -1,13 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "export",
+  // The church system requires a Node.js server for authentication and private data.
+  // Static export is intentionally disabled for local full-system development.
   basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? "",
   images: {
     unoptimized: true,
   },
-  cacheComponents: !process.env.NEXT_PUBLIC_BASE_PATH,
-  partialPrefetching: !process.env.NEXT_PUBLIC_BASE_PATH,
   turbopack: {
     rules: {
       "*.css": {

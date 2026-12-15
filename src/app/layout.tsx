@@ -1,30 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
-
+import "./fpct-design-overrides.css";
+import PublicSiteChrome from "./components/PublicSiteChrome";
+import { ThemeProvider } from "./ThemeProvider";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
 export const metadata: Metadata = {
-  title: {
-    default: "FPCT Ararat City Church | Reach. Transform. Empower.",
-    template: "%s | FPCT Ararat City Church",
-  },
-  description:
-    "FPCT Ararat City Church in Singida, Tanzania leads people to Christ, builds them through God's Word, and empowers them to live purposeful and productive lives.",
-  icons: {
-    icon: `${basePath}/assets/brand/fpct-logo.jpg`,
-    shortcut: `${basePath}/assets/brand/fpct-logo.jpg`,
-    apple: `${basePath}/assets/brand/fpct-logo.jpg`,
-  },
+ title:{default:"FPCT Ararat City Church | Wafikie. Wabadilishe. Wawezeshe.",template:"%s | FPCT Ararat City Church"},
+ description:"FPCT Ararat City Church, Singida, Tanzania. Tunamfikisha mwanadamu kwa Kristo, tunamjenga katika Neno la Mungu na kumwezesha kuishi maisha yenye kusudi na tija.",
+ icons:{icon:`${basePath}/assets/brand/fpct-logo.jpg`,shortcut:`${basePath}/assets/brand/fpct-logo.jpg`,apple:`${basePath}/assets/brand/fpct-logo.jpg`},
 };
-
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html lang="en">
-      <body>{children}</body>
-    </html>
-  );
-}
+export default function RootLayout({children}:Readonly<{children:React.ReactNode}>){return <html lang="sw" suppressHydrationWarning><body><ThemeProvider><PublicSiteChrome>{children}</PublicSiteChrome></ThemeProvider></body></html>;}

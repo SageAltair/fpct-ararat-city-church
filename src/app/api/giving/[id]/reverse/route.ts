@@ -1,0 +1,22 @@
+import {NextRequest,NextResponse} from "next/server";
+import {headers} from "next/headers";
+import {auth} from "@/lib/auth";
+import {hasPermission} from "@/lib/auth/guards";
+import {reverseGiving} from "@/modules/finance/infrastructure/repository";
+export const runtime="nodejs";
+export async function POST(req:NextRequest,{params}:{params:Promise<{id:string}>}) {
+ const s=await auth.api.getSession({headers:await headers()});
+ if(!s)return NextResponse.json({error:"Authentication required."},{status:401});
+ if(!(await hasPermission(s.user.id,"giving",["refund"])))return NextResponse.json({error:"Forbidden."},{status:403});
+ const {id}=await params;
+ if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Not found."},{status:404});
+ let b:Record<string,unknown>;
+ try{b=await req.json()}catch{return NextResponse.json({error:"Invalid JSON."},{status:400})}
+ if(typeof b.reason!=="string"||b.reason.trim().length<5||b.reason.length>500)return NextResponse.json({error:"A clear reversal reason is required."},{status:422});
+ try {
+  const reversal=await reverseGiving(id,s.user.id,b.reason.trim());
+  return NextResponse.json({reversal},{status:201});
+ } catch {
+  return NextResponse.json({error:"This contribution cannot be reversed or has already been reversed."},{status:409});
+ }
+}

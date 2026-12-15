@@ -1,0 +1,113 @@
+import { randomUUID } from "node:crypto";
+import { databasePool } from "@/lib/auth";
+import type { MemberInput, MemberRecord } from "../application/types";
+
+const columns = "id, member_number, auth_user_id, first_name, middle_name, last_name, preferred_name, email, phone_number, alternate_phone, date_of_birth, gender, marital_status, address_line, ward, district, region, country, preferred_locale, membership_status, membership_date, baptism_status, baptism_date, ministry_interests, created_at, updated_at";
+const privateColumns = columns + ", emergency_contact_name, emergency_contact_phone";
+
+// PostgreSQL's date type is parsed by node-postgres as a JavaScript Date.
+// Convert date-only fields to stable YYYY-MM-DD strings before they reach
+// Server Components or client form controls.
+function dateOnly(value: string | Date | null | undefined): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) { const year = value.getFullYear(); const month = String(value.getMonth() + 1).padStart(2, "0"); const day = String(value.getDate()).padStart(2, "0"); return year + "-" + month + "-" + day; }
+  return String(value).slice(0, 10);
+}
+
+function normalizeMember<T extends MemberRecord>(member: T): T {
+  return {
+    ...member,
+    date_of_birth: dateOnly(member.date_of_birth as string | Date | null),
+    membership_date: dateOnly(member.membership_date as string | Date | null),
+    baptism_date: dateOnly(member.baptism_date as string | Date | null),
+  };
+}
+
+function memberNumber() {
+  return "ACC-" + new Date().getFullYear() + "-" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
+}
+
+export async function listMembers(search = "", status = "all") {
+  const params: unknown[] = [];
+  const conditions = ["deleted_at IS NULL"];
+  if (search.trim()) {
+    params.push("%" + search.trim() + "%");
+    conditions.push("(first_name ILIKE $" + params.length + " OR last_name ILIKE $" + params.length +
+      " OR member_number ILIKE $" + params.length + " OR phone_number ILIKE $" + params.length +
+      " OR email ILIKE $" + params.length + ")");
+  }
+  if (status !== "all") {
+    params.push(status);
+    conditions.push("membership_status = $" + params.length);
+  }
+  const result = await databasePool.query<MemberRecord>(
+    "SELECT " + columns + " FROM app.members WHERE " + conditions.join(" AND ") +
+    " ORDER BY created_at DESC LIMIT 250", params,
+  );
+  return result.rows.map(normalizeMember);
+}
+
+export async function getMemberPortalRole(id: string) {
+  const result = await databasePool.query('SELECT u.role FROM app.members m JOIN public."user" u ON u.id=m.auth_user_id WHERE m.id=$1 AND m.deleted_at IS NULL', [id]);
+  return (result.rows[0]?.role as string | undefined) ?? "member";
+}
+
+export async function getMember(id: string, includePrivate = false) {
+  const result = await databasePool.query<MemberRecord>(
+    "SELECT " + (includePrivate ? privateColumns + ", notes" : columns) +
+    " FROM app.members WHERE id = $1 AND deleted_at IS NULL LIMIT 1", [id],
+  );
+  return result.rows[0] ? normalizeMember(result.rows[0]) : null;
+}
+
+export async function createMember(input: MemberInput, actorId: string) {
+  const result = await databasePool.query<MemberRecord>(
+    "INSERT INTO app.members (member_number, first_name, middle_name, last_name, preferred_name, email, phone_number, alternate_phone, date_of_birth, gender, marital_status, address_line, ward, district, region, preferred_locale, membership_status, membership_date, baptism_status, baptism_date, ministry_interests, emergency_contact_name, emergency_contact_phone, notes, created_by, updated_by) " +
+    "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$25) RETURNING " + columns,
+    [
+      memberNumber(), input.firstName, input.middleName ?? null, input.lastName,
+      input.preferredName ?? null, input.email ?? null, input.phoneNumber ?? null,
+      input.alternatePhone ?? null, input.dateOfBirth ?? null, input.gender ?? null,
+      input.maritalStatus ?? null, input.addressLine ?? null, input.ward ?? null,
+      input.district ?? null, input.region ?? "Singida", input.preferredLocale ?? "sw",
+      input.membershipStatus ?? "active", input.membershipDate ?? null,
+      input.baptismStatus ?? "unknown", input.baptismDate ?? null,
+      input.ministryInterests ?? [], input.emergencyContactName ?? null,
+      input.emergencyContactPhone ?? null, input.notes ?? null, actorId,
+    ],
+  );
+  return normalizeMember(result.rows[0]);
+}
+
+export async function updateMember(id: string, input: MemberInput, actorId: string) {
+  const result = await databasePool.query<MemberRecord>(
+    "UPDATE app.members SET first_name=$2, middle_name=$3, last_name=$4, preferred_name=$5, email=$6, phone_number=$7, alternate_phone=$8, date_of_birth=$9, gender=$10, marital_status=$11, address_line=$12, ward=$13, district=$14, region=$15, preferred_locale=$16, membership_status=$17, membership_date=$18, baptism_status=$19, baptism_date=$20, ministry_interests=$21, emergency_contact_name=$22, emergency_contact_phone=$23, notes=$24, updated_by=$25 WHERE id=$1 AND deleted_at IS NULL RETURNING " + columns,
+    [
+      id, input.firstName, input.middleName ?? null, input.lastName,
+      input.preferredName ?? null, input.email ?? null, input.phoneNumber ?? null,
+      input.alternatePhone ?? null, input.dateOfBirth ?? null, input.gender ?? null,
+      input.maritalStatus ?? null, input.addressLine ?? null, input.ward ?? null,
+      input.district ?? null, input.region ?? "Singida", input.preferredLocale ?? "sw",
+      input.membershipStatus ?? "active", input.membershipDate ?? null,
+      input.baptismStatus ?? "unknown", input.baptismDate ?? null,
+      input.ministryInterests ?? [], input.emergencyContactName ?? null,
+      input.emergencyContactPhone ?? null, input.notes ?? null, actorId,
+    ],
+  );
+  return result.rows[0] ? normalizeMember(result.rows[0]) : null;
+}
+
+export async function archiveMember(id: string, actorId: string) {
+  const result = await databasePool.query(
+    "UPDATE app.members SET deleted_at=now(), updated_by=$2 WHERE id=$1 AND deleted_at IS NULL RETURNING id",
+    [id, actorId],
+  );
+  return result.rowCount === 1;
+}
+
+export async function writeMemberAudit(actorId: string, action: string, memberId: string, metadata: Record<string, unknown> = {}) {
+  await databasePool.query(
+    "INSERT INTO app.audit_log (actor_user_id, action, resource, resource_id, metadata) VALUES ($1, $2, 'member', $3, $4::jsonb)",
+    [actorId, action, memberId, JSON.stringify(metadata)],
+  );
+}

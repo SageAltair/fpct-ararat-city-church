@@ -16,13 +16,20 @@ export function VisitorForm() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) ?? "").trim();
-    setSaving(true); setError("");
+    const phoneNumber = value("phoneNumber");
+    const email = value("email");
+    setError("");
+    if (!phoneNumber && !email) {
+      setError(t("Weka nambari ya simu au barua pepe ili tuweze kumfuatilia mgeni.", "Provide a phone number or email address so the church can follow up with this visitor."));
+      return;
+    }
+    setSaving(true);
     try {
       const response = await fetch("/api/visitors", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           firstName: value("firstName"), lastName: value("lastName"),
-          phoneNumber: value("phoneNumber") || undefined, email: value("email") || undefined,
+          phoneNumber: phoneNumber || undefined, email: email || undefined,
           visitDate: value("visitDate") || undefined, source: value("source"),
           firstVisit: value("firstVisit") === "true", preferredLocale: value("preferredLocale"),
           consentToContact: form.get("consentToContact") === "on", notes: value("notes") || undefined,

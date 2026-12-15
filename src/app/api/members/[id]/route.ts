@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import { validateMemberInput } from "@/modules/members/application/types";
-import { archiveMember, getMember, updateMember, writeMemberAudit } from "@/modules/members/infrastructure/repository";
+import { archiveMember, getMember, updateMember } from "@/modules/members/infrastructure/repository";
 
 export const runtime = "nodejs";
 
@@ -45,7 +45,6 @@ export async function PATCH(request: NextRequest, context: Context) {
   try {
     const member = await updateMember(id, validation.value, user.id);
     if (!member) return NextResponse.json({ error: "Member not found." }, { status: 404 });
-    await writeMemberAudit(user.id, "member.updated", id);
     return NextResponse.json({ member });
   } catch (error) {
     if ((error as { code?: string }).code === "23505") return NextResponse.json({ error: "A member with this email address already exists." }, { status: 409 });
@@ -63,7 +62,6 @@ export async function DELETE(_request: NextRequest, context: Context) {
   try {
     const archived = await archiveMember(id, user.id);
     if (!archived) return NextResponse.json({ error: "Member not found." }, { status: 404 });
-    await writeMemberAudit(user.id, "member.archived", id);
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Member could not be archived." }, { status: 503 });

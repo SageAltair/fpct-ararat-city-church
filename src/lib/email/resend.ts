@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 type SendResult = { id: string };
-type EmailInput = {
+export type EmailInput = {
   to: string;
   subject: string;
   html: string;

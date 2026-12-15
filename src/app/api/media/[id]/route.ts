@@ -1,4 +1,41 @@
-import {NextRequest,NextResponse} from "next/server";import {headers} from "next/headers";import {auth} from "@/lib/auth";import {hasPermission} from "@/lib/auth/guards";import {deleteMedia,updateMediaVisibility} from "@/modules/media/infrastructure/repository";import {unlink} from "node:fs/promises";import path from "node:path";
-export const runtime="nodejs";
-export async function PATCH(req:NextRequest,{params}:{params:Promise<{id:string}>}){const s=await auth.api.getSession({headers:await headers()});if(!s)return NextResponse.json({error:"Authentication required."},{status:401});if(!(await hasPermission(s.user.id,"media",["update"])))return NextResponse.json({error:"Forbidden."},{status:403});const {id}=await params;if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Not found."},{status:404});let b:Record<string,unknown>;try{b=await req.json()}catch{return NextResponse.json({error:"Invalid JSON."},{status:400})}if(typeof b.isPublic!=="boolean")return NextResponse.json({error:"Visibility must be public or private."},{status:422});try{const asset=await updateMediaVisibility(id,b.isPublic,s.user.id);return asset?NextResponse.json({asset}):NextResponse.json({error:"Resource not found."},{status:404})}catch{return NextResponse.json({error:"Visibility update failed."},{status:503})}}
-export async function DELETE(_req:Request,{params}:{params:Promise<{id:string}>}){const s=await auth.api.getSession({headers:await headers()});if(!s)return NextResponse.json({error:"Authentication required."},{status:401});if(!(await hasPermission(s.user.id,"media",["delete"])))return NextResponse.json({error:"Forbidden."},{status:403});const {id}=await params;if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Not found."},{status:404});try{const asset=await deleteMedia(id,s.user.id);if(!asset)return NextResponse.json({error:"Media not found."},{status:404});const filename=asset.file_url.split("/").pop()||"";if(/^[0-9a-f-]{36}\.(jpg|png|webp|gif|mp3|wav|ogg|mp4|webm|pdf)$/i.test(filename))await unlink(path.join(process.cwd(),"storage","media",filename)).catch(()=>{});return NextResponse.json({deleted:true});}catch{return NextResponse.json({error:"Media deletion failed."},{status:503})}}
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { hasPermission } from "@/lib/auth/guards";
+import { updateMediaVisibility } from "@/modules/media/infrastructure/repository";
+import { deleteMediaFile, MediaNotFoundError } from "@/modules/media/application/delete-media-file";
+
+export const runtime = "nodejs";
+type Context = { params: Promise<{ id: string }> };
+
+export async function PATCH(req: NextRequest, { params }: Context) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!(await hasPermission(session.user.id, "media", ["update"]))) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+  if (typeof body.isPublic !== "boolean") return NextResponse.json({ error: "Visibility must be public or private." }, { status: 422 });
+  try {
+    const asset = await updateMediaVisibility(id, body.isPublic, session.user.id);
+    return asset ? NextResponse.json({ asset }) : NextResponse.json({ error: "Resource not found." }, { status: 404 });
+  } catch {
+    return NextResponse.json({ error: "Visibility update failed." }, { status: 503 });
+  }
+}
+
+export async function DELETE(_request: Request, { params }: Context) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!(await hasPermission(session.user.id, "media", ["delete"]))) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  try {
+    return NextResponse.json(await deleteMediaFile(id, session.user.id));
+  } catch (error) {
+    if (error instanceof MediaNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });
+    console.error("Media deletion failed", error);
+    return NextResponse.json({ error: "Media deletion failed. The original resource was preserved where possible." }, { status: 503 });
+  }
+}

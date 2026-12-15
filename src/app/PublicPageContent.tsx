@@ -9,6 +9,7 @@ import PublicMediaLibrary from "./components/PublicMediaLibrary";
 import { churchResourceCatalog } from "@/modules/content/presentation/resource-catalog";
 
 type Page = "home" | "about" | "ministries" | "church-life" | "resources";
+type PublicSettings={location:string;motto_en:string;motto_sw:string;vision_en:string;vision_sw:string;mission_en:string;mission_sw:string;identity_en:string;identity_sw:string};
 type EventItem = { id:string; title:string; description:string|null; event_type:string; location:string|null; starts_at:string; registration_required:boolean; is_upcoming:boolean };
 type SermonItem = { id:string; title:string; title_sw:string|null; preacher:string; scripture_reference:string|null; summary:string|null; content:string|null; content_type:string; audio_url:string|null; video_url:string|null; sermon_date:string; language:string };
 
@@ -16,7 +17,9 @@ export default function PublicPageContent({ page }: { page: Page }) {
   const [language,setLanguage] = useState<Language>("sw");
   const [events,setEvents] = useState<EventItem[]>([]);
   const [sermons,setSermons] = useState<SermonItem[]>([]);
-  const t = content[language];
+  const [churchSettings,setChurchSettings] = useState<PublicSettings|null>(null);
+  const t = {...content[language],location:churchSettings?.location.toUpperCase()??content[language].location,motto:language==="sw"?(churchSettings?.motto_sw??content.sw.motto):(churchSettings?.motto_en??content.en.motto),visionText:language==="sw"?(churchSettings?.vision_sw??content.sw.visionText):(churchSettings?.vision_en??content.en.visionText),missionText:language==="sw"?(churchSettings?.mission_sw??content.sw.missionText):(churchSettings?.mission_en??content.en.missionText),identityText:language==="sw"?(churchSettings?.identity_sw??content.sw.identityText):(churchSettings?.identity_en??content.en.identityText)};
+  useEffect(() => { let active=true; fetch("/api/public/church-settings",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(active&&data?.settings)setChurchSettings(data.settings as PublicSettings)}).catch(()=>undefined); return ()=>{active=false}; }, []);
   useEffect(() => {
     const change = (event: Event) => setLanguage((event as CustomEvent<Language>).detail);
     window.addEventListener("fpct-language-change",change);

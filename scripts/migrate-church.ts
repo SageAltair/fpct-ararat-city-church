@@ -105,12 +105,16 @@ async function syncRuntimeGrants(client: PoolClient) {
     "GRANT SELECT, INSERT, UPDATE ON app.ministries, app.ministry_assignments, app.ministry_activities TO fpct_local_app",
     "GRANT SELECT, INSERT, UPDATE ON app.prayer_requests, app.pastoral_cases, app.pastoral_case_notes, app.discipleship_paths, app.discipleship_enrollments, app.discipleship_check_ins TO fpct_local_app",
     "GRANT SELECT, INSERT, UPDATE ON app.service_requests TO fpct_local_app",
-    "GRANT SELECT, INSERT, UPDATE ON app.church_events, app.event_registrations, app.sermons, app.media_assets TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.email_campaigns, app.email_campaign_recipients TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON app.media_assets TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.church_events, app.event_registrations, app.sermons TO fpct_local_app",
     "GRANT SELECT, INSERT, UPDATE ON app.giving_funds, app.giving_records, app.expense_categories, app.expenses TO fpct_local_app",
     "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA app TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT SELECT, INSERT, UPDATE ON TABLES TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app"
   ];
+  const settingsTable = await client.query("SELECT to_regclass('app.church_settings') IS NOT NULL AS exists");
+  if (settingsTable.rows[0]?.exists) await client.query("GRANT SELECT, INSERT, UPDATE ON app.church_settings TO fpct_local_app");
   await client.query("BEGIN");
   try {
     for (const statement of statements) await client.query(statement);
@@ -126,9 +130,13 @@ async function main() {
   if (!connectionString) throw new Error("DATABASE_MIGRATION_URL is required for DDL.");
   const mode = process.argv[2] ?? "apply";
   if (!["apply", "--status", "--baseline-existing"].includes(mode)) {
-    throw new Error("Usage: pnpm db:migrate:church [--status|--baseline-existing]");
+    throw new Error("Usage: pnpm db:migrate:church [--status|--baseline-existing [--through=NNNN]]");
   }
   const migrations = await loadMigrations(path.join(process.cwd(), "database", "migrations"));
+  const throughArg = process.argv.find((arg) => arg.startsWith("--through="));
+  const throughVersion = throughArg ? Number(throughArg.slice("--through=".length)) : undefined;
+  if (throughArg && (mode !== "--baseline-existing" || !Number.isInteger(throughVersion) || !migrations.some((item) => Number(item.name.slice(0,4)) === throughVersion))) throw new Error("--through=NNNN is only valid with --baseline-existing and must match an existing migration version.");
+  const baselineMigrations = throughVersion === undefined ? migrations : migrations.filter((item) => Number(item.name.slice(0,4)) <= throughVersion);
   const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
   const client = await pool.connect();
   let locked = false;
@@ -152,10 +160,10 @@ async function main() {
     if (mode === "--baseline-existing") {
       const applied = await verifyLedger(client, migrations);
       if (applied.size) throw new Error("Baseline refused: ledger already contains migration records.");
-      await validateExistingSchema(client, migrations);
+      await validateExistingSchema(client, baselineMigrations);
       await client.query("BEGIN");
       try {
-        for (const item of migrations) {
+        for (const item of baselineMigrations) {
           await client.query(
             "INSERT INTO app.schema_migrations(name,checksum,execution_ms) VALUES ($1,$2,0)",
             [item.name, item.checksum]
@@ -166,7 +174,7 @@ async function main() {
         await client.query("ROLLBACK");
         throw error;
       }
-      console.log("Recorded baseline for " + migrations.length + " existing migrations. No migration SQL was executed.");
+      console.log("Recorded baseline for " + baselineMigrations.length + " existing migrations" + (throughVersion === undefined ? "" : " through version " + throughVersion) + ". No migration SQL was executed.");
     } else {
       const applied = await verifyLedger(client, migrations);
       const existing = await client.query(

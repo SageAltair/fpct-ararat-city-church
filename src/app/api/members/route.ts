@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import { validateMemberInput } from "@/modules/members/application/types";
-import { createMember, listMembers, writeMemberAudit } from "@/modules/members/infrastructure/repository";
+import { createMember, listMembers } from "@/modules/members/infrastructure/repository";
 
 export const runtime = "nodejs";
 
@@ -42,7 +42,6 @@ export async function POST(request: NextRequest) {
   if (!validation.value) return NextResponse.json({ errors: validation.errors }, { status: 422 });
   try {
     const member = await createMember(validation.value, user.id);
-    await writeMemberAudit(user.id, "member.created", member.id, { member_number: member.member_number });
     return NextResponse.json({ member }, { status: 201 });
   } catch (error) {
     const code = (error as { code?: string }).code;

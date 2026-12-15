@@ -72,6 +72,7 @@ export const auth = betterAuth({
       ac: accessControl,
       roles: churchRoles,
       defaultRole: "member",
+      // User/session administration and role assignment are reserved for the super administrator.
       adminRoles: ["super_admin"],
     }),
   ],

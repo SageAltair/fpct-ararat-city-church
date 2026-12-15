@@ -38,7 +38,7 @@ const fullChurchPermissions = {
 export const churchRoles = {
  super_admin:accessControl.newRole({...adminAc.statements,...fullChurchPermissions}),
  church_admin:accessControl.newRole({
-  user:["list","get","create","update"],session:["list","revoke"],dashboard:["read"],members:["read","create","update","export"],
+  dashboard:["read"],members:["read","create","update","export"],
   visitors:["read","create","update","convert"],attendance:["read","record","update","export"],ministries:["read","create","update","manage_teams"],
   events:["read","create","update","delete","manage_registrations"],sermons:["read","create","update","publish"],media:["read","upload","update"],
   prayer_requests:["read","create","update","assign"],service_requests:["read","review","assign"],pastoral_care:["read","create","update","assign","close"],

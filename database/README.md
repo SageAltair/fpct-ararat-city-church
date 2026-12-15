@@ -29,3 +29,5 @@ Useful commands:
 - pnpm db:migrate:church -- --baseline-existing: one-time adoption of a verified pre-existing schema. This records the current migration checksums without executing the SQL files. Take and validate a database backup first. The command refuses to baseline when required tables, auth tables, constraints, or current publication-language data are missing or inconsistent.
 
 The existing local database was baselined after a fresh custom-format backup and an isolated restore test. The Better Auth CLI is pinned to auth@1.7.30 to match better-auth@1.7.30 in the lockfile. Update both versions deliberately together.
+
+The database also prevents demotion or deletion of the final super administrator with a trigger and transaction-scoped advisory lock. This protects against concurrent changes and alternate Better Auth admin endpoints, not only the custom role-management screen.

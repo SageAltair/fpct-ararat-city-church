@@ -18,3 +18,14 @@ The local development database is PostgreSQL. Better Auth owns identity, credent
 The bootstrap wrapper passes the administrator details to the one-time script through temporary process environment variables. The password is not written to `.env.local`. Public sign-up remains disabled during normal operation.
 
 Never commit `.env.local`, database passwords, auth secrets or production credentials.
+## Migration safety
+
+Church SQL migrations are tracked in app.schema_migrations with SHA-256 checksums. The runner takes a PostgreSQL advisory lock, applies each pending migration in its own transaction, and records the checksum in the same transaction. Applied migration files are immutable: add a new numbered SQL file for every schema change.
+
+Useful commands:
+
+- pnpm db:migrate:church -- --status: inspect applied and pending migrations without changing the database.
+- pnpm db:migrate:church: apply only pending migrations and synchronize runtime grants.
+- pnpm db:migrate:church -- --baseline-existing: one-time adoption of a verified pre-existing schema. This records the current migration checksums without executing the SQL files. Take and validate a database backup first. The command refuses to baseline when required tables, auth tables, constraints, or current publication-language data are missing or inconsistent.
+
+The existing local database was baselined after a fresh custom-format backup and an isolated restore test. The Better Auth CLI is pinned to auth@1.7.30 to match better-auth@1.7.30 in the lockfile. Update both versions deliberately together.

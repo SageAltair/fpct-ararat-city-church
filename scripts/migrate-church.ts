@@ -1,69 +1,210 @@
 import { config } from "dotenv";
+import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 
 config({ path: ".env.local" });
+const LOCK_KEY = "fpct:church:schema-migrations";
+const NAME_PATTERN = /^\d{4}_[a-z0-9_]+\.sql$/;
+
+type Migration = { name: string; sql: string; checksum: string };
+
+async function loadMigrations(directory: string): Promise<Migration[]> {
+  const names = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
+  if (!names.length) throw new Error("No church SQL migrations found.");
+  const result: Migration[] = [];
+  for (const name of names) {
+    if (!NAME_PATTERN.test(name)) throw new Error("Invalid migration filename: " + name);
+    const rawSql = await readFile(path.join(directory, name), "utf8");
+    const sql = rawSql.replace(/^\uFEFF/, "");
+    if (!sql.trim()) throw new Error("Empty migration: " + name);
+    result.push({ name, sql, checksum: createHash("sha256").update(rawSql, "utf8").digest("hex") });
+  }
+  const versions = result.map((item) => Number(item.name.slice(0, 4)));
+  if (new Set(versions).size !== versions.length) throw new Error("Duplicate migration version.");
+  return result;
+}
+
+async function ensureLedger(client: PoolClient) {
+  await client.query("CREATE SCHEMA IF NOT EXISTS app");
+  await client.query(
+    "CREATE TABLE IF NOT EXISTS app.schema_migrations (" +
+    "name text PRIMARY KEY, checksum char(64) NOT NULL, applied_at timestamptz NOT NULL DEFAULT now(), " +
+    "execution_ms integer NOT NULL DEFAULT 0 CHECK (execution_ms >= 0), applied_by text NOT NULL DEFAULT current_user)"
+  );
+}
+
+async function verifyLedger(client: PoolClient, migrations: Migration[]) {
+  const rows = await client.query<{ name: string; checksum: string }>(
+    "SELECT name, checksum FROM app.schema_migrations ORDER BY name"
+  );
+  const known = new Map(migrations.map((item) => [item.name, item.checksum]));
+  for (const row of rows.rows) {
+    const checksum = known.get(row.name);
+    if (!checksum) throw new Error("Unknown migration in database ledger: " + row.name);
+    if (checksum !== row.checksum) {
+      throw new Error("Checksum mismatch for " + row.name + ". Never edit an applied migration; create a new migration.");
+    }
+  }
+  return new Set(rows.rows.map((row) => row.name));
+}
+
+async function validateExistingSchema(client: PoolClient, migrations: Migration[]) {
+  const expected = new Set<string>();
+  for (const migration of migrations) {
+    for (const match of migration.sql.matchAll(/CREATE TABLE IF NOT EXISTS\s+app\.([a-z_][a-z0-9_]*)/gi)) expected.add(match[1]);
+  }
+  const missing: string[] = [];
+  for (const table of expected) {
+    const result = await client.query<{ exists: boolean }>(
+      "SELECT to_regclass($1) IS NOT NULL AS exists", ["app." + table]
+    );
+    if (!result.rows[0]?.exists) missing.push("app." + table);
+  }
+  if (missing.length) throw new Error("Baseline refused. Missing expected tables: " + missing.join(", "));
+
+  const auth = await client.query<{ table_name: string }>(
+    "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY($1::text[])",
+    [["user", "account", "session", "verification"]]
+  );
+  const authNames = new Set(auth.rows.map((row) => row.table_name));
+  const missingAuth = ["user", "account", "session", "verification"].filter((name) => !authNames.has(name));
+  if (missingAuth.length) throw new Error("Baseline refused. Missing Better Auth tables: " + missingAuth.join(", "));
+
+  const constraints = [["app.members", "members_email_consent_timestamp"], ["app.sermons", "sermons_language_check"]];
+  for (const [table, name] of constraints) {
+    const found = await client.query(
+      "SELECT 1 FROM pg_constraint WHERE conrelid=$1::regclass AND conname=$2", [table, name]
+    );
+    if (found.rowCount !== 1) throw new Error("Baseline refused. Missing constraint: " + name);
+  }
+  const legacy = await client.query<{ count: string }>(
+    "SELECT count(*)::text AS count FROM app.sermons WHERE language='both' OR language IS NULL OR language NOT IN ('sw','en')"
+  );
+  if (Number(legacy.rows[0]?.count ?? 0) > 0) {
+    throw new Error("Baseline refused. Legacy or invalid sermon language values remain.");
+  }
+}
+
+async function syncRuntimeGrants(client: PoolClient) {
+  const statements = [
+    'GRANT USAGE ON SCHEMA public TO fpct_local_app',
+    'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification TO fpct_local_app',
+    "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO fpct_local_app",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO fpct_local_app",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app",
+    "GRANT USAGE ON SCHEMA app TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.member_profiles TO fpct_local_app",
+    "GRANT SELECT, INSERT ON app.audit_log TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON app.members TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.visitors TO fpct_local_app",
+    "GRANT SELECT, INSERT ON app.visitor_follow_ups TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.attendance_sessions TO fpct_local_app",
+    "GRANT SELECT, INSERT ON app.attendance_records TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.ministries, app.ministry_assignments, app.ministry_activities TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.prayer_requests, app.pastoral_cases, app.pastoral_case_notes, app.discipleship_paths, app.discipleship_enrollments, app.discipleship_check_ins TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.service_requests TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.church_events, app.event_registrations, app.sermons, app.media_assets TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.giving_funds, app.giving_records, app.expense_categories, app.expenses TO fpct_local_app",
+    "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA app TO fpct_local_app",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT SELECT, INSERT, UPDATE ON TABLES TO fpct_local_app",
+    "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app"
+  ];
+  await client.query("BEGIN");
+  try {
+    for (const statement of statements) await client.query(statement);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
+}
 
 async function main() {
   const connectionString = process.env.DATABASE_MIGRATION_URL;
-  if (!connectionString) {
-    throw new Error("DATABASE_MIGRATION_URL is required to run church database migrations.");
+  if (!connectionString) throw new Error("DATABASE_MIGRATION_URL is required for DDL.");
+  const mode = process.argv[2] ?? "apply";
+  if (!["apply", "--status", "--baseline-existing"].includes(mode)) {
+    throw new Error("Usage: pnpm db:migrate:church [--status|--baseline-existing]");
   }
-
-  const pool = new Pool({ connectionString, max: 2 });
+  const migrations = await loadMigrations(path.join(process.cwd(), "database", "migrations"));
+  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
+  const client = await pool.connect();
+  let locked = false;
   try {
-    const client = await pool.connect();
-    try {
-      const directory = path.join(process.cwd(), "database", "migrations");
-      const files = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
+    if (mode === "--status") {
+      const exists = await client.query("SELECT to_regclass('app.schema_migrations') IS NOT NULL AS exists");
+      if (!exists.rows[0]?.exists) {
+        console.log("No migration ledger exists. No schema changes made.");
+        return;
+      }
+      const applied = await verifyLedger(client, migrations);
+      console.log("Migration status: " + applied.size + " applied, " + (migrations.length - applied.size) + " pending.");
+      for (const item of migrations) console.log((applied.has(item.name) ? "APPLIED " : "PENDING ") + item.name);
+      return;
+    }
 
-      for (const file of files) {
-        const sql = await readFile(path.join(directory, file), "utf8");
+    await client.query("SELECT pg_advisory_lock(hashtext($1)::bigint)", [LOCK_KEY]);
+    locked = true;
+    await ensureLedger(client);
+
+    if (mode === "--baseline-existing") {
+      const applied = await verifyLedger(client, migrations);
+      if (applied.size) throw new Error("Baseline refused: ledger already contains migration records.");
+      await validateExistingSchema(client, migrations);
+      await client.query("BEGIN");
+      try {
+        for (const item of migrations) {
+          await client.query(
+            "INSERT INTO app.schema_migrations(name,checksum,execution_ms) VALUES ($1,$2,0)",
+            [item.name, item.checksum]
+          );
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      }
+      console.log("Recorded baseline for " + migrations.length + " existing migrations. No migration SQL was executed.");
+    } else {
+      const applied = await verifyLedger(client, migrations);
+      const existing = await client.query(
+        "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='app' AND table_name <> 'schema_migrations') AS exists"
+      );
+      if (!applied.size && existing.rows[0]?.exists) {
+        throw new Error("Existing church schema has no migration history. Inspect it, then explicitly run --baseline-existing. Nothing was applied.");
+      }
+      for (const item of migrations) {
+        if (applied.has(item.name)) continue;
+        const started = Date.now();
         await client.query("BEGIN");
         try {
-          await client.query(sql);
+          await client.query(item.sql);
+          await client.query(
+            "INSERT INTO app.schema_migrations(name,checksum,execution_ms) VALUES ($1,$2,$3)",
+            [item.name, item.checksum, Math.max(0, Date.now() - started)]
+          );
           await client.query("COMMIT");
-          console.log("Applied " + file);
+          console.log("Applied " + item.name);
         } catch (error) {
           await client.query("ROLLBACK");
-          throw error;
+          throw new Error("Migration failed: " + item.name, { cause: error });
         }
       }
-
-      await client.query(
-        'GRANT USAGE ON SCHEMA public TO fpct_local_app; ' +
-        'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification TO fpct_local_app; ' +
-        "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO fpct_local_app; " +
-        "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO fpct_local_app; " +
-        "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app; " +
-        "GRANT USAGE ON SCHEMA app TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.member_profiles TO fpct_local_app; " +
-        "GRANT SELECT, INSERT ON app.audit_log TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE, DELETE ON app.members TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.visitors TO fpct_local_app; " +
-        "GRANT SELECT, INSERT ON app.visitor_follow_ups TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.attendance_sessions TO fpct_local_app; " +
-        "GRANT SELECT, INSERT ON app.attendance_records TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.ministries, app.ministry_assignments, app.ministry_activities TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.prayer_requests, app.pastoral_cases, app.pastoral_case_notes, app.discipleship_paths, app.discipleship_enrollments, app.discipleship_check_ins TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.service_requests TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.church_events, app.event_registrations, app.sermons, app.media_assets TO fpct_local_app; " +
-        "GRANT SELECT, INSERT, UPDATE ON app.giving_funds, app.giving_records, app.expense_categories, app.expenses TO fpct_local_app; " +
-        "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA app TO fpct_local_app; " +
-        "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT SELECT, INSERT, UPDATE ON TABLES TO fpct_local_app; " +
-        "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app;"
-      );
-      console.log("Runtime grants applied: Better Auth tables and church data. Audit log remains append-only.");
-    } finally {
-      client.release();
+      console.log("All church migrations are up to date.");
     }
+    await syncRuntimeGrants(client);
+    console.log("Runtime grants synchronized.");
   } finally {
+    if (locked) await client.query("SELECT pg_advisory_unlock(hashtext($1)::bigint)", [LOCK_KEY]).catch(() => undefined);
+    client.release();
     await pool.end();
   }
 }
 
 void main().catch((error) => {
   console.error("Church database migration failed:", error);
+  if (error instanceof Error && error.cause) console.error("Cause:", error.cause);
   process.exitCode = 1;
 });

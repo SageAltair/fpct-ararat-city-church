@@ -26,5 +26,5 @@ export async function getReportExportRows(section:string,range:ReportRange) {
   };
   const config=queries[section]; if(!config) throw new Error("Unsupported report section");
   const result=await databasePool.query(config.sql,[range.from,range.to]);
-  return {headers:config.headers,rows:result.rows as unknown[][]};
+  return {headers:config.headers,rows:result.rows.map((row)=>Object.values(row))};
 }

@@ -44,7 +44,7 @@ export default function ContentEditForm({ item }: { item: Item }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           title: form.get("title"),
-          titleSw: null,
+          titleSw: form.get("titleSw"),
           preacher: form.get("preacher"),
           scripture: form.get("scripture"),
           summary: form.get("summary"),
@@ -76,6 +76,7 @@ export default function ContentEditForm({ item }: { item: Item }) {
       {open && (
         <form action={submit} className="mt-3 grid gap-2 md:grid-cols-2">
           <input name="title" required defaultValue={item.title} className="border p-2 text-sm" aria-label={t("Kichwa","Title")} />
+          <input name="titleSw" defaultValue={item.title_sw || ""} className="border p-2 text-sm" aria-label={t("Kichwa kwa Kiswahili (hiari)","Swahili title (optional)")} placeholder={t("Kichwa kwa Kiswahili (hiari)","Swahili title (optional)")} />
           <select name="language" defaultValue={item.language === "en" ? "en" : "sw"} className="border p-2 text-sm" aria-label={t("Lugha","Language")}>
             <option value="sw">{t("Kiswahili","Swahili")}</option><option value="en">{t("Kiingereza","English")}</option>
           </select>

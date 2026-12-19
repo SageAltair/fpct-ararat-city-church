@@ -1,8 +1,36 @@
-import {NextRequest,NextResponse} from "next/server";
-import {headers} from "next/headers";
-import {auth} from "@/lib/auth";
-import {hasPermission} from "@/lib/auth/guards";
-import {createActivity,canManageMinistry} from "@/modules/ministries/infrastructure/repository";
-export const runtime="nodejs";type C={params:Promise<{id:string}>};
-const kinds=["meeting","service","outreach","training","rehearsal","other"];
-export async function POST(r:NextRequest,c:C){const s=await auth.api.getSession({headers:await headers()});if(!s)return NextResponse.json({error:"Authentication required."},{status:401});if(!(await hasPermission(s.user.id,"ministries",["manage_teams"])))return NextResponse.json({error:"Forbidden."},{status:403});if(s.user.role==="ministry_leader"&&!(await canManageMinistry((await c.params).id,s.user.id)))return NextResponse.json({error:"You can only manage a ministry where you are an assigned leader."},{status:403});let b:Record<string,unknown>;try{b=await r.json()}catch{return NextResponse.json({error:"Invalid JSON."},{status:400})}if(typeof b.title!=="string"||b.title.trim().length<2||typeof b.activityType!=="string"||!kinds.includes(b.activityType)||typeof b.activityDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(b.activityDate)||typeof b.status!=="string"||!["planned","completed","cancelled"].includes(b.status)||!Number.isInteger(Number(b.attendanceCount??0))||Number(b.attendanceCount??0)<0)return NextResponse.json({error:"Check the activity title, type, date, status and attendance count."},{status:422});try{return NextResponse.json({activity:await createActivity((await c.params).id,{title:b.title,activityType:b.activityType,activityDate:b.activityDate,location:typeof b.location==="string"?b.location:"",description:typeof b.description==="string"?b.description:"",attendanceCount:Number(b.attendanceCount??0),outcome:typeof b.outcome==="string"?b.outcome:"",status:b.status},s.user.id)},{status:201});}catch{return NextResponse.json({error:"Activity could not be saved."},{status:503});}}
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { hasPermission } from "@/lib/auth/guards";
+import { createActivity, canManageMinistry } from "@/modules/ministries/infrastructure/repository";
+import { validateMinistryActivityPayload } from "@/modules/ministries/application/validation";
+
+export const runtime = "nodejs";
+type Context = { params: Promise<{ id: string }> };
+
+export async function POST(request: NextRequest, context: Context) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!(await hasPermission(session.user.id, "ministries", ["manage_teams"]))) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  const { id } = await context.params;
+  if (session.user.role === "ministry_leader" && !(await canManageMinistry(id, session.user.id))) return NextResponse.json({ error: "You can only manage a ministry where you are an assigned leader." }, { status: 403 });
+  let body: Record<string, unknown>;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+  if (!validateMinistryActivityPayload(body)) return NextResponse.json({ error: "Check the activity title, type, valid calendar date, status, attendance count and field lengths." }, { status: 422 });
+  try {
+    const activity = await createActivity(id, {
+      title: (body.title as string).trim(),
+      activityType: body.activityType as string,
+      activityDate: body.activityDate as string,
+      location: typeof body.location === "string" ? body.location.trim() : "",
+      description: typeof body.description === "string" ? body.description.trim() : "",
+      attendanceCount: Number(body.attendanceCount ?? 0),
+      outcome: typeof body.outcome === "string" ? body.outcome.trim() : "",
+      status: body.status as string,
+    }, session.user.id);
+    return NextResponse.json({ activity }, { status: 201 });
+  } catch (error) {
+    if (error instanceof Error && error.message === "MINISTRY_NOT_FOUND") return NextResponse.json({ error: "Ministry is not active." }, { status: 409 });
+    return NextResponse.json({ error: "Activity could not be saved." }, { status: 503 });
+  }
+}

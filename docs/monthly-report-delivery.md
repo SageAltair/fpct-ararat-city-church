@@ -49,3 +49,11 @@ pnpm db:migrate:monthly-reports
 ```
 
 Then sign in as a super administrator or church administrator, open **Admin → Reports & analytics**, and add the approved leadership email addresses. Do not run a live test until the recipient list has been reviewed and approved.
+
+## Migration execution safety
+
+The monthly-report migration command is a compatibility entry point to the main church migration runner. It does not run a separate subset of SQL. All pending church migrations are applied through one advisory lock, SHA-256 checksum verification, migration-history continuity checks and one transaction per migration.
+
+The selected environment file is controlled by FPCT_ENV_FILE. The default is .env.local. In a staging shell, explicitly set FPCT_ENV_FILE=.env.staging.local. Never run production migrations without a separately approved production change.
+
+For a read-only migration status, run pnpm db:migrate:church:status. This reports applied and pending migrations without applying SQL.

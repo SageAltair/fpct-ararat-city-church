@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
 import { Pool } from "pg";
@@ -11,13 +12,32 @@ if (!process.env.BETTER_AUTH_SECRET || process.env.BETTER_AUTH_SECRET.length < 3
   throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
 }
 
-export const databasePool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 10,
-  idleTimeoutMillis: 30_000,
+// Remove URL-level SSL options because node-postgres gives them precedence over
+// the explicit SSL object and can silently discard the supplied CA certificate.
+const databaseConnectionUrl = new URL(process.env.DATABASE_URL);
+databaseConnectionUrl.searchParams.delete("sslmode");
+databaseConnectionUrl.searchParams.delete("sslrootcert");
+
+const databaseSslEnabled = process.env.DATABASE_SSL === "true";
+const databaseSslCaPath = process.env.DATABASE_SSL_CA?.trim();
+
+// Next.js development can evaluate server modules in separate route bundles and
+// re-evaluate them during HMR. Keep one bounded pool per Node.js process so each
+// route does not open its own set of session-pooler connections.
+const globalForDatabase = globalThis as typeof globalThis & { fpctDatabasePool?: Pool };
+export const databasePool = globalForDatabase.fpctDatabasePool ?? new Pool({
+  connectionString: databaseConnectionUrl.toString(),
+  max: 5,
+  idleTimeoutMillis: 10_000,
   connectionTimeoutMillis: 5_000,
-  ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : false,
+  ssl: databaseSslEnabled
+    ? {
+        ...(databaseSslCaPath ? { ca: readFileSync(databaseSslCaPath, "utf8") } : {}),
+        rejectUnauthorized: true,
+      }
+    : false,
 });
+globalForDatabase.fpctDatabasePool = databasePool;
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -33,11 +53,19 @@ export const auth = betterAuth({
   ],
   emailAndPassword: {
     enabled: true,
+    // Public sign-up is still controlled by ALLOW_INITIAL_SIGNUP. When enabled,
+    // the database hook below independently restricts HTTP sign-ups to active,
+    // unlinked church members. Internal bootstrap calls remain available.
     disableSignUp: process.env.ALLOW_INITIAL_SIGNUP !== "true",
     minPasswordLength: 12,
     maxPasswordLength: 128,
     revokeSessionsOnPasswordReset: true,
     requireEmailVerification: true,
+    // A valid password-reset token proves control of the mailbox. This also
+    // completes church-issued invitations without pre-verifying the address.
+    onPasswordReset: async ({ user }) => {
+      await databasePool.query('UPDATE public."user" SET "emailVerified"=true WHERE id=$1', [user.id]);
+    },
     sendResetPassword: async ({ user, url }) => {
       await sendChurchEmail({ to: user.email, subject: "Set your FPCT Ararat City Church portal password", html: `<p>Hello ${escapeEmailHtml(user.name)},</p><p>Use the secure link below to set or reset your church portal password.</p><p><a href="${url}">Set password</a></p><p>If you did not request this, ignore this email.</p>`, text: "Hello " + user.name + ". Set your church portal password using this link: " + url });
     },
@@ -47,6 +75,25 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
       await sendChurchEmail({ to: user.email, subject: "Verify your FPCT Ararat City Church portal email", html: `<p>Hello ${escapeEmailHtml(user.name)},</p><p>Verify your email address to activate your church portal account.</p><p><a href="${url}">Verify email address</a></p>`, text: "Hello " + user.name + ". Verify your email address: " + url });
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, context) => {
+          // Only guard public HTTP sign-ups. Trusted server-side provisioning
+          // (for example the first super-admin bootstrap) remains separate.
+          if (!context?.request || !context.path?.endsWith("/sign-up/email")) return;
+          const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
+          if (!email || email.length > 254) return false;
+          const eligible = await databasePool.query(
+            "SELECT id FROM app.members WHERE lower(trim(email))=$1 AND membership_status='active' AND deleted_at IS NULL AND auth_user_id IS NULL LIMIT 2",
+            [email],
+          );
+          if (eligible.rowCount !== 1) return false;
+          return { data: { ...user, email, role: "member" } };
+        },
+      },
     },
   },
   session: {
@@ -77,5 +124,3 @@ export const auth = betterAuth({
     }),
   ],
 });
-
-export type AuthSession = typeof auth.$Infer.Session;

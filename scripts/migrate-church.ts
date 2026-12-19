@@ -4,7 +4,9 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { Pool, type PoolClient } from "pg";
 
-config({ path: ".env.local" });
+const selectedEnvFile = process.env.FPCT_ENV_FILE ?? ".env.local";
+const envResult = config({ path: selectedEnvFile, override: true });
+if (envResult.error) throw new Error("Unable to load selected environment file: " + selectedEnvFile, { cause: envResult.error });
 const LOCK_KEY = "fpct:church:schema-migrations";
 const NAME_PATTERN = /^\d{4}_[a-z0-9_]+\.sql$/;
 
@@ -40,11 +42,19 @@ async function verifyLedger(client: PoolClient, migrations: Migration[]) {
     "SELECT name, checksum FROM app.schema_migrations ORDER BY name"
   );
   const known = new Map(migrations.map((item) => [item.name, item.checksum]));
+  const appliedVersions = new Set<number>();
   for (const row of rows.rows) {
     const checksum = known.get(row.name);
     if (!checksum) throw new Error("Unknown migration in database ledger: " + row.name);
     if (checksum !== row.checksum) {
       throw new Error("Checksum mismatch for " + row.name + ". Never edit an applied migration; create a new migration.");
+    }
+    appliedVersions.add(Number(row.name.slice(0, 4)));
+  }
+  const highestApplied = Math.max(0, ...appliedVersions);
+  for (let version = 1; version <= highestApplied; version += 1) {
+    if (!appliedVersions.has(version)) {
+      throw new Error("Migration history has a gap at version " + String(version).padStart(4, "0") + ". Reconcile the ledger before applying more migrations.");
     }
   }
   return new Set(rows.rows.map((row) => row.name));
@@ -109,6 +119,7 @@ async function syncRuntimeGrants(client: PoolClient) {
     "GRANT SELECT, INSERT, UPDATE, DELETE ON app.media_assets TO fpct_local_app",
     "GRANT SELECT, INSERT, UPDATE ON app.church_events, app.event_registrations, app.sermons TO fpct_local_app",
     "GRANT SELECT, INSERT, UPDATE ON app.giving_funds, app.giving_records, app.expense_categories, app.expenses TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.finance_period_closings TO fpct_local_app",
     "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA app TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT SELECT, INSERT, UPDATE ON TABLES TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app"

@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import type { MemberRecord } from "../application/types";
 import { useAdminLanguage } from "@/app/admin/AdminLanguage";
 
-type Props = { initial?: MemberRecord; mode: "create" | "edit" };
+type Props = { initial?: MemberRecord; mode: "create" | "edit"; canInviteAccount?: boolean };
 
 const inputClass = "mt-2 w-full border border-[#dfe3dc] bg-white px-3.5 py-3 text-sm text-[#243b30] outline-none focus:border-[#315b46]";
 const labelClass = "block text-xs font-semibold uppercase tracking-[.12em] text-[#68736b]";
 
-export function MemberForm({ initial, mode }: Props) {
+export function MemberForm({ initial, mode, canInviteAccount = false }: Props) {
   const router = useRouter();
   const { t } = useAdminLanguage();
   const [saving, setSaving] = useState(false);
@@ -42,9 +42,19 @@ export function MemberForm({ initial, mode }: Props) {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? result.errors?.join(" ") ?? t("Imeshindikana kuhifadhi taarifa za mshirika.", "Unable to save this member."));
-      setSuccess(t("Taarifa za mshirika zimehifadhiwa.", "Member record saved."));
-      if (mode === "create") router.push("/admin/members/" + result.member.id);
-      router.refresh();
+      if (mode === "create") {
+        let invitationPending = false;
+        if (payload.email && payload.membershipStatus === "active" && canInviteAccount) {
+          try {
+            const invitation = await fetch("/api/members/" + result.member.id + "/invite", { method: "POST" });
+            if (!invitation.ok) invitationPending = true;
+          } catch { invitationPending = true; }
+        }
+        router.push("/admin/members/" + result.member.id + (invitationPending ? "?invitation=pending" : ""));
+      } else {
+        setSuccess(t("Taarifa za mshirika zimehifadhiwa.", "Member record saved."));
+        router.refresh();
+      }
     } catch (err) {
       setError(err instanceof Error ? t(err.message) : t("Imeshindikana kuhifadhi taarifa za mshirika.","Unable to save this member."));
     } finally {

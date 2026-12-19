@@ -16,7 +16,8 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string}>
  try {
   const reversal=await reverseGiving(id,s.user.id,b.reason.trim());
   return NextResponse.json({reversal},{status:201});
- } catch {
+ } catch (error) {
+  if((error as {code?:string}).code==="FINANCE_PERIOD_CLOSED")return NextResponse.json({error:"The current cash period is closed. The reversal cannot be posted without an authorized finance review."},{status:409});
   return NextResponse.json({error:"This contribution cannot be reversed or has already been reversed."},{status:409});
  }
 }

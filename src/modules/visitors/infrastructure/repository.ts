@@ -1,16 +1,17 @@
 import { databasePool } from "@/lib/auth";
 
-export async function listVisitors(query = "", status = "all") {
+export async function listVisitors(query = "", status = "all", followUp = "all") {
   const values: unknown[] = [];
   const filters = ["archived_at IS NULL"];
   if (status !== "all") { values.push(status); filters.push("status = $" + values.length); }
+  if (followUp === "due") filters.push("next_follow_up_at IS NOT NULL AND next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived')");
   if (query.trim()) {
     values.push("%" + query.trim().toLowerCase() + "%");
     const p = "$" + values.length;
     filters.push("(lower(first_name) LIKE " + p + " OR lower(last_name) LIKE " + p + " OR lower(coalesce(email,'')) LIKE " + p + " OR phone_number LIKE " + p + " OR lower(visitor_number) LIKE " + p + ")");
   }
   const result = await databasePool.query(
-    "SELECT id, visitor_number, first_name, last_name, phone_number, email, to_char(visit_date,'YYYY-MM-DD') AS visit_date, first_visit, source, status, preferred_locale, consent_to_contact, assigned_to, to_char(next_follow_up_at,'YYYY-MM-DD') AS next_follow_up_at, converted_member_id, created_at FROM app.visitors WHERE " + filters.join(" AND ") + " ORDER BY visit_date DESC, created_at DESC LIMIT 250",
+    "SELECT id, visitor_number, first_name, last_name, phone_number, email, to_char(visit_date,'YYYY-MM-DD') AS visit_date, first_visit, source, status, preferred_locale, consent_to_contact, assigned_to, to_char(next_follow_up_at,'YYYY-MM-DD') AS next_follow_up_at, converted_member_id, created_at FROM app.visitors WHERE " + filters.join(" AND ") + " ORDER BY CASE WHEN next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived') THEN 0 ELSE 1 END, next_follow_up_at ASC NULLS LAST, visit_date DESC, created_at DESC LIMIT 250",
     values,
   );
   return result.rows;
@@ -79,6 +80,10 @@ export async function addVisitorFollowUp(id: string, data: { channel: string; ou
     await client.query("BEGIN");
     const visitor = await client.query("SELECT id,status,consent_to_contact FROM app.visitors WHERE id=$1 AND archived_at IS NULL FOR UPDATE", [id]);
     if (!visitor.rows[0]) { await client.query("ROLLBACK"); return null; }
+    if (["converted", "archived"].includes(visitor.rows[0].status)) {
+      await client.query("ROLLBACK");
+      throw new Error("VISITOR_CLOSED");
+    }
     if (!visitor.rows[0].consent_to_contact && data.channel !== "in_person") {
       await client.query("ROLLBACK");
       throw new Error("CONTACT_CONSENT_REQUIRED");
@@ -127,7 +132,7 @@ export async function getVisitorDashboardReport() {
       count(*) FILTER (WHERE visit_date >= date_trunc('month', CURRENT_DATE))::int AS this_month,
       count(*) FILTER (WHERE status = 'new')::int AS new_visitors,
       count(*) FILTER (WHERE status = 'converted')::int AS converted,
-      count(*) FILTER (WHERE next_follow_up_at IS NOT NULL AND next_follow_up_at <= CURRENT_DATE AND status NOT IN ('converted','archived'))::int AS follow_ups_due
+      count(*) FILTER (WHERE next_follow_up_at IS NOT NULL AND next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived'))::int AS follow_ups_due
       FROM app.visitors WHERE archived_at IS NULL`),
     databasePool.query(`SELECT id, visitor_number, first_name, last_name,
       to_char(visit_date,'YYYY-MM-DD') AS visit_date, status, consent_to_contact,

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
-import { listMembers } from "@/modules/members/infrastructure/repository";
+import { databasePool } from "@/lib/auth";
+import { countMembers, listMembers } from "@/modules/members/infrastructure/repository";
 import AdminText from "../AdminText";
 import AdminRoleText from "../AdminRoleText";
 import AdminDate from "../AdminDate";
 import AdminSearchInput from "../AdminSearchInput";
 
-type Props = { searchParams: Promise<{ q?: string; status?: string }> };
+type Props = { searchParams: Promise<{ q?: string; status?: string; page?: string }> };
 
 const statusLabel: Record<string, {sw:string;en:string}> = {
   active: {sw:"Hai",en:"Active"}, inactive: {sw:"Sio hai",en:"Inactive"}, transferred: {sw:"Amehamia",en:"Transferred"}, deceased: {sw:"Amefariki",en:"Deceased"},
@@ -19,10 +20,26 @@ export default async function MembersPage({ searchParams }: Props) {
   const canCreate = await hasPermission(session.user.id, "members", ["create"]);
   const params = await searchParams;
   const query = params.q ?? "";
-  const status = params.status ?? "all";
+  const status = ["all", "active", "inactive", "transferred", "deceased"].includes(params.status ?? "all") ? params.status ?? "all" : "all";
+  const pageSize = 50;
+  const requestedPage = Number.parseInt(params.page ?? "1", 10);
+  const currentPage = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1;
   let members: Awaited<ReturnType<typeof listMembers>> = [];
+  let totalMembers = 0;
+  let displayPage = currentPage;
   let unavailable = false;
-  try { members = await listMembers(query, status); } catch { unavailable = true; }
+  try {
+    totalMembers = await countMembers(query, status);
+    const totalPagesForQuery = Math.max(1, Math.ceil(totalMembers / pageSize));
+    displayPage = Math.min(currentPage, totalPagesForQuery);
+    members = await listMembers(query, status, pageSize, (displayPage - 1) * pageSize);
+    await databasePool.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.directory_viewed','member',NULL,$2::jsonb)", [session.user.id, JSON.stringify({ records_returned: members.length, total_records: totalMembers, page: displayPage, search_applied: Boolean(query.trim()), status_filter: status })]);
+  } catch { unavailable = true; }
+  const totalPages = Math.max(1, Math.ceil(totalMembers / pageSize));
+  const firstRecord = totalMembers === 0 ? 0 : (displayPage - 1) * pageSize + 1;
+  const lastRecord = Math.min(displayPage * pageSize, totalMembers);
+  const activeCount = members.filter((m) => m.membership_status === "active").length;
+  const pageHref = (page: number) => "/admin/members?" + new URLSearchParams({ ...(query ? { q: query } : {}), ...(status !== "all" ? { status } : {}), page: String(page) }).toString();
 
   return (
     <main className="min-h-screen bg-[#f6f6f2] px-5 py-10 text-[#263b30] sm:px-8">
@@ -38,8 +55,8 @@ export default async function MembersPage({ searchParams }: Props) {
         </div>
 
         <div className="mt-9 grid gap-px border border-[#e1e3dc] bg-[#e1e3dc] sm:grid-cols-3">
-          <div className="bg-white p-5"><p className="text-[10px] uppercase tracking-[.16em] text-[#858d83]"><AdminText sw="Rekodi zinazoonyeshwa" en="Records shown"/></p><p className="mt-2 font-serif text-3xl">{members.length}</p></div>
-          <div className="bg-white p-5"><p className="text-[10px] uppercase tracking-[.16em] text-[#858d83]"><AdminText sw="Walio hai kwenye mwonekano huu" en="Active in this view"/></p><p className="mt-2 font-serif text-3xl">{members.filter((m) => m.membership_status === "active").length}</p></div>
+          <div className="bg-white p-5"><p className="text-[10px] uppercase tracking-[.16em] text-[#858d83]"><AdminText sw="Jumla ya rekodi zinazolingana" en="Total matching records"/></p><p className="mt-2 font-serif text-3xl">{totalMembers}</p></div>
+          <div className="bg-white p-5"><p className="text-[10px] uppercase tracking-[.16em] text-[#858d83]"><AdminText sw="Walio hai kwenye ukurasa huu" en="Active on this page"/></p><p className="mt-2 font-serif text-3xl">{activeCount}</p></div>
           <div className="bg-white p-5"><p className="text-[10px] uppercase tracking-[.16em] text-[#858d83]"><AdminText sw="Ruhusa yako" en="Your access"/></p><p className="mt-2 text-sm font-semibold"><AdminRoleText role={session.user.role ?? "member"}/></p></div>
         </div>
 
@@ -55,7 +72,7 @@ export default async function MembersPage({ searchParams }: Props) {
           </div>
         ) : (
           <div className="mt-6 overflow-hidden border border-[#e1e3dc] bg-white">
-            <div className="flex items-center justify-between border-b border-[#e8eae4] px-5 py-4"><p className="text-xs font-bold uppercase tracking-[.15em] text-[#657168]"><AdminText sw="Orodha ya washirika" en="Member directory"/></p><span className="text-xs text-[#8b938b]"><AdminText sw="Rekodi 250 za hivi karibuni" en="Latest 250 records"/></span></div>
+            <div className="flex items-center justify-between border-b border-[#e8eae4] px-5 py-4"><p className="text-xs font-bold uppercase tracking-[.15em] text-[#657168]"><AdminText sw="Orodha ya washirika" en="Member directory"/></p><span className="text-xs text-[#8b938b]">{firstRecord}–{lastRecord} / {totalMembers}</span></div>
             {members.length === 0 ? <div className="px-5 py-16 text-center"><p className="font-serif text-2xl text-[#294333]"><AdminText sw="Hakuna washirika waliopatikana" en="No members found"/></p><p className="mt-2 text-sm text-[#778078]"><AdminText sw="Jaribu utafutaji mwingine au sajili mshirika wa kwanza." en="Try another search or register the first member."/></p></div> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-sm">
@@ -70,6 +87,15 @@ export default async function MembersPage({ searchParams }: Props) {
                   </tr>)}</tbody>
                 </table>
               </div>
+            )}
+            {totalMembers > pageSize && (
+              <nav aria-label="Member directory pagination" className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e8eae4] px-5 py-4">
+                <p className="text-xs text-[#7b847c]"><AdminText sw="Ukurasa" en="Page"/> {displayPage} / {totalPages}</p>
+                <div className="flex gap-2">
+                  {displayPage > 1 && <Link href={pageHref(displayPage - 1)} className="border border-[#dfe4dc] px-4 py-2 text-xs font-semibold text-[#315b46] hover:bg-[#f6f8f4]"><AdminText sw="Iliyotangulia" en="Previous"/></Link>}
+                  {displayPage < totalPages && <Link href={pageHref(displayPage + 1)} className="bg-[#173d30] px-4 py-2 text-xs font-semibold text-white hover:bg-[#285541]"><AdminText sw="Inayofuata" en="Next"/></Link>}
+                </div>
+              </nav>
             )}
           </div>
         )}

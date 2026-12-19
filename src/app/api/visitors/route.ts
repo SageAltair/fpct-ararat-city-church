@@ -12,9 +12,11 @@ export async function GET(request: NextRequest) {
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   if (!(await hasPermission(session.user.id, "visitors", ["read"]))) return NextResponse.json({ error: "You cannot view visitor records." }, { status: 403 });
   const status = request.nextUrl.searchParams.get("status") ?? "all";
+  const followUp = request.nextUrl.searchParams.get("followUp") ?? "all";
   if (!["all", "new", "contacted", "connected", "converted", "archived"].includes(status)) return NextResponse.json({ error: "Invalid visitor status." }, { status: 400 });
+  if (!["all", "due"].includes(followUp)) return NextResponse.json({ error: "Invalid follow-up filter." }, { status: 400 });
   try {
-    return NextResponse.json({ visitors: await listVisitors(request.nextUrl.searchParams.get("q") ?? "", status) });
+    return NextResponse.json({ visitors: await listVisitors(request.nextUrl.searchParams.get("q") ?? "", status, followUp) });
   } catch {
     return NextResponse.json({ error: "Visitor registry is unavailable." }, { status: 503 });
   }

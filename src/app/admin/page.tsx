@@ -4,6 +4,7 @@ import { listMinistries } from "@/modules/ministries/infrastructure/repository";
 import { getAttendanceReport } from "@/modules/attendance/infrastructure/repository";
 import { getVisitorDashboardReport } from "@/modules/visitors/infrastructure/repository";
 import { getFinanceReport } from "@/modules/finance/infrastructure/repository";
+import { getLeadershipMinistrySnapshot } from "@/modules/reports/infrastructure/ministry-reports";
 import DashboardClient from "./DashboardClient";
 
 function localDateParts(date: Date) {
@@ -18,6 +19,7 @@ const safeLoad = async <T,>(loader: () => Promise<T>): Promise<T | null> => {
 export default async function AdminHomePage() {
   const session = await requirePermission("dashboard", ["read"]);
   const userId = session.user.id;
+  const canViewLeadership = ["super_admin", "pastor", "church_admin"].includes(String(session.user.role ?? ""));
   const [canMembers, canMinistries, canAttendance, canVisitors, canGiving, canExpenses, canReports] = await Promise.all([
     hasPermission(userId, "members", ["read"]), hasPermission(userId, "ministries", ["read"]),
     hasPermission(userId, "attendance", ["read"]), hasPermission(userId, "visitors", ["read"]),
@@ -28,12 +30,13 @@ export default async function AdminHomePage() {
   const date = localDateParts(now);
   const today = `${date.year}-${date.month}-${date.day}`;
   const monthStart = `${date.year}-${date.month}-01`;
-  const [members, ministries, attendance, visitors, finance] = await Promise.all([
+  const [members, ministries, attendance, visitors, finance, leadership] = await Promise.all([
     canMembers ? safeLoad(() => listMembers()) : Promise.resolve(null),
     canMinistries ? safeLoad(() => listMinistries()) : Promise.resolve(null),
     canAttendance ? safeLoad(() => getAttendanceReport()) : Promise.resolve(null),
     canVisitors ? safeLoad(() => getVisitorDashboardReport()) : Promise.resolve(null),
     canGiving && canExpenses ? safeLoad(() => getFinanceReport(monthStart, today)) : Promise.resolve(null),
+    canViewLeadership && canReports ? safeLoad(() => getLeadershipMinistrySnapshot(today)) : Promise.resolve(null),
   ]);
   const memberRows = members ?? [];
   const ministryRows = ministries ?? [];
@@ -62,6 +65,7 @@ export default async function AdminHomePage() {
     visitors={visitors ? { total: visitors.summary.total, newVisitors: visitors.summary.new_visitors, followUpsDue: visitors.summary.follow_ups_due, recent: visitors.recent.slice(0, 3) } : null}
     finance={finance ? { giving: Number(financeTotals?.net_giving ?? 0), expenses: (finance.byExpense ?? []).reduce((sum, row) => sum + Number(row.amount), 0), pending: Number(financeTotals?.pending_verification ?? 0) } : null}
     quickLinks={quickLinks}
-    permissions={{ members: canMembers, ministries: canMinistries, attendance: canAttendance, visitors: canVisitors, finance: canGiving && canExpenses }}
+    leadership={leadership}
+    permissions={{ members: canMembers, ministries: canMinistries, attendance: canAttendance, visitors: canVisitors, finance: canGiving && canExpenses, leadership: canViewLeadership && canReports }}
   />;
 }

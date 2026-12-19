@@ -1,6 +1,6 @@
 import { databasePool } from "@/lib/auth";
 import type { PoolClient } from "pg";
-export const serviceRequestTypes = ["baptism","child_dedication","wedding","membership_certificate","membership_letter","counselling","pastoral_visit","benevolence","ministry_join","other"] as const;
+export const serviceRequestTypes = ["baptism","child_dedication","wedding","membership_certificate","membership_letter","counselling","pastoral_visit","benevolence","ministry_join","membership_correction","other"] as const;
 export type ServiceRequestType = typeof serviceRequestTypes[number];
 export const serviceRequestStatuses = ["submitted","under_review","approved","declined","completed","cancelled"] as const;
 export type ServiceRequestStatus = typeof serviceRequestStatuses[number];
@@ -25,7 +25,7 @@ export async function createServiceRequest(input:{requestType:ServiceRequestType
  const c=await databasePool.connect();try{await c.query("BEGIN");
  const member=await c.query("SELECT id FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL AND membership_status='active' LIMIT 1",[userId]);
  if(!member.rowCount)throw new Error("ACTIVE_MEMBER_PROFILE_REQUIRED");
- const confidential=input.confidential||["counselling","pastoral_visit","benevolence"].includes(input.requestType)?"pastoral":"standard";
+ const confidential=input.requestType==="membership_correction"||input.confidential||["counselling","pastoral_visit","benevolence"].includes(input.requestType)?"pastoral":"standard";
  const result=await c.query("INSERT INTO app.service_requests(member_id,submitted_by,request_type,subject,details,preferred_date,confidentiality) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,request_number,status,created_at",[member.rows[0].id,userId,input.requestType,input.subject.trim(),input.details.trim(),input.preferredDate||null,confidential]);
  const item=result.rows[0];const roles=confidential==="pastoral"?["super_admin","pastor"]:["super_admin","pastor","church_admin","secretary"];
  const staff=await c.query('SELECT id FROM public."user" WHERE role=ANY($1::text[])',[roles]);
@@ -35,9 +35,9 @@ export async function createServiceRequest(input:{requestType:ServiceRequestType
 }
 export async function cancelOwnServiceRequest(id:string,userId:string) {
  const c=await databasePool.connect();try{await c.query("BEGIN");
- const result=await c.query("UPDATE app.service_requests SET status='cancelled',cancelled_at=now() WHERE id=$1 AND submitted_by=$2 AND status IN ('submitted','under_review') RETURNING id,request_number",[id,userId]);
+ const result=await c.query("UPDATE app.service_requests SET status='cancelled',cancelled_at=now() WHERE id=$1 AND submitted_by=$2 AND status IN ('submitted','under_review') RETURNING id,request_number,confidentiality",[id,userId]);
  if(!result.rowCount){await c.query("ROLLBACK");return null;}const item=result.rows[0];await audit(c,userId,"service_request.cancelled",id,{});
- const leaders=await c.query('SELECT id FROM public."user" WHERE role IN (\'super_admin\',\'pastor\',\'church_admin\',\'secretary\')');
+ const roles=item.confidentiality==="pastoral"?["super_admin","pastor"]:["super_admin","pastor","church_admin","secretary"];const leaders=await c.query('SELECT id FROM public."user" WHERE role=ANY($1::text[])',[roles]);
  for(const person of leaders.rows)await notify(c,person.id,"Service request cancelled",item.request_number+" was cancelled by the member.","/admin/requests",userId);
  await c.query("COMMIT");return {...item,status:"cancelled"};
  }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}

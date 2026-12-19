@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import { archiveVisitor, getVisitor, updateVisitor } from "@/modules/visitors/infrastructure/repository";
-import { visitorSources, visitorStatuses } from "@/modules/visitors/application/types";
+import { isValidVisitorDate, visitorSources, visitorStatuses } from "@/modules/visitors/application/types";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -39,7 +39,7 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (data.status && (!(visitorStatuses as readonly string[]).includes(String(data.status)) || ["converted", "archived"].includes(String(data.status)))) return NextResponse.json({ error: "Use the dedicated conversion or archive action for this status." }, { status: 422 });
   if (data.preferredLocale && !["sw","en"].includes(String(data.preferredLocale))) return NextResponse.json({ error: "Invalid preferred language." }, { status: 422 });
   if (data.consentToContact !== undefined && typeof data.consentToContact !== "boolean") return NextResponse.json({ error: "Contact consent must be true or false." }, { status: 422 });
-  if (data.nextFollowUpAt && !/^\d{4}-\d{2}-\d{2}$/.test(String(data.nextFollowUpAt))) return NextResponse.json({ error: "Follow-up date must use YYYY-MM-DD." }, { status: 422 });
+  if (data.nextFollowUpAt && !isValidVisitorDate(String(data.nextFollowUpAt))) return NextResponse.json({ error: "Follow-up date must be a valid calendar date in YYYY-MM-DD format." }, { status: 422 });
   const id = (await context.params).id;
   try {
     const update = {

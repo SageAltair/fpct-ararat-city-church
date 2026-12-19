@@ -14,3 +14,11 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+.vercel
+.env*
+
+# Local QA build output, backups, and scratch scripts
+.next-staging-auth-qa/
+backups/
+.tmp-*

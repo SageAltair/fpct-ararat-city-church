@@ -1,3 +1,155 @@
-"use client";import {useState} from "react";import {useAdminLanguage} from "@/app/admin/AdminLanguage";
-type Registration={id:string;attendee_name:string;phone_number:string|null;email:string|null;status:"registered"|"attended"|"cancelled";created_at:string};
-export default function RegistrationRoster({eventId,initial}:{eventId:string;initial:Registration[]}){const {t}=useAdminLanguage();const statusLabel=(v:Registration["status"])=>({registered:t("Imesajiliwa","Registered"),attended:t("Amehudhuriwa","Attended"),cancelled:t("Imeghairiwa","Cancelled")}[v]);const [rows,setRows]=useState(initial),[busy,setBusy]=useState<string|null>(null),[error,setError]=useState("");async function update(id:string,status:Registration["status"]){setBusy(id);setError("");const r=await fetch("/api/events/"+eventId+"/registrations",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({registrationId:id,status})});const j=await r.json();setBusy(null);if(!r.ok){setError(t(j.error||"Could not update registration."));return}setRows(old=>old.map(x=>x.id===id?{...x,status}:x))}return <div className="mt-6"><div className="mb-3 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-[#6c766e]">{rows.length} {t("usajili","registrations")}</p><p className="text-xs text-[#899188]">{t("Weka alama ya waliohudhuria baada ya kuthibitisha mahudhurio.","Mark attendees as present after check-in.")}</p></div>{error&&<p className="mb-3 text-sm text-red-700">{error}</p>}<div className="overflow-x-auto border border-[#e1e3dc] bg-white"><table className="w-full text-left text-sm"><thead className="bg-[#f1f2ec] text-[10px] uppercase tracking-widest text-[#6c766e]"><tr><th className="p-3">{t("Mshiriki","Attendee")}</th><th className="p-3">{t("Mawasiliano","Contact")}</th><th className="p-3">{t("Hali","Status")}</th><th className="p-3">{t("Sasisha","Update")}</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} className="border-t border-[#edf0ea]"><td className="p-3 font-medium">{x.attendee_name}</td><td className="p-3 text-xs text-[#6c766e]">{x.phone_number||x.email||t("Haijatolewa","Not supplied")}</td><td className="p-3 capitalize">{statusLabel(x.status)}</td><td className="p-3"><div className="flex flex-wrap gap-2"><button disabled={busy===x.id||x.status==="attended"} onClick={()=>update(x.id,"attended")} className="border border-[#d8e2d8] px-2 py-1 text-xs disabled:opacity-40">{t("Amehudhuriwa","Present")}</button><button disabled={busy===x.id||x.status==="cancelled"} onClick={()=>update(x.id,"cancelled")} className="border border-[#eadede] px-2 py-1 text-xs disabled:opacity-40">{t("Ghairi","Cancel")}</button></div></td></tr>)}</tbody></table>{rows.length===0&&<p className="p-8 text-sm text-[#6c766e]">{t("Bado hakuna usajili.","No registrations yet.")}</p>}</div></div>}
+"use client";
+
+import { useState } from "react";
+import { useAdminLanguage } from "@/app/admin/AdminLanguage";
+
+type Registration = {
+  id: string;
+  attendee_name: string;
+  phone_number: string | null;
+  email: string | null;
+  status: "registered" | "attended" | "cancelled";
+  created_at: string;
+};
+
+export default function RegistrationRoster({
+  eventId,
+  initial,
+  total,
+}: {
+  eventId: string;
+  initial: Registration[];
+  total: number;
+}) {
+  const { t } = useAdminLanguage();
+  const [rows, setRows] = useState(initial);
+  const [loadedTotal, setLoadedTotal] = useState(total);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState("");
+  const statusLabel = (value: Registration["status"]) =>
+    ({
+      registered: t("Imesajiliwa", "Registered"),
+      attended: t("Amehudhuriwa", "Attended"),
+      cancelled: t("Imeghairiwa", "Cancelled"),
+    })[value];
+
+  async function update(id: string, status: Registration["status"]) {
+    setBusy(id);
+    setError("");
+    try {
+      const response = await fetch("/api/events/" + eventId + "/registrations", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ registrationId: id, status }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(t(result.error || "Could not update registration."));
+        return;
+      }
+      setRows((current) => current.map((row) => (row.id === id ? { ...row, status } : row)));
+    } catch {
+      setError(t("Imeshindikana kusasisha usajili.", "Could not update registration."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function loadMore() {
+    setLoadingMore(true);
+    setError("");
+    try {
+      const response = await fetch(
+        "/api/events/" + eventId + "/registrations?offset=" + rows.length,
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load registrations.");
+      setRows((current) => [...current, ...result.registrations]);
+      setLoadedTotal(result.total);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? t(cause.message)
+          : t("Imeshindikana kupakia usajili.", "Could not load registrations."),
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  return (
+    <div className="mt-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[#6c766e]">
+          {rows.length} / {loadedTotal} {t("usajili", "registrations")}
+        </p>
+        <p className="text-xs text-[#899188]">
+          {t(
+            "Weka alama ya waliohudhuria baada ya kuthibitisha mahudhurio.",
+            "Mark attendees as present after check-in.",
+          )}
+        </p>
+      </div>
+      {error && <p className="mb-3 text-sm text-red-700">{error}</p>}
+      <div className="overflow-x-auto border border-[#e1e3dc] bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-[#f1f2ec] text-[10px] uppercase tracking-widest text-[#6c766e]">
+            <tr>
+              <th className="p-3">{t("Mshiriki", "Attendee")}</th>
+              <th className="p-3">{t("Mawasiliano", "Contact")}</th>
+              <th className="p-3">{t("Hali", "Status")}</th>
+              <th className="p-3">{t("Sasisha", "Update")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className="border-t border-[#edf0ea]">
+                <td className="p-3 font-medium">{row.attendee_name}</td>
+                <td className="p-3 text-xs text-[#6c766e]">
+                  {row.phone_number || row.email || t("Haijatolewa", "Not supplied")}
+                </td>
+                <td className="p-3 capitalize">{statusLabel(row.status)}</td>
+                <td className="p-3">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      disabled={busy === row.id || row.status !== "registered"}
+                      onClick={() => update(row.id, "attended")}
+                      className="border border-[#d8e2d8] px-2 py-1 text-xs disabled:opacity-40"
+                    >
+                      {t("Amehudhuriwa", "Present")}
+                    </button>
+                    <button
+                      disabled={busy === row.id || row.status !== "registered"}
+                      onClick={() => update(row.id, "cancelled")}
+                      className="border border-[#eadede] px-2 py-1 text-xs disabled:opacity-40"
+                    >
+                      {t("Ghairi", "Cancel")}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && (
+          <p className="p-8 text-sm text-[#6c766e]">
+            {t("Bado hakuna usajili.", "No registrations yet.")}
+          </p>
+        )}
+      </div>
+      {rows.length < loadedTotal && (
+        <button
+          type="button"
+          disabled={loadingMore}
+          onClick={loadMore}
+          className="mt-4 border border-[#d8e2d8] px-4 py-2 text-sm disabled:opacity-50"
+        >
+          {loadingMore
+            ? t("Inapakia...", "Loading...")
+            : t("Pakia zaidi", "Load more registrations")}
+        </button>
+      )}
+    </div>
+  );
+}

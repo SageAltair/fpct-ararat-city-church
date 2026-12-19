@@ -14,40 +14,77 @@ export async function listEvents(publicOnly = false) {
   return result.rows;
 }
 
-export async function createEvent(values: Record<string, unknown>, actor: string) {
-  const result = await databasePool.query(
-    `INSERT INTO app.church_events
-      (title,description,event_type,location,starts_at,ends_at,registration_required,capacity,status,created_by,updated_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10) RETURNING *`,
-    [
-      values.title, values.description || null, values.eventType, values.location || null,
-      values.startsAt, values.endsAt || null, values.registrationRequired === true,
-      values.capacity || null, values.status, actor,
-    ],
+async function notifyEventMembers(client: import("pg").PoolClient, event: {id:string;title:string;starts_at:string;location:string|null}, actor: string) {
+  const result = await client.query(
+    `INSERT INTO app.notifications(recipient_user_id,title,body,notification_type,link_url,created_by)
+     SELECT m.auth_user_id,$1,
+       concat('Starts: ',to_char($2::timestamptz AT TIME ZONE 'Africa/Dar_es_Salaam','DD Mon YYYY, HH24:MI'),
+         CASE WHEN $3::text IS NULL OR btrim($3::text)='' THEN '' ELSE ' · '||$3::text END),
+       'event','/member/events',$4
+     FROM app.members m
+     LEFT JOIN app.member_notification_preferences pref ON pref.user_id=m.auth_user_id
+     WHERE m.auth_user_id IS NOT NULL AND m.deleted_at IS NULL AND m.membership_status='active'
+       AND $2::timestamptz>=now() AND coalesce(pref.events_enabled,true)`,
+    [event.title,event.starts_at,event.location,actor],
   );
-  await recordContentAudit(actor, "event.created", result.rows[0].id, { title: values.title });
-  return result.rows[0];
+  return result.rowCount ?? 0;
 }
 
-export async function getEvent(id: string) {
-  const result = await databasePool.query("SELECT * FROM app.church_events WHERE id=$1", [id]);
-  return result.rows[0] ?? null;
+export async function createEvent(values: Record<string, unknown>, actor: string) {
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `INSERT INTO app.church_events
+        (title,description,event_type,location,starts_at,ends_at,registration_required,capacity,status,created_by,updated_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10) RETURNING *`,
+      [values.title, values.description || null, values.eventType, values.location || null, values.startsAt, values.endsAt || null, values.registrationRequired === true, values.capacity || null, values.status, actor],
+    );
+    const event = result.rows[0];
+    const recipientCount = event.status === "published" ? await notifyEventMembers(client,event,actor) : 0;
+    await recordContentAudit(actor, "event.created", event.id, { title: values.title, notification_recipient_count: recipientCount }, client);
+    await client.query("COMMIT");
+    return event;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally { client.release(); }
 }
 
 export async function updateEvent(id: string, values: Record<string, unknown>, actor: string) {
-  const result = await databasePool.query(
-    `UPDATE app.church_events SET title=$2,description=$3,event_type=$4,location=$5,
-      starts_at=$6,ends_at=$7,registration_required=$8,capacity=$9,status=$10,updated_by=$11
-     WHERE id=$1 RETURNING *`,
-    [
-      id, values.title, values.description || null, values.eventType, values.location || null,
-      values.startsAt, values.endsAt || null, values.registrationRequired === true,
-      values.capacity || null, values.status, actor,
-    ],
-  );
-  if (!result.rowCount) return null;
-  await recordContentAudit(actor, "event.updated", id, { status: values.status });
-  return result.rows[0];
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    const previous = await client.query("SELECT status FROM app.church_events WHERE id=$1 FOR UPDATE",[id]);
+    if (!previous.rowCount) { await client.query("ROLLBACK"); return null; }
+    const requestedCapacity = values.capacity === undefined || values.capacity === null || values.capacity === "" ? null : Number(values.capacity);
+    if (requestedCapacity !== null) {
+      const registrations = await client.query(
+        "SELECT count(*)::int AS total FROM app.event_registrations WHERE event_id=$1 AND status<>'cancelled'",
+        [id],
+      );
+      if (requestedCapacity < registrations.rows[0].total) throw new Error("EVENT_CAPACITY_BELOW_REGISTERED");
+    }
+    const result = await client.query(
+      `UPDATE app.church_events SET title=$2,description=$3,event_type=$4,location=$5,
+        starts_at=$6,ends_at=$7,registration_required=$8,capacity=$9,status=$10,updated_by=$11
+       WHERE id=$1 RETURNING *`,
+      [id, values.title, values.description || null, values.eventType, values.location || null, values.startsAt, values.endsAt || null, values.registrationRequired === true, values.capacity || null, values.status, actor],
+    );
+    const event = result.rows[0];
+    const newlyPublished = previous.rows[0].status !== "published" && event.status === "published";
+    const recipientCount = newlyPublished ? await notifyEventMembers(client,event,actor) : 0;
+    await recordContentAudit(actor, "event.updated", id, { status: values.status, notification_recipient_count: recipientCount }, client);
+    await client.query("COMMIT");
+    return event;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally { client.release(); }
+}
+export async function getEvent(id: string) {
+  const result = await databasePool.query("SELECT * FROM app.church_events WHERE id=$1", [id]);
+  return result.rows[0] ?? null;
 }
 
 export async function registerForEvent(id: string, values: Record<string, unknown>, actor: string | null) {
@@ -62,6 +99,20 @@ export async function registerForEvent(id: string, values: Record<string, unknow
       throw new Error("EVENT_UNAVAILABLE");
     }
     if (!event.rows[0].registration_required) throw new Error("REGISTRATION_CLOSED");
+
+    // The event row lock serializes this duplicate check with all registrations
+    // for the same event, preventing concurrent double submissions.
+    const duplicate = await client.query(
+      `SELECT id FROM app.event_registrations
+       WHERE event_id=$1 AND member_id IS NULL AND status<>'cancelled'
+         AND lower(trim(attendee_name))=lower(trim($2))
+         AND ($3::text='' OR regexp_replace(coalesce(phone_number,''),'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g'))
+         AND ($4::text='' OR lower(trim(coalesce(email,'')))=lower(trim($4)))
+       LIMIT 1`,
+      [id, values.name, values.phone || "", values.email || ""],
+    );
+    if (duplicate.rowCount) throw new Error("EVENT_ALREADY_REGISTERED");
+
     const count = await client.query(
       "SELECT count(*)::int AS total FROM app.event_registrations WHERE event_id=$1 AND status<>'cancelled'",
       [id],

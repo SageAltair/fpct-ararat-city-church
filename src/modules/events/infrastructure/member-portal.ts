@@ -1,0 +1,81 @@
+import { databasePool } from "@/lib/auth";
+
+export async function getMemberEventOverview(userId: string) {
+  const memberResult = await databasePool.query(
+    "SELECT id, first_name, middle_name, last_name, email, phone_number, preferred_locale FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL AND membership_status='active' LIMIT 1",
+    [userId],
+  );
+  const member = memberResult.rows[0] ?? null;
+  if (!member) return { member: null, events: [], registrations: [] };
+
+  const [events, registrations] = await Promise.all([
+    databasePool.query(
+      `SELECT e.id,e.title,e.description,e.event_type,e.location,e.starts_at,e.ends_at,e.capacity,
+        count(r.id) FILTER (WHERE r.status<>'cancelled')::int AS registration_count,
+        mine.id AS my_registration_id,mine.status AS my_registration_status
+       FROM app.church_events e
+       LEFT JOIN app.event_registrations r ON r.event_id=e.id
+       LEFT JOIN app.event_registrations mine ON mine.event_id=e.id AND mine.member_id=$1 AND mine.status<>'cancelled'
+       WHERE e.status='published' AND e.starts_at>=now() AND e.registration_required=true
+       GROUP BY e.id,mine.id,mine.status
+       ORDER BY e.starts_at ASC LIMIT 100`,
+      [member.id],
+    ),
+    databasePool.query(
+      `SELECT r.id,r.status,r.created_at,e.id AS event_id,e.title,e.event_type,e.location,e.starts_at,e.ends_at
+       FROM app.event_registrations r
+       JOIN app.church_events e ON e.id=r.event_id
+       WHERE r.member_id=$1
+       ORDER BY r.created_at DESC LIMIT 100`,
+      [member.id],
+    ),
+  ]);
+  return { member, events: events.rows, registrations: registrations.rows };
+}
+
+export async function registerLinkedMemberForEvent(eventId: string, userId: string) {
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    const memberResult = await client.query(
+      "SELECT id,trim(concat_ws(' ',first_name,middle_name,last_name)) AS name,phone_number,email FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL AND membership_status='active' FOR UPDATE",
+      [userId],
+    );
+    if (!memberResult.rowCount) throw new Error("MEMBER_PROFILE_REQUIRED");
+    const member = memberResult.rows[0];
+    const eventResult = await client.query(
+      "SELECT id,registration_required,capacity,status,starts_at FROM app.church_events WHERE id=$1 FOR UPDATE",
+      [eventId],
+    );
+    const event = eventResult.rows[0];
+    if (!event || event.status !== "published" || new Date(event.starts_at) < new Date()) throw new Error("EVENT_UNAVAILABLE");
+    if (!event.registration_required) throw new Error("REGISTRATION_CLOSED");
+    const existing = await client.query(
+      "SELECT id,status FROM app.event_registrations WHERE event_id=$1 AND member_id=$2 AND status<>'cancelled' LIMIT 1",
+      [eventId, member.id],
+    );
+    if (existing.rowCount) throw new Error("ALREADY_REGISTERED");
+    const count = await client.query(
+      "SELECT count(*)::int AS total FROM app.event_registrations WHERE event_id=$1 AND status<>'cancelled'",
+      [eventId],
+    );
+    if (event.capacity && count.rows[0].total >= event.capacity) throw new Error("EVENT_FULL");
+    const result = await client.query(
+      `INSERT INTO app.event_registrations(event_id,member_id,attendee_name,phone_number,email,registered_by)
+       VALUES($1,$2,$3,$4,$5,$6)
+       RETURNING id,event_id,status,created_at`,
+      [eventId, member.id, member.name, member.phone_number, member.email, userId],
+    );
+    await client.query(
+      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'event.registration_created','church_event',$2,$3::jsonb)",
+      [userId, eventId, JSON.stringify({ registration_id: result.rows[0].id, member_id: member.id, source: "member_portal" })],
+    );
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

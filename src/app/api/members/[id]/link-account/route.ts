@@ -33,6 +33,14 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "This account already has an elevated church role and cannot be reassigned as a member." }, { status: 409 });
     }
+    const linkedElsewhere = await client.query(
+      "SELECT id, member_number FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
+      [account.id],
+    );
+    if (linkedElsewhere.rowCount) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "This portal account is already linked to another member record." }, { status: 409 });
+    }
     await client.query("UPDATE " + userTable + " SET role='member' WHERE id=$1", [account.id]);
     await client.query("UPDATE app.members SET auth_user_id=$2, updated_by=$3 WHERE id=$1", [id, account.id, session.user.id]);
     await client.query(

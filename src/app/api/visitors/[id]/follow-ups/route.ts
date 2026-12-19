@@ -22,6 +22,7 @@ export async function POST(request: NextRequest, context: Context) {
     return NextResponse.json(result, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "CONTACT_CONSENT_REQUIRED") return NextResponse.json({ error: "Contact consent has not been recorded. Only an in-person follow-up can be logged until permission is given." }, { status: 409 });
+    if (error instanceof Error && error.message === "VISITOR_CLOSED") return NextResponse.json({ error: "Follow-ups cannot be added to converted or archived visitors." }, { status: 409 });
     return NextResponse.json({ error: "Follow-up could not be saved." }, { status: 503 });
   }
 }

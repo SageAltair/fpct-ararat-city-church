@@ -1,16 +1,23 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
-import { listAnnouncements, listMyNotifications } from "@/modules/communication/infrastructure/repository";
+import { listMyNotifications } from "@/modules/communication/infrastructure/repository";
+import { listMemberAnnouncements } from "@/modules/communication/infrastructure/announcement-targeting";
 import ChurchSchedule from "@/app/components/ChurchSchedule";
 import MemberSignOutButton from "@/modules/members/presentation/MemberSignOutButton";
+import MemberAccountClaim from "@/modules/members/presentation/MemberAccountClaim";
+import { getMemberLinkedToUser } from "@/modules/attendance/infrastructure/repository";
 
 export const runtime = "nodejs";
 
 export default async function MemberHomePage() {
   const session = await requireSession();
   const userId = session.user.id;
-  const [canMember, canAnnouncements, canPrayer, canNotifications, canEvents, canLibrary, canFinance, canServiceRequests] = await Promise.all([
+  if (session.user.role === "member") {
+    const linkedMember = await getMemberLinkedToUser(userId);
+    if (!linkedMember) return <MemberAccountClaim email={session.user.email} verified={Boolean(session.user.emailVerified)} />;
+  }
+  const [canMember, canAnnouncements, canPrayer, canNotifications, canEvents, canLibrary, canFinance, canServiceRequests, canAttendance, canMinistries, canEventRegistration, canDiscipleship] = await Promise.all([
     hasPermission(userId, "members", ["read_own"]),
     hasPermission(userId, "announcements", ["read"]),
     hasPermission(userId, "prayer_requests", ["create"]),
@@ -19,11 +26,15 @@ export default async function MemberHomePage() {
     hasPermission(userId, "sermons", ["read"]),
     hasPermission(userId, "giving", ["read"]),
     hasPermission(userId, "service_requests", ["create"]),
+    hasPermission(userId, "attendance", ["read_own"]),
+    hasPermission(userId, "ministries", ["read_own"]),
+    hasPermission(userId, "events", ["register_own"]),
+    hasPermission(userId, "discipleship", ["read_own"]),
   ]);
   if (!canMember && session.user.role === "member") redirect("/login");
-  if (![canMember, canAnnouncements, canPrayer, canNotifications, canEvents, canLibrary].some(Boolean)) redirect("/admin");
+  if (![canMember, canAnnouncements, canPrayer, canNotifications, canEvents, canLibrary, canAttendance, canMinistries, canEventRegistration, canDiscipleship].some(Boolean)) redirect("/admin");
   const [announcements, notifications] = await Promise.all([
-    canAnnouncements ? listAnnouncements(false) : Promise.resolve([]),
+    canAnnouncements ? listMemberAnnouncements(userId) : Promise.resolve([]),
     canNotifications ? listMyNotifications(userId) : Promise.resolve([]),
   ]);
   const unread = notifications.filter((item: { read_at: string | null }) => !item.read_at).length;
@@ -31,6 +42,10 @@ export default async function MemberHomePage() {
     ...(canMember ? [{ href: "/member/profile", title: "Taarifa zangu", subtitle: "Angalia na sasisha taarifa zako", en: "My profile" }] : []),
     ...(canPrayer ? [{ href: "/member/prayer", title: "Ombi la maombi", subtitle: "Tuma ombi la maombi kwa viongozi", en: "Prayer requests" }] : []),
     ...(canServiceRequests ? [{ href: "/member/requests", title: "Huduma na maombi", subtitle: "Omba ubatizo, cheti, ushauri, ziara na huduma nyingine. Fuatilia majibu.", en: "Service requests" }] : []),
+    ...(canAttendance ? [{ href: "/member/attendance", title: "Mahudhurio yangu", subtitle: "Angalia historia ya ibada na mikutano uliyoshiriki.", en: "My attendance" }] : []),
+    ...(canMinistries ? [{ href: "/member/ministries", title: "Huduma ninazoshiriki", subtitle: "Angalia huduma ulizopangiwa, ratiba na shughuli zake.", en: "My ministries" }] : []),
+    ...(canEventRegistration ? [{ href: "/member/events", title: "Matukio na usajili", subtitle: "Jisajili kwenye matukio yajayo na fuatilia usajili wako.", en: "Events & registrations" }] : []),
+    ...(canDiscipleship ? [{ href: "/member/discipleship", title: "Safari yangu ya uanafunzi", subtitle: "Fuatilia safari yako ya ukuaji wa kiroho na malezi.", en: "My discipleship" }] : []),
     ...(canNotifications ? [{ href: "/member/notifications", title: "Arifa zangu", subtitle: unread + " hazijasomwa", en: "Notifications" }] : []),
     ...(canEvents ? [{ href: "/#church-life", title: "Matukio na shughuli", subtitle: "Angalia mikutano na matukio ya kanisa", en: "Church events" }] : []),
     ...(canLibrary ? [{ href: "/#library", title: "Maktaba ya mafundisho", subtitle: "Mahubiri, mafundisho na makala", en: "Learning library" }] : []),

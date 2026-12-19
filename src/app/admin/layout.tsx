@@ -27,6 +27,19 @@ const navigation:{label:string;items:{label:string;href:string;anyOf:{resource:C
 
 export default async function AdminLayout({children}:{children:React.ReactNode}){
  const session=await getCurrentSession();if(!session)redirect("/login");
- const groups=await Promise.all(navigation.map(async group=>({label:group.label,items:(await Promise.all(group.items.map(async item=>{const allowed=await Promise.all(item.anyOf.map(permission=>hasPermission(session.user.id,permission.resource,[permission.action])));return allowed.some(Boolean)?{label:item.label,href:item.href}:null;}))).filter((item):item is {label:string;href:string}=>item!==null)})));
+ // Keep permission checks sequential: the staging and production session poolers
+ // have bounded client pools, and parallel checks can exhaust them on page render.
+ const groups:{label:string;items:{label:string;href:string}[]}[]=[];
+ for (const group of navigation) {
+  const items:{label:string;href:string}[]=[];
+  for (const item of group.items) {
+   let allowed=false;
+   for (const permission of item.anyOf) {
+    if (await hasPermission(session.user.id,permission.resource,[permission.action])) { allowed=true; break; }
+   }
+   if (allowed) items.push({label:item.label,href:item.href});
+  }
+  groups.push({label:group.label,items});
+ }
  return <AdminShell userName={session.user.name??"Church user"} role={session.user.role??"member"} groups={groups}>{children}</AdminShell>;
 }

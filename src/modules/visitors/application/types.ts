@@ -3,6 +3,13 @@ export const visitorStatuses = ["new", "contacted", "connected", "converted", "a
 export const followUpChannels = ["phone", "whatsapp", "in_person", "email", "other"] as const;
 export const followUpOutcomes = ["no_answer", "message_left", "reached", "invited", "needs_pastoral_care", "other"] as const;
 
+export function isValidVisitorDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 export function validateVisitorInput(input: unknown) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { errors: ["A visitor record is required."] };
   const data = input as Record<string, unknown>;
@@ -22,7 +29,7 @@ export function validateVisitorInput(input: unknown) {
     if (phoneNumber && !/^\+?[0-9 ()-]{7,32}$/.test(phoneNumber)) throw new Error("Enter a valid phone number.");
     if (!phoneNumber && !email) throw new Error("A phone number or email address is required.");
     const visitDate = read("visitDate", 10);
-    if (visitDate && !/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) throw new Error("Visit date must use YYYY-MM-DD.");
+    if (visitDate && !isValidVisitorDate(visitDate)) throw new Error("Visit date must be a valid calendar date in YYYY-MM-DD format.");
     const source = read("source", 32) ?? "sunday_service";
     if (!(visitorSources as readonly string[]).includes(source)) throw new Error("Choose a valid visitor source.");
     const locale = read("preferredLocale", 2) ?? "sw";
@@ -41,6 +48,6 @@ export function validateFollowUpInput(input: unknown) {
   if (typeof data.outcome !== "string" || !(followUpOutcomes as readonly string[]).includes(data.outcome)) return { errors: ["Choose a valid follow-up outcome."] };
   if (typeof data.summary !== "string" || data.summary.trim().length < 2 || data.summary.trim().length > 1000) return { errors: ["Follow-up summary must be between 2 and 1,000 characters."] };
   const next = data.nextFollowUpAt;
-  if (next !== undefined && next !== null && next !== "" && (typeof next !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(next))) return { errors: ["Next follow-up date must use YYYY-MM-DD."] };
+  if (next !== undefined && next !== null && next !== "" && (typeof next !== "string" || !isValidVisitorDate(next))) return { errors: ["Next follow-up date must be a valid calendar date in YYYY-MM-DD format."] };
   return { value: { channel: data.channel, outcome: data.outcome, summary: data.summary.trim(), nextFollowUpAt: next || null }, errors: [] };
 }

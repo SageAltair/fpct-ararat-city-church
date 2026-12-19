@@ -2,35 +2,46 @@ $ErrorActionPreference = "Stop"
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $projectRoot
 
-$name = Read-Host "First super administrator full name"
-$email = (Read-Host "First super administrator email").Trim().ToLowerInvariant()
-if ([string]::IsNullOrWhiteSpace($name) -or $email -notmatch "^[^\s@]+@[^\s@]+\.[^\s@]+$") {
-  throw "A name and valid email address are required."
+$target = (Read-Host "Target environment (staging/local)").Trim().ToLowerInvariant()
+switch ($target) {
+  "staging" { $envFile = Join-Path $projectRoot ".env.staging.local" }
+  "local"   { $envFile = Join-Path $projectRoot ".env.local" }
+  default   { throw "Choose exactly 'staging' or 'local'. No changes made." }
 }
+if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) { throw "Environment file not found. No changes made." }
+$env:FPCT_ENV_FILE = $envFile
 
-$passwordSecure = Read-Host "Create a strong password (minimum 12 characters)" -AsSecureString
-$confirmSecure = Read-Host "Confirm the password" -AsSecureString
 function Convert-SecureToPlain([Security.SecureString]$value) {
   $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($value)
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
   finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
 }
-$password = Convert-SecureToPlain $passwordSecure
-$confirmation = Convert-SecureToPlain $confirmSecure
-if ($password.Length -lt 12) { throw "Password must contain at least 12 characters." }
-if ($password -cne $confirmation) { throw "Passwords do not match." }
 
 try {
-  $env:FPCT_INITIAL_ADMIN_NAME = $name
-  $env:FPCT_INITIAL_ADMIN_EMAIL = $email
-  $env:FPCT_INITIAL_ADMIN_PASSWORD = $password
+  foreach ($key in @("1", "2")) {
+    $email = if ($key -eq "1") { "mwaigos123@gmail.com" } else { "altairsage@gmail.com" }
+    $displayName = (Read-Host "Display name for $email").Trim()
+    if ([string]::IsNullOrWhiteSpace($displayName)) { throw "A display name is required for $email." }
+
+    $passwordSecure = Read-Host "Create a strong password for $email (minimum 12 characters)" -AsSecureString
+    $confirmSecure = Read-Host "Confirm password for $email" -AsSecureString
+    $password = Convert-SecureToPlain $passwordSecure
+    $confirmation = Convert-SecureToPlain $confirmSecure
+    if ($password.Length -lt 12) { throw "Password must contain at least 12 characters." }
+    if ($password -cne $confirmation) { throw "Passwords do not match for $email." }
+
+    Set-Item -Path ("Env:FPCT_ADMIN_" + $key + "_NAME") -Value $displayName
+    Set-Item -Path ("Env:FPCT_ADMIN_" + $key + "_PASSWORD") -Value $password
+    $password = $null; $confirmation = $null; $passwordSecure = $null; $confirmSecure = $null
+  }
+
   pnpm db:bootstrap-admin
   if ($LASTEXITCODE -ne 0) { throw "Super administrator bootstrap failed. Read the error above." }
-  Write-Host "PASS: First FPCT super administrator created."
+  Write-Host "PASS: both FPCT super administrator accounts verified in $target."
 } finally {
-  Remove-Item Env:FPCT_INITIAL_ADMIN_NAME -ErrorAction SilentlyContinue
-  Remove-Item Env:FPCT_INITIAL_ADMIN_EMAIL -ErrorAction SilentlyContinue
-  Remove-Item Env:FPCT_INITIAL_ADMIN_PASSWORD -ErrorAction SilentlyContinue
-  $password = $null
-  $confirmation = $null
+  Remove-Item Env:FPCT_ENV_FILE -ErrorAction SilentlyContinue
+  foreach ($key in @("1", "2")) {
+    Remove-Item ("Env:FPCT_ADMIN_" + $key + "_NAME") -ErrorAction SilentlyContinue
+    Remove-Item ("Env:FPCT_ADMIN_" + $key + "_PASSWORD") -ErrorAction SilentlyContinue
+  }
 }

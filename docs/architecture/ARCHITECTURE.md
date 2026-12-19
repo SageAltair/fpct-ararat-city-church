@@ -1,77 +1,81 @@
-﻿# Architecture
+# FPCT Ararat City Church Architecture
 
-## Decision summary
+## Current architecture
 
-FPCT Ararat City Church is implemented as a single-deployment modular monolith using Clean Architecture. Microservices are not justified for the initial product. A modular monolith reduces operational complexity while preserving boundaries that allow modules to evolve independently.
+FPCT is a single-church Next.js 16 application implemented as a modular monolith. It uses the Next.js App Router, React, Better Auth, PostgreSQL and server-side route handlers. It is not a multi-tenant SaaS product.
 
-## Dependency direction
+The application has module boundaries for church profile, members, visitors, ministries, attendance, pastoral care, finance, content, media, events, communications and reports. Boundary maturity varies: some workflows have application services and repositories, while some route handlers still coordinate validation, authorization and persistence directly. Do not describe the entire codebase as fully layered until those remaining boundaries have been audited and consolidated.
 
-Presentation -> Application -> Domain  
-Infrastructure -> Application ports and Domain
+## Actual technology choices
 
-The Domain layer has no framework or infrastructure dependencies. Application use cases coordinate domain rules through interfaces (ports). Infrastructure implements those interfaces. Presentation translates HTTP/UI input into application commands and renders results.
+- Web application and server runtime: Next.js 16 / Node.js.
+- UI: React 19.
+- Authentication and sessions: Better Auth.
+- Primary database: PostgreSQL using the `pg` driver.
+- Email: Nodemailer with the configured SMTP transport.
+- Database migrations: versioned SQL migrations managed by project scripts.
+- Media storage today: local filesystem under `storage/media`. This is suitable only for local development or a persistent single-server environment, not the intended serverless production deployment.
+- Intended production media storage: Cloudflare R2, pending implementation and credential provisioning.
+- Intended application hosting: Vercel, pending project linking and environment configuration.
 
-## Layers
+Supabase Auth and Supabase Storage are not used by the current implementation.
+
+## Dependency direction and target boundaries
+
+The intended dependency direction is:
+
+- Presentation -> Application -> Domain
+- Infrastructure -> Application ports and Domain
 
 ### Domain
-Entities, value objects, business invariants and domain errors. No database, framework, network, or UI dependencies.
+Entities, value objects, business invariants and domain errors. No database, framework, network or UI dependencies.
 
 ### Application
-Use cases, input/output DTOs, repository/service ports, authorization and workflow orchestration. No Next.js or Supabase imports.
+Use cases, input/output DTOs, repository and service ports, authorization and workflow orchestration. Application rules should not depend on Next.js request or response objects.
 
 ### Infrastructure
-PostgreSQL repositories, Supabase Auth and Storage adapters (if selected), email and external integrations, configuration and observability adapters.
+PostgreSQL repositories, Better Auth integration, media storage adapters, SMTP delivery, configuration and observability adapters.
 
 ### Presentation
-Next.js App Router, Server Components, route handlers, forms and view models. No business rules or direct database access.
+Next.js App Router pages, Server Components, route handlers, forms and view models. Presentation validates transport-level input and delegates business workflows to application services.
 
-## Modules
-
-- church-profile: canonical church identity and public profile
-- website: navigation, page composition, publishing and rendering
-- content: articles and announcements
-- media: image, video and document metadata/storage
-- sermons: sermon catalogue and media references
-- ministries: ministry information and ministry pages
-- events: church events and registrations
-- contact: visitor enquiries and prayer requests
-
-Modules are introduced incrementally. Empty module folders are architectural boundaries, not claims that those features are implemented.
+These are target boundaries, not a claim that every existing module has already reached them. New work should strengthen the boundaries without broad rewrites that risk working church operations.
 
 ## Single-church model
 
-There is one church profile and one installation. Do not add tenant IDs, tenant middleware, tenant-scoped repository methods, or tenant switching.
+There is one church profile and one installation. Do not add tenant IDs, tenant middleware, tenant-scoped repository methods or tenant switching.
 
-Cloning for another church means creating a separate deployment with its own database, storage, domain, environment variables, branding and content. Production data and credentials are never copied.
+Cloning for another church means a separate deployment with its own database, storage bucket, domain, environment variables, branding and content. Production data and credentials are never copied.
 
 ## Content and language
 
-- Supported locales: en and sw.
-- Each translatable content item has independently editable locale content.
-- The locale switcher should preserve the current page where a translation exists.
-- Missing translations use an explicit fallback and must not be silently machine-published.
-- Search, metadata, slugs and sitemap entries are locale-aware.
+- Supported locales: English (`en`) and Swahili (`sw`).
+- Translatable content must retain independently editable locale values.
+- Locale switching should preserve the current page where a translation exists.
+- Missing translations must use an explicit fallback and must not be silently machine-published.
+- Public metadata, slugs and sitemap entries should be locale-aware.
 
 ## Security boundaries
 
-- Authentication is not authorization.
-- Enforce permissions in application use cases and database policies where applicable.
-- Keep privileged database credentials server-only.
-- Validate uploaded file type, size and actual content.
-- Protect private media and visitor submissions.
-- Record security-sensitive administrative actions in an audit trail.
+- Authentication is not authorization. Enforce authorization server-side for every protected operation.
+- Keep database credentials, Better Auth secrets and provider credentials server-only.
+- Validate uploaded file size, declared type and file signature/content.
+- Keep private media behind authenticated, permission-checked delivery.
+- Never cache drafts, private member data, pastoral records or finance records as public responses.
+- Record sensitive administrative operations in an audit trail.
+- Use separate local, staging and production credentials and data.
 
 ## Rendering and performance
 
 - Prefer Server Components for public content.
 - Cache only published public content.
-- Never cache drafts or private member data as public responses.
-- Optimize images and fonts.
 - Keep client-side JavaScript limited to interactions that need it.
+- Production media must use durable object storage rather than an ephemeral application filesystem.
 
 ## Testing strategy
 
-- Unit: domain rules and application use cases.
-- Integration: repository adapters and database policies.
-- End-to-end: public navigation, language switching, content publishing and forms.
-- Accessibility: keyboard use, semantic structure, labels, contrast and focus states.
+- Unit tests: domain rules and application use cases.
+- Integration tests: PostgreSQL repositories, migrations and authorization.
+- End-to-end tests: public navigation, language switching, publishing and complete operational workflows.
+- Security tests: role boundaries, private media, uploads, session lifecycle and public data exposure.
+- Accessibility tests: keyboard use, semantic structure, labels, contrast and focus states.

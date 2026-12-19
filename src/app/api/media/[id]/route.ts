@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
-import { updateMediaVisibility } from "@/modules/media/infrastructure/repository";
+import {
+  MediaVisibilityNotFoundError,
+  changeMediaVisibility,
+} from "@/modules/media/application/update-media-visibility";
 import { deleteMediaFile, MediaNotFoundError } from "@/modules/media/application/delete-media-file";
 
 export const runtime = "nodejs";
@@ -11,26 +14,45 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(req: NextRequest, { params }: Context) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!(await hasPermission(session.user.id, "media", ["update"]))) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  if (!(await hasPermission(session.user.id, "media", ["update"]))) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+
   let body: Record<string, unknown>;
-  try { body = await req.json(); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
-  if (typeof body.isPublic !== "boolean") return NextResponse.json({ error: "Visibility must be public or private." }, { status: 422 });
   try {
-    const asset = await updateMediaVisibility(id, body.isPublic, session.user.id);
-    return asset ? NextResponse.json({ asset }) : NextResponse.json({ error: "Resource not found." }, { status: 404 });
+    body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Visibility update failed." }, { status: 503 });
+    return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
+  }
+  if (typeof body.isPublic !== "boolean") {
+    return NextResponse.json({ error: "Visibility must be public or private." }, { status: 422 });
+  }
+
+  try {
+    const asset = await changeMediaVisibility(id, body.isPublic, session.user.id);
+    return NextResponse.json({ asset });
+  } catch (error) {
+    if (error instanceof MediaVisibilityNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
+    console.error("Media visibility update failed", error);
+    return NextResponse.json({ error: "Visibility update failed. The original file was preserved where possible." }, { status: 503 });
   }
 }
 
 export async function DELETE(_request: Request, { params }: Context) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  if (!(await hasPermission(session.user.id, "media", ["delete"]))) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  if (!(await hasPermission(session.user.id, "media", ["delete"]))) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+
   try {
     return NextResponse.json(await deleteMediaFile(id, session.user.id));
   } catch (error) {

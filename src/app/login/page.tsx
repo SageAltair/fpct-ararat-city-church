@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
@@ -64,7 +65,8 @@ export default function LoginPage() {
               </form>
               {needsVerification ? <div className="mt-4"><ResendVerificationForm /></div> : null}
               <div className="mt-6 border-t border-[#edf0ea] pt-5"><ForgotPasswordForm /></div>
-              <p className="mt-8 text-center text-[11px] text-[#9aa198]">Access is managed by your church administrator.</p>
+              <p className="mt-6 text-center text-sm text-[#788178]">Huna akaunti? / No account yet? <Link href="/register" className="font-semibold text-[#315b46] underline underline-offset-4">Jisajili / Register</Link></p>
+              <p className="mt-8 text-center text-[11px] text-[#9aa198]">Member access requires a verified email matching an active church record.</p>
             </div>
           </section>
         </div>

@@ -33,7 +33,7 @@ export async function requirePermission(
 ) {
   const session = await requireSession();
   if (!(await hasPermission(session.user.id, resource, actions))) {
-    throw new Error("FORBIDDEN: You do not have permission to perform this action.");
+    redirect("/member");
   }
   return session;
 }

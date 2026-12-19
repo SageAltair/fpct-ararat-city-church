@@ -26,15 +26,19 @@ export async function createMedia(values: Record<string, unknown>, actor: string
 }
 
 export async function getMediaAssetById(id: string) {
-  const result = await databasePool.query("SELECT id,title,file_url FROM app.media_assets WHERE id=$1",[id]);
+  const result = await databasePool.query(
+    "SELECT id,title,file_url,is_public FROM app.media_assets WHERE id=$1",
+    [id],
+  );
   return result.rows[0] ?? null;
 }
+
 export async function deleteMedia(id: string, actor: string) {
   const client = await databasePool.connect();
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      "DELETE FROM app.media_assets WHERE id=$1 RETURNING id,title,file_url",
+      "DELETE FROM app.media_assets WHERE id=$1 RETURNING id,title,file_url,is_public",
       [id],
     );
     if (!result.rows[0]) {
@@ -51,6 +55,7 @@ export async function deleteMedia(id: string, actor: string) {
     client.release();
   }
 }
+
 export async function getMediaAsset(filename: string, publicOnly = false) {
   const result = await databasePool.query(
     "SELECT * FROM app.media_assets WHERE file_url IN ($1,$2) AND ($3::boolean=false OR is_public=true) LIMIT 1",

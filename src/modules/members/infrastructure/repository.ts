@@ -27,7 +27,7 @@ function memberNumber() {
   return "ACC-" + new Date().getFullYear() + "-" + randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
 }
 
-export async function listMembers(search = "", status = "all") {
+function memberFilters(search = "", status = "all") {
   const params: unknown[] = [];
   const conditions = ["deleted_at IS NULL"];
   if (search.trim()) {
@@ -40,11 +40,25 @@ export async function listMembers(search = "", status = "all") {
     params.push(status);
     conditions.push("membership_status = $" + params.length);
   }
+  return { where: conditions.join(" AND "), params };
+}
+
+export async function listMembers(search = "", status = "all", limit = 250, offset = 0) {
+  const filters = memberFilters(search, status);
+  const params = [...filters.params, Math.max(1, Math.min(250, Math.trunc(limit))), Math.max(0, Math.trunc(offset))];
   const result = await databasePool.query<MemberRecord>(
-    "SELECT " + columns + " FROM app.members WHERE " + conditions.join(" AND ") +
-    " ORDER BY created_at DESC LIMIT 250", params,
+    "SELECT " + columns + " FROM app.members WHERE " + filters.where +
+    " ORDER BY created_at DESC, id DESC LIMIT $" + (params.length - 1) + " OFFSET $" + params.length, params,
   );
   return result.rows.map(normalizeMember);
+}
+
+export async function countMembers(search = "", status = "all") {
+  const filters = memberFilters(search, status);
+  const result = await databasePool.query<{ total: number }>(
+    "SELECT count(*)::int AS total FROM app.members WHERE " + filters.where, filters.params,
+  );
+  return result.rows[0]?.total ?? 0;
 }
 
 export async function getMemberPortalRole(id: string) {
@@ -70,10 +84,10 @@ export async function createMember(input: MemberInput, actorId: string) {
  const member=normalizeMember(result.rows[0]);await auditMember(client,actorId,"member.created",member.id,{member_number:member.member_number});await client.query("COMMIT");return member;
  } catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;} finally{client.release();}
 }
-export async function updateMember(id:string,input:MemberInput,actorId:string){
+export async function updateMember(id:string,input:MemberInput,actorId:string,canUpdatePrivate=false){
  const client=await databasePool.connect();
  try{await client.query("BEGIN");
- const result=await client.query<MemberRecord>("UPDATE app.members SET first_name=$2,middle_name=$3,last_name=$4,preferred_name=$5,email=$6,phone_number=$7,alternate_phone=$8,date_of_birth=$9,gender=$10,marital_status=$11,address_line=$12,ward=$13,district=$14,region=$15,preferred_locale=$16,membership_status=$17,membership_date=$18,baptism_status=$19,baptism_date=$20,ministry_interests=$21,emergency_contact_name=$22,emergency_contact_phone=$23,notes=$24,updated_by=$25 WHERE id=$1 AND deleted_at IS NULL RETURNING "+columns,[id,input.firstName,input.middleName??null,input.lastName,input.preferredName??null,input.email??null,input.phoneNumber??null,input.alternatePhone??null,input.dateOfBirth??null,input.gender??null,input.maritalStatus??null,input.addressLine??null,input.ward??null,input.district??null,input.region??"Singida",input.preferredLocale??"sw",input.membershipStatus??"active",input.membershipDate??null,input.baptismStatus??"unknown",input.baptismDate??null,input.ministryInterests??[],input.emergencyContactName??null,input.emergencyContactPhone??null,input.notes??null,actorId]);
+ const result=await client.query<MemberRecord>("UPDATE app.members SET first_name=$2,middle_name=$3,last_name=$4,preferred_name=$5,email=$6,phone_number=$7,alternate_phone=$8,date_of_birth=$9,gender=$10,marital_status=$11,address_line=$12,ward=$13,district=$14,region=$15,preferred_locale=$16,membership_status=$17,membership_date=$18,baptism_status=$19,baptism_date=$20,ministry_interests=$21,emergency_contact_name=CASE WHEN $26 THEN $22 ELSE emergency_contact_name END,emergency_contact_phone=CASE WHEN $26 THEN $23 ELSE emergency_contact_phone END,notes=CASE WHEN $26 THEN $24 ELSE notes END,updated_by=$25 WHERE id=$1 AND deleted_at IS NULL RETURNING "+columns,[id,input.firstName,input.middleName??null,input.lastName,input.preferredName??null,input.email??null,input.phoneNumber??null,input.alternatePhone??null,input.dateOfBirth??null,input.gender??null,input.maritalStatus??null,input.addressLine??null,input.ward??null,input.district??null,input.region??"Singida",input.preferredLocale??"sw",input.membershipStatus??"active",input.membershipDate??null,input.baptismStatus??"unknown",input.baptismDate??null,input.ministryInterests??[],input.emergencyContactName??null,input.emergencyContactPhone??null,input.notes??null,actorId,canUpdatePrivate]);
  if(!result.rows[0]){await client.query("ROLLBACK");return null;}
  const member=normalizeMember(result.rows[0]);await auditMember(client,actorId,"member.updated",id,{fields:Object.keys(input)});await client.query("COMMIT");return member;
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}finally{client.release();}

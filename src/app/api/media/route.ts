@@ -1,14 +1,101 @@
-import {NextRequest,NextResponse} from "next/server";import {headers} from "next/headers";import {mkdir,writeFile} from "node:fs/promises";import path from "node:path";import {randomUUID} from "node:crypto";import {auth} from "@/lib/auth";import {hasPermission} from "@/lib/auth/guards";import {createMedia,listMedia} from "@/modules/media/infrastructure/repository";
-export const runtime="nodejs";
-const cats=["worship","sermons","events","ministries","people","outreach","general"];
-const accepted:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","audio/mpeg":"mp3","audio/wav":"wav","audio/ogg":"ogg","video/mp4":"mp4","video/webm":"webm","application/pdf":"pdf"};
-const maxBytes=25*1024*1024;
-export async function GET(){const s=await auth.api.getSession({headers:await headers()});if(!s)return NextResponse.json({error:"Authentication required."},{status:401});if(!(await hasPermission(s.user.id,"media",["read"])))return NextResponse.json({error:"Forbidden."},{status:403});return NextResponse.json({media:await listMedia()});}
-export async function POST(req:NextRequest){const s=await auth.api.getSession({headers:await headers()});if(!s)return NextResponse.json({error:"Authentication required."},{status:401});if(!(await hasPermission(s.user.id,"media",["upload"])))return NextResponse.json({error:"Forbidden."},{status:403});
-let form:FormData;try{form=await req.formData()}catch{return NextResponse.json({error:"Invalid upload form."},{status:400})}
-const title=String(form.get("title")||"").trim(),category=String(form.get("category")||"general"),description=String(form.get("description")||"").trim(),altText=String(form.get("alt")||"").trim(),isPublic=form.get("public")==="on",file=form.get("file");
-if(title.length<2||title.length>180||!cats.includes(category)||!(file instanceof File))return NextResponse.json({error:"Provide a title, category and file."},{status:422});
-const extension=accepted[file.type];if(!extension||file.size<1||file.size>maxBytes)return NextResponse.json({error:"Unsupported file. Use JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM or PDF up to 25 MB."},{status:422});
-const filename=randomUUID()+"."+extension,folder=path.join(process.cwd(),"storage","media");await mkdir(folder,{recursive:true});const bytes=Buffer.from(await file.arrayBuffer());await writeFile(path.join(folder,filename),bytes,{flag:"wx"});
-try{const asset=await createMedia({title,category,description,altText,isPublic,mediaType:file.type.startsWith("image/")?"image":file.type.startsWith("audio/")?"audio":file.type.startsWith("video/")?"video":"document",fileUrl:(isPublic?"/api/public/media/files/":"/api/media/files/")+filename,mimeType:file.type,fileSize:file.size},s.user.id);return NextResponse.json({asset},{status:201});}catch{const {unlink}=await import("node:fs/promises");await unlink(path.join(folder,filename)).catch(()=>{});return NextResponse.json({error:"Media record could not be saved."},{status:503});}
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { randomUUID } from "node:crypto";
+import { auth } from "@/lib/auth";
+import { hasPermission } from "@/lib/auth/guards";
+import { matchesFileSignature } from "@/lib/security/file-signature";
+import { createMedia, listMedia } from "@/modules/media/infrastructure/repository";
+import { deleteMediaObject, saveMediaFile } from "@/modules/media/infrastructure/storage";
+
+export const runtime = "nodejs";
+
+const categories = ["worship", "sermons", "events", "ministries", "people", "outreach", "general"];
+const accepted: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+  "audio/ogg": "ogg",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "application/pdf": "pdf",
+};
+const maxBytes = 25 * 1024 * 1024;
+
+export async function GET() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!(await hasPermission(session.user.id, "media", ["read"]))) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+  const canReadPrivate = await hasPermission(session.user.id, "media", ["read_private"]);
+  return NextResponse.json({ media: await listMedia(!canReadPrivate) });
+}
+
+export async function POST(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if (!(await hasPermission(session.user.id, "media", ["upload"]))) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return NextResponse.json({ error: "Invalid upload form." }, { status: 400 });
+  }
+
+  const title = String(form.get("title") || "").trim();
+  const category = String(form.get("category") || "general");
+  const description = String(form.get("description") || "").trim();
+  const altText = String(form.get("alt") || "").trim();
+  const isPublic = form.get("public") === "on";
+  const file = form.get("file");
+
+  if (title.length < 2 || title.length > 180 || !categories.includes(category) || !(file instanceof File)) {
+    return NextResponse.json({ error: "Provide a title, category and file." }, { status: 422 });
+  }
+
+  const extension = accepted[file.type];
+  if (!extension || file.size < 1 || file.size > maxBytes) {
+    return NextResponse.json({
+      error: "Unsupported file. Use JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM or PDF up to 25 MB.",
+    }, { status: 422 });
+  }
+
+  const bytes = Buffer.from(await file.arrayBuffer());
+  if (!matchesFileSignature(file.type, bytes)) {
+    return NextResponse.json({ error: "The file contents do not match the selected file type." }, { status: 422 });
+  }
+
+  const filename = randomUUID() + "." + extension;
+
+  try {
+    await saveMediaFile(filename, bytes, file.type, isPublic);
+    const asset = await createMedia({
+      title,
+      category,
+      description,
+      altText,
+      isPublic,
+      mediaType: file.type.startsWith("image/")
+        ? "image"
+        : file.type.startsWith("audio/")
+          ? "audio"
+          : file.type.startsWith("video/")
+            ? "video"
+            : "document",
+      fileUrl: (isPublic ? "/api/public/media/files/" : "/api/media/files/") + filename,
+      mimeType: file.type,
+      fileSize: file.size,
+    }, session.user.id);
+
+    return NextResponse.json({ asset }, { status: 201 });
+  } catch {
+    await deleteMediaObject(filename, isPublic).catch(() => undefined);
+    return NextResponse.json({ error: "Media upload or record creation failed." }, { status: 503 });
+  }
 }

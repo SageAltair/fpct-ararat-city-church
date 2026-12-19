@@ -29,7 +29,10 @@ export async function PATCH(request: NextRequest, context: Context) {
       status: body.status as string,
     }, session.user.id);
     return updated ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "Activity not found in an active ministry." }, { status: 404 });
-  } catch {
+  } catch (error) {
+    if ((error as { code?: string }).code === "ACTIVITY_CANCELLED") {
+      return NextResponse.json({ error: "Cancelled activities cannot be reopened. Create a new activity instead." }, { status: 409 });
+    }
     return NextResponse.json({ error: "Activity could not be updated." }, { status: 503 });
   }
 }

@@ -104,7 +104,7 @@ export async function registerForEvent(id: string, values: Record<string, unknow
     // for the same event, preventing concurrent double submissions.
     const duplicate = await client.query(
       `SELECT id FROM app.event_registrations
-       WHERE event_id=$1 AND member_id IS NULL AND status<>'cancelled'
+       WHERE event_id=$1 AND status<>'cancelled'
          AND lower(trim(attendee_name))=lower(trim($2))
          AND (
            ($3::text<>'' AND regexp_replace($3,'[^0-9]','','g')<>'' AND regexp_replace(coalesce(phone_number,''),'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g'))

@@ -9,7 +9,9 @@ export async function GET(req:NextRequest){
  const s=await auth.api.getSession({headers:await headers()});
  if(!s)return NextResponse.json({error:"Authentication required."},{status:401});
  if(!(await hasPermission(s.user.id,"finance_controls",["read"])))return NextResponse.json({error:"Forbidden."},{status:403});
- const month=req.nextUrl.searchParams.get("month")||new Date().toISOString().slice(0,7);
+ const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Dar_es_Salaam",year:"numeric",month:"2-digit"}).formatToParts(new Date());
+ const localMonth=`${parts.find(part=>part.type==="year")?.value}-${parts.find(part=>part.type==="month")?.value}`;
+ const month=req.nextUrl.searchParams.get("month")||localMonth;
  if(!validMonth(month))return NextResponse.json({error:"A valid YYYY-MM month is required."},{status:422});
  const data=await getCashPeriod(month+"-01");
  return NextResponse.json(data,{headers:{"cache-control":"private, no-store"}});

@@ -65,8 +65,9 @@ export async function POST(req: NextRequest) {
     }
     const expense = await createExpense({ ...body, receiptUrl: filename }, session.user.id);
     return NextResponse.json({ expense }, { status: 201 });
-  } catch {
+  } catch (error) {
     if (filename) await deleteMediaObject(filename, false).catch(() => undefined);
+    if ((error as { code?: string }).code === "EXPENSE_CATEGORY_NOT_ACTIVE") return NextResponse.json({ error: "The selected expense category is no longer active." }, { status: 422 });
     return NextResponse.json({ error: "Could not submit expense or securely store its receipt." }, { status: 422 });
   }
 }

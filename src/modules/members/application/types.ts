@@ -46,7 +46,13 @@ export function validateMemberInput(input: unknown): { value?: MemberInput; erro
     if (phoneNumber && !/^\+?[0-9 ()-]{7,32}$/.test(phoneNumber)) return { errors: ["Enter a valid phone number."] };
     const date = (key: string) => {
       const value = text(key, 10);
-      if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(key + " must use YYYY-MM-DD.");
+      if (value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error(key + " must use YYYY-MM-DD.");
+        const timestamp = Date.parse(value + "T00:00:00.000Z");
+        if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
+          throw new Error(key + " must be a real calendar date.");
+        }
+      }
       return value;
     };
     const allowed = <T extends string>(key: string, values: readonly T[]): T | undefined => {

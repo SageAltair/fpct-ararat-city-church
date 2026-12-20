@@ -7,6 +7,32 @@ export async function listMinistries(search="",leaderUserId?:string) {
  FROM app.ministries m LEFT JOIN app.ministry_assignments a ON a.ministry_id=m.id WHERE m.status<>'archived' AND ($1='' OR m.name ILIKE '%'||$1||'%' OR m.ministry_number ILIKE '%'||$1||'%') AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM app.ministry_assignments mine JOIN app.members me ON me.id=mine.member_id WHERE mine.ministry_id=m.id AND me.auth_user_id=$2 AND mine.status='active' AND mine.assignment_role IN ('leader','assistant_leader') AND me.deleted_at IS NULL AND me.membership_status='active')) GROUP BY m.id ORDER BY CASE m.status WHEN 'active' THEN 0 ELSE 1 END,m.name LIMIT 200`,[search.trim(),leaderUserId??null]);
  return r.rows as Ministry[];
 }
+export async function getMinistryDashboardSummary(leaderUserId?:string) {
+ const r=await databasePool.query(`
+  WITH visible_ministries AS (
+   SELECT m.id,m.status FROM app.ministries m
+   WHERE m.status<>'archived' AND ($1::text IS NULL OR EXISTS (
+    SELECT 1 FROM app.ministry_assignments mine
+    JOIN app.members me ON me.id=mine.member_id
+    WHERE mine.ministry_id=m.id AND me.auth_user_id=$1 AND mine.status='active'
+      AND mine.assignment_role IN ('leader','assistant_leader')
+      AND me.deleted_at IS NULL AND me.membership_status='active'
+   ))
+  )
+  SELECT
+   count(*) FILTER (WHERE vm.status='active')::int AS active_ministries,
+   (SELECT count(DISTINCT a.member_id)::int
+    FROM app.ministry_assignments a
+    JOIN visible_ministries vm2 ON vm2.id=a.ministry_id AND vm2.status='active'
+    JOIN app.members member ON member.id=a.member_id
+    WHERE a.status='active' AND member.deleted_at IS NULL AND member.membership_status='active') AS serving_members,
+   (SELECT count(*)::int FROM app.ministry_activities activity
+    JOIN visible_ministries vm3 ON vm3.id=activity.ministry_id) AS activities_recorded
+  FROM visible_ministries vm
+ `,[leaderUserId??null]);
+ return r.rows[0] as {active_ministries:number;serving_members:number;activities_recorded:number};
+}
+
 export async function getMinistry(id:string) {
  const r=await databasePool.query("SELECT * FROM app.ministries WHERE id=$1 AND status<>'archived'",[id]);return r.rows[0]??null;
 }

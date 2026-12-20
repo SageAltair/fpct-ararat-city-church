@@ -31,6 +31,8 @@ export default function MemberServiceRequestCenter({ requests, language = "sw", 
   const [message, setMessage] = useState("");
   const en = language === "en";
   const t = (sw: string, english: string) => en ? english : sw;
+  const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Dar_es_Salaam", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const today = `${todayParts.find(part => part.type === "year")?.value}-${todayParts.find(part => part.type === "month")?.value}-${todayParts.find(part => part.type === "day")?.value}`;
   const statusLabels: Record<string, string> = {
     submitted: t("Imepokelewa", "Received"), under_review: t("Inapitiwa", "Under review"),
     approved: t("Imeidhinishwa", "Approved"), declined: t("Haijaidhinishwa", "Not approved"),
@@ -149,7 +151,7 @@ export default function MemberServiceRequestCenter({ requests, language = "sw", 
             <textarea name="details" required minLength={10} maxLength={5000} rows={5} placeholder={t("Toa maelezo muhimu yatakayosaidia kanisa kushughulikia ombi lako.", "Share the details the church needs to process your request.")} className="w-full rounded-lg border border-[#dfe4dc] px-3 py-3 text-sm" />
           </label>
           <label className="block"><span className="mb-1.5 block text-xs font-semibold text-[#59675d]">{t("Tarehe unayopendelea (hiari)", "Preferred date (optional)")}</span>
-            <input name="preferredDate" type="date" min={new Date().toISOString().slice(0, 10)} className="w-full rounded-lg border border-[#dfe4dc] px-3 py-3 text-sm" />
+            <input name="preferredDate" type="date" min={today} className="w-full rounded-lg border border-[#dfe4dc] px-3 py-3 text-sm" />
           </label>
           <label className="flex items-start gap-3 rounded-lg border border-[#e1e3dc] p-3 text-xs leading-5 text-[#68746b]">
             <input type="checkbox" name="confidential" className="mt-1" />

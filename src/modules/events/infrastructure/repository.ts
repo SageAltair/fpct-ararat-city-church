@@ -105,14 +105,19 @@ export async function registerForEvent(id: string, values: Record<string, unknow
     const duplicate = await client.query(
       `SELECT id FROM app.event_registrations
        WHERE event_id=$1 AND status<>'cancelled'
-         AND lower(trim(attendee_name))=lower(trim($2))
          AND (
-           ($3::text<>'' AND regexp_replace($3,'[^0-9]','','g')<>'' AND regexp_replace(coalesce(phone_number,''),'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g'))
-           OR ($4::text<>'' AND lower(trim(coalesce(email,'')))=lower(trim($4)))
-           OR ($3::text='' AND $4::text='')
+           ($5::uuid IS NOT NULL AND member_id=$5::uuid)
+           OR (
+             lower(trim(attendee_name))=lower(trim($2))
+             AND (
+               ($3::text<>'' AND regexp_replace($3,'[^0-9]','','g')<>'' AND regexp_replace(coalesce(phone_number,''),'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g'))
+               OR ($4::text<>'' AND lower(trim(coalesce(email,'')))=lower(trim($4)))
+               OR ($3::text='' AND $4::text='')
+             )
+           )
          )
        LIMIT 1`,
-      [id, values.name, values.phone || "", values.email || ""],
+      [id, values.name, values.phone || "", values.email || "", values.memberId || null],
     );
     if (duplicate.rowCount) throw new Error("EVENT_ALREADY_REGISTERED");
 

@@ -41,8 +41,8 @@ export async function getLeadershipMinistrySnapshot(asOf: string) {
  const month = asOf.slice(0,7);
  const r = await databasePool.query(`WITH activity_window AS (
   SELECT a.ministry_id,
-   count(a.id) FILTER (WHERE a.activity_date >= $1::date - 30 AND a.activity_date <= $1::date)::int AS recent_activities,
-   count(a.id) FILTER (WHERE a.activity_date >= $1::date - 60 AND a.activity_date < $1::date - 30)::int AS previous_activities,
+   count(DISTINCT a.id) FILTER (WHERE a.activity_date >= $1::date - 30 AND a.activity_date <= $1::date)::int AS recent_activities,
+   count(DISTINCT a.id) FILTER (WHERE a.activity_date >= $1::date - 60 AND a.activity_date < $1::date - 30)::int AS previous_activities,
    coalesce(sum(CASE WHEN s.id IS NULL THEN a.attendance_count WHEN s.status='cancelled' THEN 0 ELSE (SELECT count(*) FROM app.attendance_records ar WHERE ar.session_id=s.id) END) FILTER (WHERE a.activity_date >= $1::date - 30 AND a.activity_date <= $1::date),0)::int AS recent_checkins,
    coalesce(sum(CASE WHEN s.id IS NULL THEN a.attendance_count WHEN s.status='cancelled' THEN 0 ELSE (SELECT count(*) FROM app.attendance_records ar WHERE ar.session_id=s.id) END) FILTER (WHERE a.activity_date >= $1::date - 60 AND a.activity_date < $1::date - 30),0)::int AS previous_checkins
   FROM app.ministry_activities a LEFT JOIN app.attendance_sessions s ON s.ministry_activity_id=a.id

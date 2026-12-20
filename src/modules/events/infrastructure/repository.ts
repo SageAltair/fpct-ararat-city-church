@@ -106,8 +106,11 @@ export async function registerForEvent(id: string, values: Record<string, unknow
       `SELECT id FROM app.event_registrations
        WHERE event_id=$1 AND member_id IS NULL AND status<>'cancelled'
          AND lower(trim(attendee_name))=lower(trim($2))
-         AND ($3::text='' OR regexp_replace(coalesce(phone_number,''),'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g'))
-         AND ($4::text='' OR lower(trim(coalesce(email,'')))=lower(trim($4)))
+         AND (
+           ($3::text<>'' AND regexp_replace($3,'[^0-9]','','g')<>'' AND regexp_replace(coalesce(phone_number,''),'[^0-9]','','g')=regexp_replace($3,'[^0-9]','','g'))
+           OR ($4::text<>'' AND lower(trim(coalesce(email,'')))=lower(trim($4)))
+           OR ($3::text='' AND $4::text='')
+         )
        LIMIT 1`,
       [id, values.name, values.phone || "", values.email || ""],
     );

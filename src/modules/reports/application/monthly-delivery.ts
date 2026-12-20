@@ -72,10 +72,12 @@ export async function sendMonthlyChurchReports(period = previousMonthPeriod(), o
     databasePool.query(`SELECT m.id,m.name,coalesce(a.active_members,0)::int AS active_members,
       coalesce(x.completed_activities,0)::int AS completed_activities,coalesce(x.activity_attendance,0)::int AS activity_attendance
       FROM app.ministries m
-      LEFT JOIN LATERAL (SELECT count(*)::int AS active_members FROM app.ministry_assignments WHERE ministry_id=m.id AND status='active') a ON true
-      LEFT JOIN LATERAL (SELECT count(*) FILTER(WHERE status='completed')::int AS completed_activities,
-        coalesce(sum(attendance_count) FILTER(WHERE status='completed'),0)::int AS activity_attendance
-        FROM app.ministry_activities WHERE ministry_id=m.id AND activity_date BETWEEN $1::date AND $2::date) x ON true
+      LEFT JOIN LATERAL (SELECT count(DISTINCT assignment.member_id)::int AS active_members FROM app.ministry_assignments assignment JOIN app.members member ON member.id=assignment.member_id AND member.deleted_at IS NULL AND member.membership_status='active' WHERE assignment.ministry_id=m.id AND assignment.status='active') a ON true
+      LEFT JOIN LATERAL (SELECT count(*)::int AS completed_activities,
+        coalesce(sum(CASE WHEN s.session_count=0 THEN ma.attendance_count ELSE s.checkins END),0)::int AS activity_attendance
+        FROM app.ministry_activities ma
+        LEFT JOIN LATERAL (SELECT count(*)::int AS session_count,count(*) FILTER(WHERE status<>'cancelled')::int AS checkins FROM app.attendance_sessions WHERE ministry_activity_id=ma.id) s ON true
+        WHERE ma.ministry_id=m.id AND ma.activity_date BETWEEN $1::date AND $2::date AND ma.status='completed') x ON true
       WHERE m.status='active' ORDER BY m.name`, [period.from, period.to]),
     databasePool.query(`SELECT DISTINCT lower(u.email) AS email,m.id AS ministry_id,m.name AS ministry_name
       FROM app.ministry_assignments a JOIN app.ministries m ON m.id=a.ministry_id

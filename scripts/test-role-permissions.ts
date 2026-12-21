@@ -192,7 +192,14 @@ const memberLinkRoute = source("src/app/api/members/[id]/link-account/route.ts")
 assert.match(memberLinkRoute, /member\.membership_status !== "active"/);
 const memberRoleRoute = source("src/app/api/members/[id]/role/route.ts");
 assert.match(memberRoleRoute, /membership_status !== "active" && role !== "member"/);
-passed += 4;
+assert.match(memberRoleRoute, /FOR UPDATE/);
+assert.match(memberRoleRoute, /pg_advisory_xact_lock/);
+assert.match(memberRoleRoute, /BEGIN/);
+assert.match(memberRoleRoute, /COMMIT/);
+assert.match(memberRoleRoute, /ROLLBACK/);
+assert.match(memberRoleRoute, /UPDATE public\."user" SET role=\$1 WHERE id=\$2/);
+assert.match(memberRoleRoute, /member\.portal_role_changed/);
+passed += 11;
 
 const partialPhone = validateMemberPatch({ phoneNumber: "+255 712 345 678" });
 assert.deepEqual(partialPhone.value, { phoneNumber: "+255 712 345 678" });

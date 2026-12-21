@@ -22,44 +22,68 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   }
 
   const { id } = await context.params;
-  const memberResult = await databasePool.query(
-    "SELECT id, first_name, last_name, email, auth_user_id, member_number, membership_status FROM app.members WHERE id=$1 AND deleted_at IS NULL",
-    [id],
-  );
-  const member = memberResult.rows[0];
-  if (!member) return NextResponse.json({ error: "Member not found." }, { status: 404 });
-  if (member.membership_status !== "active") {
-    return NextResponse.json({ error: "Only active members can receive member portal access." }, { status: 409 });
-  }
-  const memberEmail = typeof member.email === "string" ? member.email.trim().toLowerCase() : "";
-  if (!memberEmail) return NextResponse.json({ error: "Add an email address to the member record first." }, { status: 422 });
+  const client = await databasePool.connect();
+  let memberEmail = "";
+  let userId = "";
+  let memberNumber = "";
+  let wasAlreadyLinked = false;
 
   try {
-    const matchingUsers = await databasePool.query(
-      'SELECT id, "emailVerified" AS email_verified, role FROM public."user" WHERE lower(trim(email))=$1 LIMIT 2',
+    // Serialize invitations for one member. A second request waits, then sees
+    // the first request's committed link and safely sends a fresh setup email.
+    await client.query("BEGIN");
+    const memberResult = await client.query(
+      "SELECT id, first_name, last_name, email, auth_user_id, member_number, membership_status FROM app.members WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",
+      [id],
+    );
+    const member = memberResult.rows[0];
+    if (!member) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Member not found." }, { status: 404 });
+    }
+    if (member.membership_status !== "active") {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Only active members can receive member portal access." }, { status: 409 });
+    }
+    memberEmail = typeof member.email === "string" ? member.email.trim().toLowerCase() : "";
+    if (!memberEmail) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Add an email address to the member record first." }, { status: 422 });
+    }
+
+    // Also serialize by normalized email so two different member records
+    // cannot concurrently create or claim the same portal account.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [memberEmail]);
+    const matchingUsers = await client.query(
+      'SELECT id, "emailVerified" AS email_verified, role FROM public."user" WHERE lower(trim(email))=$1 LIMIT 2 FOR UPDATE',
       [memberEmail],
     );
     if (matchingUsers.rows.length > 1) {
+      await client.query("ROLLBACK");
       return NextResponse.json({ error: "Multiple portal accounts use this email. Ask the super administrator to resolve the duplicate accounts." }, { status: 409 });
     }
 
-    let userId: string;
     const existingUser = matchingUsers.rows[0];
     if (member.auth_user_id) {
       if (!existingUser || existingUser.id !== member.auth_user_id || existingUser.role !== "member") {
+        await client.query("ROLLBACK");
         return NextResponse.json({ error: "The linked portal account does not match this member email or role. Ask the super administrator to review it." }, { status: 409 });
       }
       userId = existingUser.id;
+      wasAlreadyLinked = true;
     } else if (existingUser?.email_verified) {
+      await client.query("ROLLBACK");
       return NextResponse.json({ error: "A verified account already exists. Use Link verified account instead." }, { status: 409 });
     } else if (existingUser?.role && existingUser.role !== "member") {
+      await client.query("ROLLBACK");
       return NextResponse.json({ error: "An unverified account exists with an elevated role. Ask the super administrator to review it." }, { status: 409 });
     } else if (existingUser) {
-      const linkedElsewhere = await databasePool.query(
-        "SELECT id FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1",
+      const linkedElsewhere = await client.query(
+        "SELECT id FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1 FOR UPDATE",
         [existingUser.id],
       );
       if (linkedElsewhere.rowCount) {
+        await client.query("ROLLBACK");
         return NextResponse.json({ error: "This portal account is already linked to another member. Ask the super administrator to review it." }, { status: 409 });
       }
       userId = existingUser.id;
@@ -75,31 +99,33 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       userId = created.user.id;
     }
 
-    if (!member.auth_user_id) {
-      const client = await databasePool.connect();
-      try {
-        await client.query("BEGIN");
-        // Keep the account unverified until the member redeems the emailed
-        // password-setup token. The reset callback confirms mailbox ownership.
-        await client.query('UPDATE public."user" SET role=\'member\' WHERE id=$1', [userId]);
-        const linked = await client.query(
-          "UPDATE app.members SET auth_user_id=$2, updated_by=$3, updated_at=now() WHERE id=$1 AND auth_user_id IS NULL RETURNING id",
-          [id, userId, session.user.id],
-        );
-        if (!linked.rowCount) throw new Error("Member record changed while the invitation was being prepared.");
-        await client.query(
-          "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_prepared','member',$2,$3::jsonb)",
-          [session.user.id, id, JSON.stringify({ member_number: member.member_number, user_id: userId, email_verified_by_admin: false, email_verification_deferred_until_password_setup: true })],
-        );
-        await client.query("COMMIT");
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
+    if (!wasAlreadyLinked) {
+      // The member row remains locked through account association. Never mark
+      // email verified here; password setup redemption proves mailbox access.
+      await client.query('UPDATE public."user" SET role=\'member\' WHERE id=$1', [userId]);
+      const linked = await client.query(
+        "UPDATE app.members SET auth_user_id=$2, updated_by=$3, updated_at=now() WHERE id=$1 AND auth_user_id IS NULL RETURNING id",
+        [id, userId, session.user.id],
+      );
+      if (!linked.rowCount) throw new Error("Member record changed while the invitation was being prepared.");
+      await client.query(
+        "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_prepared','member',$2,$3::jsonb)",
+        [session.user.id, id, JSON.stringify({ member_number: member.member_number, user_id: userId, email_verified_by_admin: false, email_verification_deferred_until_password_setup: true })],
+      );
     }
+    memberNumber = member.member_number;
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    console.error("Member portal invitation preparation failed:", error);
+    return NextResponse.json({
+      error: "The invitation could not be prepared. Retry from this member record; any account created before a failed database commit may require administrator review.",
+    }, { status: 502 });
+  } finally {
+    client.release();
+  }
 
+  try {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
     await auth.api.requestPasswordReset({
       body: { email: memberEmail, redirectTo: new URL("/reset-password", appUrl).toString() },
@@ -107,16 +133,16 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     });
     await databasePool.query(
       "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_sent','member',$2,$3::jsonb)",
-      [session.user.id, id, JSON.stringify({ member_number: member.member_number, user_id: userId, invitation_resent: Boolean(member.auth_user_id) })],
+      [session.user.id, id, JSON.stringify({ member_number: memberNumber, user_id: userId, invitation_resent: wasAlreadyLinked })],
     );
     return NextResponse.json({
       success: true,
       message: "Portal account linked. The member can use the latest password-setup link to create a password and sign in.",
     });
   } catch (error) {
-    console.error("Member portal invitation failed:", error);
+    console.error("Member portal invitation email failed:", error);
     return NextResponse.json({
-      error: "The invitation could not be completed. The account link is preserved when already committed; retry from this member record to send a fresh password-setup link.",
+      error: "The account is linked, but the password-setup email could not be sent. Retry from this member record to send a fresh link.",
     }, { status: 502 });
   }
 }

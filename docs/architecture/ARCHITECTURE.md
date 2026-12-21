@@ -14,11 +14,11 @@ The application has module boundaries for church profile, members, visitors, min
 - Primary database: PostgreSQL using the `pg` driver.
 - Email: Nodemailer with the configured SMTP transport.
 - Database migrations: versioned SQL migrations managed by project scripts.
-- Media storage today: local filesystem under `storage/media`. This is suitable only for local development or a persistent single-server environment, not the intended serverless production deployment.
-- Intended production media storage: Cloudflare R2, pending implementation and credential provisioning.
-- Intended application hosting: Vercel, pending project linking and environment configuration.
+- Media storage: Supabase Storage through a server-only adapter, with separate public-media and private-document buckets. Private documents are delivered through authenticated, permission-checked routes.
+- Cloudflare R2 is not the selected storage provider. Supabase Storage is the selected implementation.
+- Hosting target: Vercel. The project is linked locally; deployment integration permissions and environment configuration still require verification.
 
-Supabase Auth and Supabase Storage are not used by the current implementation.
+Better Auth is used for authentication. Supabase Storage is used for media storage; Supabase Auth is not used.
 
 ## Dependency direction and target boundaries
 

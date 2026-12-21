@@ -1,4 +1,4 @@
-﻿# FPCT Ararat City Church
+# FPCT Ararat City Church
 
 The official digital platform for FPCT Ararat City Church (ACC).
 
@@ -7,7 +7,7 @@ The official digital platform for FPCT Ararat City Church (ACC).
 
 ## Product direction
 
-A premium, bilingual (English and Kiswahili), mobile-first church website with a maintainable content-management foundation. The first release focuses on the public website and its content workflows. Member and deeper church-management capabilities will be introduced as separate modules when needed.
+A premium, bilingual (English and Kiswahili), mobile-first church website and church-management platform. The repository includes public publishing, authentication, member portal, attendance, visitors, ministries, events, pastoral care, finance, communication, reporting and administration workflows. See `docs/IMPLEMENTATION_STATUS.md` for the evidence-based implementation and release-readiness register.
 
 This is a **single-church application**. It has no tenant switching, church workspaces, or tenant IDs. The codebase is structured so another church can receive an independent copy through configuration, migrations, and a documented setup process.
 
@@ -16,9 +16,9 @@ This is a **single-church application**. It has no tenant switching, church work
 - Next.js App Router and React
 - TypeScript
 - Tailwind CSS
-- PostgreSQL (planned)
-- Supabase Auth and Storage (planned adapters)
-- Vitest and Playwright (planned test layers)
+- PostgreSQL with the `pg` driver
+- Better Auth for authentication and Supabase Storage for public/private media
+- TypeScript, ESLint and focused authorization, integrity, finance, waitlist and storage test scripts
 
 ## Local development
 

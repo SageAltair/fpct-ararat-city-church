@@ -19,8 +19,12 @@ databaseConnectionUrl.searchParams.delete("sslmode");
 databaseConnectionUrl.searchParams.delete("sslrootcert");
 
 const databaseSslEnabled = process.env.DATABASE_SSL === "true";
-const databaseSslCaPath = process.env.DATABASE_SSL_CA?.trim();
-
+const databaseSslCaSetting = process.env.DATABASE_SSL_CA?.trim();
+const databaseSslCa = databaseSslCaSetting
+  ? databaseSslCaSetting.includes("-----BEGIN CERTIFICATE-----")
+    ? databaseSslCaSetting.replace(/\\n/g, "\n")
+    : readFileSync(databaseSslCaSetting, "utf8")
+  : undefined;
 // Next.js development can evaluate server modules in separate route bundles and
 // re-evaluate them during HMR. Keep one bounded pool per Node.js process so each
 // route does not open its own set of session-pooler connections.
@@ -32,7 +36,7 @@ export const databasePool = globalForDatabase.fpctDatabasePool ?? new Pool({
   connectionTimeoutMillis: 5_000,
   ssl: databaseSslEnabled
     ? {
-        ...(databaseSslCaPath ? { ca: readFileSync(databaseSslCaPath, "utf8") } : {}),
+        ...(databaseSslCa ? { ca: databaseSslCa } : {}),
         rejectUnauthorized: true,
       }
     : false,

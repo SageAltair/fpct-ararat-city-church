@@ -21,7 +21,7 @@ export function MemberForm({ initial, mode, canInviteAccount = false }: Props) {
     event.preventDefault();
     setSaving(true); setError(""); setSuccess("");
     const form = new FormData(event.currentTarget);
-    const value = (key: string) => String(form.get(key) ?? "").trim() || undefined;
+    const value = (key: string) => String(form.get(key) ?? "").trim() || null;
     const payload = {
       firstName: value("firstName"), middleName: value("middleName"), lastName: value("lastName"),
       preferredName: value("preferredName"), email: value("email"), phoneNumber: value("phoneNumber"),

@@ -240,6 +240,8 @@ assert.equal(validateMemberInput({ firstName: "Asha" }).value, undefined);
 assert.equal(validateMemberInput({ firstName: "Asha", lastName: "Mushi", alternatePhone: "invalid" }).value, undefined);
 assert.equal(validateMemberInput({ firstName: "Asha", lastName: "Mushi", emergencyContactPhone: "invalid" }).value, undefined);
 assert.equal(validateMemberInput({ firstName: "Asha", lastName: "Mushi", alternatePhone: "+255 712 345 678", emergencyContactPhone: "+255 754 321 987" }).errors.length, 0);
+const memberFormSource = source("src/modules/members/presentation/MemberForm.tsx");
+assert.match(memberFormSource, /trim\(\) \|\| null/);
 const memberRepoPatch = source("src/modules/members/infrastructure/repository.ts");
 assert.match(memberRepoPatch, /middle_name ILIKE/);
 assert.match(memberRepoPatch, /concat_ws/);

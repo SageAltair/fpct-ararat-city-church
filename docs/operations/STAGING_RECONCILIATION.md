@@ -1,6 +1,6 @@
 # FPCT Staging Reconciliation
 
-Last inspected: 2026-12-18
+Last inspected: 2026-12-21
 Project: `fpct-ararat-city-church-staging` (`hbwisnsgduwnphqrmcjp`)
 
 ## Verified live state
@@ -16,7 +16,7 @@ Project: `fpct-ararat-city-church-staging` (`hbwisnsgduwnphqrmcjp`)
 
 ## Migration-history reconciliation
 
-The live Supabase migration ledger contains 25 entries:
+The live Supabase migration ledger contains 28 entries (updated read-only inspection on 2026-12-21):
 
 - `0000_better_auth_schema`
 - `0001_church_identity_and_audit` through `0020_phase03_campaign_permissions` (20 application migrations)
@@ -24,12 +24,13 @@ The live Supabase migration ledger contains 25 entries:
 - `fpct_restrict_better_auth_data_api_access`
 - `fpct_staging_runtime_database_role`
 - `fpct_staging_runtime_login_pending`
+- 0028_member_notification_preferences, 0033_event_waitlist, 0034_event_waitlist_email_retry
 
 The local repository has numbered SQL files `0001` through `0021`. Local `0021_database_security_hardening.sql` targets the local role `fpct_local_app`; it is not a source copy of the staging-specific hardening migration.
 
 The four staging-specific migration definitions were missing from the repository. On 2026-12-18, their original SQL was recovered directly from `supabase_migrations.schema_migrations.statements` on the staging project and restored under `database/staging-migrations/` with original ledger versions and names. The four files are historical staging-only source records, not portable migrations. Their SQL was not replayed. The runtime role password remains an out-of-band secret and must never be committed.
 
-## Current blockers / next actions
+## Historical blockers / next actions (2026-12-18; superseded by later sections)
 
 1. No staging super-admin exists yet (public Better Auth user count is zero). The bootstrap flow explicitly asks for `staging` or `local`, loads the selected environment file, and prompts for the administrator password using secure PowerShell input. TypeScript, targeted ESLint, and the eight-role authorization suite passed after this change. Run `scripts/bootstrap-admin.ps1` locally when the administrator identity is confirmed; do not send the password through chat.
 2. Supabase linter currently reports 48 unindexed foreign keys and 49 unused indexes. These are performance findings; review FK indexes against query patterns. Do not remove unused indexes on a near-empty staging database.
@@ -166,3 +167,30 @@ Read-only object inspection found:
 - A separate schema-only snapshot was created and its custom archive TOC was validated. This preserves schema metadata only; it does not preserve application records or satisfy the required recoverable backup.
 - **BLOCKED:** obtain a Supabase-managed backup/PITR restore point or a separately authorized staging-only database owner/migration credential for a complete backup. Do not disable RLS, use `--enable-row-security` as if it were complete, or proceed with schema DDL without recoverable backup evidence.
 - The export attempts did not modify database records or schema.
+
+## Prepared staging-only schema reconciliation (2026-12-21)
+
+A candidate migration has been prepared at `database/staging-migrations/20261221_fpct_staging_schema_reconciliation.sql`. It consolidates the missing portions of application migrations `0022`–`0027` and `0029`–`0032` into one reviewed staging-only migration.
+
+- It deliberately skips `0021`, which provisions local-only database roles.
+- It uses the final visitor conversion invariant from `0023`, preserving a converted member link after archival.
+- It repairs the two stale constraints already present in staging (`notifications_notification_type_check` and `service_requests_request_type_check`) rather than trying to add duplicate constraints.
+- It adds RLS and explicit policies for `fpct_staging_runtime` on all three new tables, plus least-privilege table grants. It does not grant access to `anon` or `authenticated` and does not use `fpct_local_app`.
+- Existing staging role grants were inspected read-only: the runtime role has SELECT/INSERT/UPDATE on the existing announcement, attendance, finance, ministry, notification, prayer and service-request tables; it does not have DELETE on those tables.
+- The candidate was applied atomically twice to an isolated local PostgreSQL 18 validation cluster reconstructed from the staging schema-only snapshot. Supabase-specific pg_attver metadata statements were stripped only from the local restore copy because vanilla PostgreSQL does not recognize that Supabase extension metadata; the repository migration itself was tested unchanged. Both executions passed, including a second-run idempotency check. No staging SQL was executed.
+
+### Local-clone migration verification
+
+- PASS: all seven expected integrity/enum constraints exist and are validated in the clone.
+- PASS: all four expected finance/ministry-report triggers are installed.
+- PASS: all three new tables have RLS enabled and a policy scoped to fpct_staging_runtime.
+- PASS: the staging role has the intended SELECT/INSERT/UPDATE/DELETE grants on the new tables; anon and authenticated have no table access.
+- PASS: behavioral tests confirmed closed financial periods reject edits and block new giving records for the closed period. The test transaction was rolled back.
+- PASS: the migration ran a second time without duplicate-object errors.
+- The validation clone was local and isolated on loopback; it was stopped and its temporary cluster removed after testing. The staging schema and data were not modified.
+
+### Backup status
+
+- A schema-only custom-format snapshot exists at `C:\Dev\Builder\02-Projects\client\_fpct-phase00-backups\20261221-staging\fpct-staging-schema-pre-reconciliation.dump` and passed `pg_restore --list` validation.
+- A data-inclusive `pg_dump` failed because the runtime role is constrained by RLS. The incomplete archive is preserved but is not a backup.
+- No full backup/PITR restore point has been verified. **No staging migration may be applied until this is resolved.**

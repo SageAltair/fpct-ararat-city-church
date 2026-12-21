@@ -14,7 +14,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Last inspected Git state: clean worktree; branch synchronized with `origin/chore/phase-00-preservation`; HEAD `665214d`.
+- Last verified source baseline before this reconciliation batch: ea49160 on chore/phase-00-preservation.
 
 ## Feature inventory
 
@@ -68,3 +68,5 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Verification boundary
 
 This register was created from repository routes, module directories, migration filenames, package scripts and existing dated operational notes. It does not claim that all features were freshly tested, that the current code is deployed to staging, or that production is ready.
+
+- A staging-only reconciliation candidate is prepared in database/staging-migrations/20261221_fpct_staging_schema_reconciliation.sql. It skips local-only migration 0021, repairs two stale constraints, and creates RLS policies/grants for fpct_staging_runtime on new tables. It passed two atomic executions against an isolated local PostgreSQL clone reconstructed from the staging schema-only snapshot, including idempotency and finance-trigger behavior checks. It has not been applied to staging. A complete recoverable backup/PITR point and deployed-commit verification remain hard prerequisites.

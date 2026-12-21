@@ -9,3 +9,7 @@ These are historical source records, not a portable migration bundle:
 - Keep these files separate from the numbered portable migrations under `database/migrations`.
 
 The staging migration ledger remains the source of truth for applied state. This directory restores missing source provenance only.
+
+### Staging schema reconciliation
+
+A staging-only candidate migration is prepared under `database/staging-migrations/20261221_fpct_staging_schema_reconciliation.sql`. It reconciles missing application schema objects and two stale constraints while preserving the staging-only runtime role and RLS. It has passed two atomic executions against an isolated local clone reconstructed from the staging schema-only snapshot, including an idempotency rerun and finance trigger behavior checks. It has NOT been applied to staging. Staging remains blocked until a complete recoverable backup/PITR restore point and deployed-commit verification are confirmed. The schema-only snapshot is not a data backup.

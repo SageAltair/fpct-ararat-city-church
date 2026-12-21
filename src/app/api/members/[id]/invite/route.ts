@@ -135,18 +135,31 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       body: { email: memberEmail },
       headers: requestHeaders,
     });
-    await databasePool.query(
-      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_sent','member',$2,$3::jsonb)",
-      [session.user.id, id, JSON.stringify({ member_number: memberNumber, user_id: userId, invitation_resent: wasAlreadyLinked })],
-    );
-    return NextResponse.json({
-      success: true,
-      message: "Portal account linked. The member can use the latest password-setup link to create a password and sign in.",
-    });
   } catch (error) {
     console.error("Member portal invitation email failed:", error);
     return NextResponse.json({
       error: "The account is linked, but the password-setup email could not be sent. Retry from this member record to send a fresh link.",
     }, { status: 502 });
   }
+
+  try {
+    await databasePool.query(
+      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_sent','member',$2,$3::jsonb)",
+      [session.user.id, id, JSON.stringify({ member_number: memberNumber, user_id: userId, invitation_resent: wasAlreadyLinked })],
+    );
+  } catch (error) {
+    // Email delivery has already succeeded. Do not report a send failure here:
+    // that would encourage a retry and send the member another setup link.
+    console.error("Member portal invitation audit logging failed after email delivery:", error);
+    return NextResponse.json({
+      success: true,
+      auditWarning: true,
+      message: "The password-setup email was sent, but its audit entry could not be saved. Do not resend unless the member did not receive the email.",
+    });
+  }
+
+  return NextResponse.json({
+    success: true,
+    message: "Portal account linked. The member can use the latest password-setup link to create a password and sign in.",
+  });
 }

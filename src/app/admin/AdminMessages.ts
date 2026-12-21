@@ -99,6 +99,8 @@
   "You cannot view ministries.": "Huna ruhusa ya kuona huduma.",
   "Your account is not linked to an active church member record. Contact the church secretary.": "Akaunti yako haijaunganishwa na rekodi hai ya mshirika wa kanisa. Wasiliana na katibu wa kanisa.",
   "Portal account invitation requested. The member must set a password and verify the email before signing in.": "Ombi la mwaliko wa akaunti limetumwa. Mshirika lazima aweke nenosiri na athibitishe barua pepe kabla ya kuingia.",
+  "The password-setup email was sent, but its audit entry could not be saved. Do not resend unless the member did not receive the email.": "Barua pepe ya kuweka nenosiri imetumwa, lakini kumbukumbu ya ukaguzi haikuweza kuhifadhiwa. Usitume tena isipokuwa mshirika hajapokea barua pepe hiyo.",
+  "Portal account linked. The member can use the latest password-setup link to create a password and sign in.": "Akaunti ya mshirika imeunganishwa. Mshirika anaweza kutumia kiungo cha hivi karibuni kuweka nenosiri na kuingia.",
   "Authentication required": "Unahitaji kuthibitisha utambulisho wako.",
   "Forbidden": "Huna ruhusa ya kufanya kitendo hiki.",
   "Unsupported file. Use JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM or PDF up to 25 MB.": "Faili hili halikubaliki. Tumia JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM au PDF lisilozidi MB 25.",

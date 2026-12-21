@@ -118,7 +118,7 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
 
         {canEdit ? (
           <div className="mt-9 border border-[#e1e3dc] bg-white p-5 sm:p-8">
-            <MemberForm mode="edit" initial={member} />
+            <MemberForm mode="edit" initial={member} canManagePrivateFields={["super_admin", "church_admin", "pastor"].includes(session.user.role ?? "")} />
           </div>
         ) : (
           <div className="mt-9 grid gap-px border border-[#e1e3dc] bg-[#e1e3dc] sm:grid-cols-2">

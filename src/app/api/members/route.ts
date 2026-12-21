@@ -40,6 +40,10 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 }); }
   const validation = validateMemberInput(body);
   if (!validation.value) return NextResponse.json({ errors: validation.errors }, { status: 422 });
+  const canCreatePrivate = ["super_admin", "church_admin", "pastor"].includes(user.role ?? "");
+  if (!canCreatePrivate && [validation.value.emergencyContactName, validation.value.emergencyContactPhone, validation.value.notes].some((value) => Boolean(value))) {
+    return NextResponse.json({ error: "You do not have permission to add private member information." }, { status: 403 });
+  }
   try {
     const member = await createMember(validation.value, user.id);
     return NextResponse.json({ member }, { status: 201 });

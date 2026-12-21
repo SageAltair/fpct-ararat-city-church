@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import type { MemberRecord } from "../application/types";
 import { useAdminLanguage } from "@/app/admin/AdminLanguage";
 
-type Props = { initial?: MemberRecord; mode: "create" | "edit"; canInviteAccount?: boolean };
+type Props = { initial?: MemberRecord; mode: "create" | "edit"; canInviteAccount?: boolean; canManagePrivateFields?: boolean };
 
 const inputClass = "mt-2 w-full border border-[#dfe3dc] bg-white px-3.5 py-3 text-sm text-[#243b30] outline-none focus:border-[#315b46]";
 const labelClass = "block text-xs font-semibold uppercase tracking-[.12em] text-[#68736b]";
 
-export function MemberForm({ initial, mode, canInviteAccount = false }: Props) {
+export function MemberForm({ initial, mode, canInviteAccount = false, canManagePrivateFields = false }: Props) {
   const router = useRouter();
   const { t } = useAdminLanguage();
   const [saving, setSaving] = useState(false);
@@ -31,8 +31,10 @@ export function MemberForm({ initial, mode, canInviteAccount = false }: Props) {
       membershipStatus: value("membershipStatus"), membershipDate: value("membershipDate"),
       baptismStatus: value("baptismStatus"), baptismDate: value("baptismDate"),
       ministryInterests: (value("ministryInterests") ?? "").split(",").map((item) => item.trim()).filter(Boolean),
-      emergencyContactName: value("emergencyContactName"), emergencyContactPhone: value("emergencyContactPhone"),
-      notes: value("notes"),
+      ...(canManagePrivateFields ? {
+        emergencyContactName: value("emergencyContactName"), emergencyContactPhone: value("emergencyContactPhone"),
+        notes: value("notes"),
+      } : {}),
     };
     try {
       const response = await fetch(mode === "create" ? "/api/members" : "/api/members/" + initial?.id, {
@@ -111,7 +113,7 @@ export function MemberForm({ initial, mode, canInviteAccount = false }: Props) {
         </div>
       </section>
 
-      <section>
+      {canManagePrivateFields && <section>
         <div className="mb-5 border-b border-[#e6e8e2] pb-3">
           <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#a18450]">{t("04 / Uangalizi na ulinzi", "04 / Care and safeguarding")}</p>
           <h2 className="mt-1 font-serif text-2xl text-[#203b30]">{t("Mtu wa kuwasiliana naye wakati wa dharura", "Emergency contact")}</h2>
@@ -122,7 +124,7 @@ export function MemberForm({ initial, mode, canInviteAccount = false }: Props) {
           <label className={labelClass}>{t("Simu ya mawasiliano", "Contact phone")}<input name="emergencyContactPhone" maxLength={32} defaultValue={initial?.emergency_contact_phone ?? ""} className={inputClass}/></label>
           <label className={labelClass + " sm:col-span-2"}>{t("Maelezo ya siri ya wafanyakazi", "Restricted staff notes")}<textarea name="notes" maxLength={2000} rows={4} defaultValue={initial?.notes ?? ""} className={inputClass + " resize-y"}/></label>
         </div>
-      </section>
+      </section>}
 
       {error && <p role="alert" className="border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
       {success && <p role="status" className="border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">{success}</p>}

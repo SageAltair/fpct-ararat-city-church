@@ -183,7 +183,10 @@ assert.match(memberRepository, /!canUpdatePrivate && \["emergencyContactName", "
 const linkAccountRoute = source("src/app/api/members/[id]/link-account/route.ts");
 assert.match(linkAccountRoute, /SELECT id, member_number FROM app\.members WHERE auth_user_id=\$1 AND deleted_at IS NULL/);
 assert.match(linkAccountRoute, /This portal account is already linked to another member record/);
-passed += 7;
+assert.match(linkAccountRoute, /hasPermission\(session\.user\.id, "members", \["update"\]\)/);
+assert.match(linkAccountRoute, /lower\(trim\(email\)\)=\$1/);
+assert.match(linkAccountRoute, /memberEmail = typeof member\.email === "string" \? member\.email\.trim\(\)\.toLowerCase\(\)/);
+passed += 10;
 const memberGuard = source("src/lib/auth/guards.ts");
 assert.match(memberGuard, /membership_status=\\'active\\'/);
 assert.match(memberGuard, /user\.role === "member"/);

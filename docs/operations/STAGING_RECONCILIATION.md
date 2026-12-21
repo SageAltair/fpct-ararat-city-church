@@ -194,3 +194,9 @@ A candidate migration has been prepared at `database/staging-migrations/20261221
 - A schema-only custom-format snapshot exists at `C:\Dev\Builder\02-Projects\client\_fpct-phase00-backups\20261221-staging\fpct-staging-schema-pre-reconciliation.dump` and passed `pg_restore --list` validation.
 - A data-inclusive `pg_dump` failed because the runtime role is constrained by RLS. The incomplete archive is preserved but is not a backup.
 - No full backup/PITR restore point has been verified. **No staging migration may be applied until this is resolved.**
+
+## Remaining external access blockers (2026-12-21)
+
+- The connected Supabase tools can inspect project metadata, migration history, schema and read-only SQL, but expose no action to list/download database backups or verify a restore point. The official Supabase path is Project Dashboard -> Database -> Backups. Daily backups are automatic on Pro/Team/Enterprise; Free projects do not receive automatic daily backups. The project plan and actual available restore points have not been verified.
+- The Vercel deployment lookup for the approved project/preview branch returned HTTP 403 Forbidden. The connected Vercel identity cannot currently read deployment metadata, so the deployed application commit remains unverified. No deployment was created or changed.
+- These are external access/entitlement blockers, not application code failures. Do not apply the candidate migration until the backup/restore point and deployed commit are verified.

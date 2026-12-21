@@ -48,11 +48,11 @@ This is a source-code inventory, not a declaration that every workflow is produc
 
 ## Release blockers / evidence still required
 
-- A current, approved staging deployment must be tied to the intended Git commit and correct staging-only database/storage configuration. This inventory did not deploy anything.
+- A current, approved staging deployment must be tied to the intended Git commit and correct staging-only database/storage configuration. The connected Vercel deployment lookup returned 403, so the deployed commit remains unverified. This inventory did not deploy anything.
 - Staging migration reconciliation is blocked by confirmed schema drift: the Supabase management ledger contains application migrations `0001`–`0020`, `0028`, `0033` and `0034`, plus four staging-specific records, but omits `0022`–`0027` and `0029`–`0032`. Live inspection confirms missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
 - Complete authenticated browser workflows must be verified against that current staging build, rather than inferred from old route smoke tests or source assertions.
 - Actual email delivery, cron execution, finance receipt upload/download, event waitlist notifications and report delivery need current staging evidence.
-- Database backup and restore need a recent, documented restore drill. A backup file existing is not equivalent to a successful restore.
+- Database backup and restore need a recent, documented restore drill. The connected Supabase tools cannot list/download backups; inspect the staging project at Dashboard -> Database -> Backups. A schema-only snapshot is not a data backup, and a backup file existing is not equivalent to a successful restore.
 - Public website needs a final visual/responsive/accessibility/SEO pass.
 - Production environment configuration, domain, deployment permissions, production database and storage readiness must be reviewed only after staging is approved. No production changes are authorized by this register.
 

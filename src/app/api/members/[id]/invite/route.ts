@@ -27,6 +27,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   let userId = "";
   let memberNumber = "";
   let wasAlreadyLinked = false;
+  let newlyCreatedUserId: string | null = null;
 
   try {
     // Serialize invitations for one member. A second request waits, then sees
@@ -97,6 +98,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         headers: requestHeaders,
       });
       userId = created.user.id;
+      newlyCreatedUserId = userId;
     }
 
     if (!wasAlreadyLinked) {
@@ -118,8 +120,24 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     console.error("Member portal invitation preparation failed:", error);
+    let orphanAuditRecorded = false;
+    if (newlyCreatedUserId) {
+      try {
+        await databasePool.query(
+          "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_orphaned','member',$2,$3::jsonb)",
+          [session.user.id, id, JSON.stringify({ user_id: newlyCreatedUserId, cleanup_required: true, reason: "invitation_preparation_failed" })],
+        );
+        orphanAuditRecorded = true;
+      } catch (auditError) {
+        console.error("Could not record orphaned portal account for administrator review:", auditError);
+      }
+    }
     return NextResponse.json({
-      error: "The invitation could not be prepared. Retry from this member record; any account created before a failed database commit may require administrator review.",
+      error: newlyCreatedUserId
+        ? orphanAuditRecorded
+          ? "Invitation preparation failed. A newly created, unlinked portal account has been flagged in the audit history for super administrator review. Do not create another account manually."
+          : "Invitation preparation failed after account creation. A newly created, unlinked portal account may remain; ask the super administrator to inspect the matching email before retrying."
+        : "The invitation could not be prepared. Retry from this member record.",
     }, { status: 502 });
   } finally {
     client.release();

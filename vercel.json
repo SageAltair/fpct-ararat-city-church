@@ -1,12 +1,15 @@
 {
-  "crons": [
-    {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "monthly-church-reports": {
+      "schedule": "0 5 1 * *",
       "path": "/api/cron/monthly-reports",
-      "schedule": "0 5 1 * *"
+      "requestMethod": "GET"
     },
-    {
+    "event-waitlist-hourly": {
+      "schedule": "0 * * * *",
       "path": "/api/cron/event-waitlist",
-      "schedule": "0 * * * *"
+      "requestMethod": "GET"
     }
-  ]
+  }
 }

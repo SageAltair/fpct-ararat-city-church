@@ -49,7 +49,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Release blockers / evidence still required
 
 - A current, approved staging deployment must be tied to the intended Git commit and correct staging-only database/storage configuration. This inventory did not deploy anything.
-- Staging migration reconciliation is currently blocked: the read-only application migration status check found no `app.schema_migrations` ledger, while the historical staging record says Supabase-managed migration history exists in the protected `supabase_migrations` schema. The staging runtime role cannot be assumed to read that protected ledger. A separately authorized migration connection and ledger comparison are required before any staging migration.
+- Staging migration reconciliation is blocked by confirmed schema drift: the Supabase management ledger contains application migrations `0001`–`0020`, `0028`, `0033` and `0034`, plus four staging-specific records, but omits `0022`–`0027` and `0029`–`0032`. Live inspection confirms missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
 - Complete authenticated browser workflows must be verified against that current staging build, rather than inferred from old route smoke tests or source assertions.
 - Actual email delivery, cron execution, finance receipt upload/download, event waitlist notifications and report delivery need current staging evidence.
 - Database backup and restore need a recent, documented restore drill. A backup file existing is not equivalent to a successful restore.

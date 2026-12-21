@@ -122,3 +122,47 @@ This section supersedes the earlier pre-bootstrap statements above that staging 
 - The historical staging reconciliation above records Supabase-managed migration history in the protected `supabase_migrations` schema. The runtime role is not authorized to inspect that protected ledger. Therefore, the absence of `app.schema_migrations` does not mean staging has zero migrations; it means the application's custom ledger has not been established there.
 - BLOCKED: current staging migration parity cannot be safely determined from the runtime connection. Before any staging migration or baseline operation, obtain an authorized, staging-only migration connection, compare the protected Supabase ledger and live schema with the local migration files, and resolve differences. Do not create a new ledger or run `--baseline-existing` based only on the runtime status result.
 - No staging migrations, schema changes, application-record changes, or production operations were performed during this check.
+
+## Supabase management-ledger and live-schema comparison (2026-12-21)
+
+The Supabase management API was used for read-only inspection of the approved staging project `hbwisnsgduwnphqrmcjp`.
+
+### Migration ledger
+
+- The live Supabase migration ledger currently returns 28 entries: Better Auth baseline, application migrations `0001`–`0020`, four staging-specific security/runtime entries, and application migrations `0028`, `0033`, `0034`.
+- The ledger does not contain application migrations `0021`–`0027` or `0029`–`0032`.
+- `0021_database_security_hardening.sql` is explicitly local-role-specific (`fpct_local_app`, `fpct_local_migrator`) and must not be applied to staging. Staging uses its own `fpct_staging_runtime` role and staging-specific RLS policies.
+
+### Live schema comparison
+
+Read-only object inspection found:
+
+| Migration | Live staging state |
+|---|---|
+| `0022`–`0023` | Five integrity constraints and the final visitor-conversion constraint are absent |
+| `0024` | `finance_period_closings` and its three protection triggers are absent |
+| `0025` | `attendance_sessions.ministry_activity_id` and its two indexes are absent |
+| `0026` | `ministry_monthly_reports` is absent |
+| `0027` | `announcements.target_mode` and `announcement_ministry_targets` plus index are absent |
+| `0029` | `notifications_notification_type_check` exists but allows only `announcement`, `event`, `general`; it does not allow `ministry` as required by local source |
+| `0030` | `announcements.notification_category` is absent |
+| `0031` | `prayer_requests.member_response` is absent |
+| `0032` | `service_requests_request_type_check` exists but does not allow `membership_correction` as required by local source |
+
+- `0028`, `0033` and `0034` are recorded in the live ledger, and their corresponding notification-preference and event-waitlist tables/columns are present.
+- Existing staging RLS policies and grants are scoped to `fpct_staging_runtime`; there is no `fpct_local_app` role. Any future staging-specific DDL must preserve this role separation and explicitly grant only the required permissions on newly created tables.
+- Read-only data checks returned zero existing violations for the five integrity constraints proposed by `0022`. Relevant member, visitor, attendance, finance, announcement, prayer and service-request tables currently have no rows. This reduces the data-migration risk but does not replace backup or migration-history verification.
+
+### Decision and next action
+
+- **BLOCKED: do not apply the missing migrations yet.** The staging database has a mixed migration history and schema drift. Some missing migration numbers have stale constraint objects already present, and local migration SQL contains local-role-specific grants/policies that cannot be copied blindly into staging.
+- Prepare a staging-specific reconciliation migration only after verifying the current deployed application commit, obtaining/confirming a recoverable staging backup, and reviewing the final SQL against the live schema. The reconciliation must preserve `fpct_staging_runtime`, enable RLS and add its policy on new tables, grant only required table privileges, and correct the two stale constraints.
+- No DDL, migration, data, account or production changes were made during this inspection.
+
+## Staging backup attempt (2026-12-21)
+
+- A custom-format `pg_dump` of `app` and `public` was attempted against the guarded staging pooler connection with TLS certificate verification (`verify-full`).
+- The staging runtime role is subject to row-level security and cannot produce a complete data dump: PostgreSQL aborted the export on `app.announcements` because the query is affected by RLS. The incomplete archive was preserved and explicitly named `fpct-staging-app-public-incomplete-RLS-blocked.dump`; it is not a valid backup and must not be used for restore.
+- A separate schema-only snapshot was created and its custom archive TOC was validated. This preserves schema metadata only; it does not preserve application records or satisfy the required recoverable backup.
+- **BLOCKED:** obtain a Supabase-managed backup/PITR restore point or a separately authorized staging-only database owner/migration credential for a complete backup. Do not disable RLS, use `--enable-row-security` as if it were complete, or proceed with schema DDL without recoverable backup evidence.
+- The export attempts did not modify database records or schema.

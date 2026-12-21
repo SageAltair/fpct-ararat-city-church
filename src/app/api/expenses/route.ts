@@ -38,7 +38,11 @@ export async function POST(req: NextRequest) {
       const candidate = form.get("receipt");
       receipt = candidate instanceof File && candidate.size > 0 ? candidate : null;
     } else {
-      body = await req.json();
+      const parsed: unknown = await req.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return NextResponse.json({ error: "A JSON object is required." }, { status: 400 });
+      }
+      body = parsed as Record<string, unknown>;
     }
   } catch {
     return NextResponse.json({ error: "Invalid expense submission." }, { status: 400 });

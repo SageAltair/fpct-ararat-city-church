@@ -16,11 +16,12 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   try {
     await client.query("BEGIN");
     const memberResult = await client.query(
-      "SELECT id, email, auth_user_id, member_number FROM app.members WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",
+      "SELECT id, email, auth_user_id, member_number, membership_status FROM app.members WHERE id=$1 AND deleted_at IS NULL FOR UPDATE",
       [id],
     );
     const member = memberResult.rows[0];
     if (!member) { await client.query("ROLLBACK"); return NextResponse.json({ error: "Member not found." }, { status: 404 }); }
+    if (member.membership_status !== "active") { await client.query("ROLLBACK"); return NextResponse.json({ error: "Only active members can be linked to the member portal." }, { status: 409 }); }
     if (!member.email) { await client.query("ROLLBACK"); return NextResponse.json({ error: "Add the member's email address before linking an account." }, { status: 422 }); }
     if (member.auth_user_id) { await client.query("ROLLBACK"); return NextResponse.json({ error: "This member already has a linked account." }, { status: 409 }); }
     const accountResult = await client.query(

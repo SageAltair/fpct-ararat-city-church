@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from "next/server";import {headers} from "next/headers";import {auth} from "@/lib/auth";import {hasPermission} from "@/lib/auth/guards";import {createEvent,listEvents} from "@/modules/events/infrastructure/repository";
 export const runtime="nodejs";const types=["service","conference","fellowship","training","outreach","youth","children","general"];
 const validEventPayload=(b:Record<string,unknown>,statuses:string[])=>{
+ if(!b||typeof b!=="object"||Array.isArray(b))return false;
  if(typeof b.title!=="string"||b.title.trim().length<2||b.title.length>180||typeof b.startsAt!=="string"||!Number.isFinite(Date.parse(b.startsAt))||typeof b.eventType!=="string"||!types.includes(b.eventType)||!statuses.includes(String(b.status)))return false;
  if(b.endsAt!==undefined&&b.endsAt!==null&&b.endsAt!==""&&(typeof b.endsAt!=="string"||!Number.isFinite(Date.parse(b.endsAt))||Date.parse(b.endsAt)<=Date.parse(b.startsAt)))return false;
  if(b.capacity!==undefined&&b.capacity!==null&&b.capacity!==""&&(!Number.isInteger(Number(b.capacity))||Number(b.capacity)<1||Number(b.capacity)>100000))return false;

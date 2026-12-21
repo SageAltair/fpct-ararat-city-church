@@ -42,7 +42,7 @@ export default async function MemberEventsPage() {
         <h2 className="font-serif text-2xl">{copy.upcoming}</h2>
         {overview.events.length === 0 ? <p className="mt-4 border border-[#e1e3dc] bg-white px-6 py-12 text-center text-sm text-[#778078]">{copy.emptyEvents}</p> : <div className="mt-4 grid gap-4 md:grid-cols-2">
           {overview.events.map((event) => {
-            const full = event.capacity != null && Number(event.registration_count) >= Number(event.capacity);
+            const full = event.capacity != null && Number(event.registration_count) + Number(event.offered_count ?? 0) >= Number(event.capacity);
             const already = Boolean(event.my_registration_id);
             return <article key={event.id} className="border border-[#e1e3dc] bg-white p-5 sm:p-6">
               <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a18450]">{eventTypes[event.event_type]?.[english ? "en" : "sw"] ?? event.event_type}</p>
@@ -50,8 +50,9 @@ export default async function MemberEventsPage() {
               {event.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#6c766e]">{event.description}</p>}
               <p className="mt-4 text-sm font-semibold">{dateLabel(event.starts_at, locale)}</p>
               <p className="mt-1 text-xs text-[#7b847c]">{event.location || copy.noLocation}</p>
-              <p className="mt-3 text-xs text-[#7b847c]">{event.registration_count}{event.capacity ? " / " + event.capacity : ""} {copy.spots}</p>
-              {full && !already ? <p className="mt-4 text-xs font-semibold text-[#9b5b42]">{copy.full}</p> : <EventRegistrationButton eventId={event.id} english={english} registered={already} />}
+              <p className="mt-3 text-xs text-[#7b847c]">{Number(event.registration_count) + Number(event.offered_count ?? 0)}{event.capacity ? " / " + event.capacity : ""} {copy.spots}</p>
+              {full && !already && event.my_waitlist_status !== "waiting" && event.my_waitlist_status !== "offered" && <p className="mt-4 text-xs font-semibold text-[#9b5b42]">{copy.full}</p>}
+              <EventRegistrationButton eventId={event.id} english={english} registered={already} full={full} waitlistStatus={event.my_waitlist_status ?? null} />
             </article>;
           })}
         </div>}

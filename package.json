@@ -26,7 +26,8 @@
                     "qa:staging:release":  "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-staging-release.ps1",
                     "lint:source":  "eslint src scripts --ignore-pattern \u0027*.cjs\u0027",
                     "db:migrate:church:status":  "tsx scripts/migrate-church.ts --status",
-                    "test:finance:periods":  "tsx scripts/test-finance-period-controls.ts"
+                    "test:finance:periods":  "tsx scripts/test-finance-period-controls.ts",
+                    "test:event-waitlist":  "tsx scripts/test-event-waitlist.ts"
                 },
     "dependencies":  {
                          "@supabase/supabase-js":  "^2.120.1",

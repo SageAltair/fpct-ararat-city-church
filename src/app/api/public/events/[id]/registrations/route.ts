@@ -1,3 +1,31 @@
-import {NextRequest,NextResponse} from "next/server";import {headers} from "next/headers";import {auth} from "@/lib/auth";import {registerForEvent} from "@/modules/events/infrastructure/repository";
-export const runtime="nodejs";
-export async function POST(req:NextRequest,{params}:{params:Promise<{id:string}>}){const {id}=await params;let b:Record<string,unknown>;try{b=await req.json()}catch{return NextResponse.json({error:"Invalid JSON."},{status:400})}if(typeof b.name!=="string"||b.name.trim().length<2||b.name.trim().length>160||typeof b.phone==="string"&&b.phone.length>40||typeof b.email==="string"&&b.email.length>254||!(typeof b.phone==="string"&&b.phone.trim())&&!(typeof b.email==="string"&&b.email.trim()))return NextResponse.json({error:"Provide a valid attendee name and contact details."},{status:422});const s=await auth.api.getSession({headers:await headers()});try{const registration=await registerForEvent(id,{name:b.name.trim(),phone:typeof b.phone==="string"?b.phone.trim():"",email:typeof b.email==="string"?b.email.trim():""},s?.user.id??null);return NextResponse.json({registration},{status:201})}catch(e){const code=(e as Error).message;if(code==="EVENT_ALREADY_REGISTERED")return NextResponse.json({error:"This attendee is already registered for this event."},{status:409});if(code==="EVENT_FULL")return NextResponse.json({error:"This event has reached capacity."},{status:409});if(code==="REGISTRATION_CLOSED"||code==="EVENT_UNAVAILABLE")return NextResponse.json({error:"Registration is not available for this event."},{status:409});return NextResponse.json({error:"Registration could not be completed."},{status:503})}}
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+import { registerForEvent } from "@/modules/events/infrastructure/repository";
+export const runtime = "nodejs";
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Event not found." }, { status: 404 });
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return NextResponse.json({ error: "A valid request body is required." }, { status: 400 });
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
+  }
+  if (typeof body.name !== "string" || body.name.trim().length < 2 || body.name.trim().length > 160 || (typeof body.phone === "string" && body.phone.length > 40) || (typeof body.email === "string" && body.email.length > 254) || !(typeof body.phone === "string" && body.phone.trim()) && !(typeof body.email === "string" && body.email.trim())) {
+    return NextResponse.json({ error: "Provide a valid attendee name and contact details." }, { status: 422 });
+  }
+  const session = await auth.api.getSession({ headers: await headers() });
+  try {
+    const registration = await registerForEvent(id, { name: body.name.trim(), phone: typeof body.phone === "string" ? body.phone.trim() : "", email: typeof body.email === "string" ? body.email.trim() : "" }, session?.user.id ?? null);
+    return NextResponse.json({ registration }, { status: 201 });
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code === "EVENT_ALREADY_REGISTERED") return NextResponse.json({ error: "This attendee is already registered for this event." }, { status: 409 });
+    if (code === "EVENT_FULL") return NextResponse.json({ error: "EVENT_FULL" }, { status: 409 });
+    if (code === "REGISTRATION_CLOSED" || code === "EVENT_UNAVAILABLE") return NextResponse.json({ error: "Registration is not available for this event." }, { status: 409 });
+    return NextResponse.json({ error: "Registration could not be completed." }, { status: 503 });
+  }
+}

@@ -20,8 +20,12 @@ async function main(){
   if(!fund.rowCount||!category.rowCount)throw new Error("Finance reference data is missing.");
   const period="2099-01-01",actor=users.rows[0].id;
   try{
+   const historic=await c.query("INSERT INTO app.giving_records(fund_id,amount,payment_method,payment_status,received_on,recorded_by) VALUES($1,75,'cash','recorded','2099-01-15',$2) RETURNING id",[fund.rows[0].id,actor]);
    await c.query("INSERT INTO app.finance_period_closings(period_start,opening_cash,cash_giving,cash_expenses,expected_cash,counted_cash,variance,status,prepared_by,reviewed_by,reviewed_at) VALUES($1,100,50,20,130,125,-5,'closed',$2,$3,now())",[period,actor,reviewer]);
    ok("CLOSED_PERIOD_RECORD",true);
+   const reversal=await c.query("INSERT INTO app.giving_records(fund_id,amount,payment_method,payment_status,received_on,reversal_of,recorded_by) VALUES($1,75,'cash','reversed',current_date,$2,$3) RETURNING id",[fund.rows[0].id,historic.rows[0].id,actor]);
+   const preserved=await c.query("SELECT payment_status FROM app.giving_records WHERE id=$1",[historic.rows[0].id]);
+   ok("CLOSED_PERIOD_ALLOWS_CURRENT_PERIOD_COMPENSATING_REVERSAL",reversal.rowCount===1&&preserved.rows[0].payment_status==="recorded");
    await c.query("SAVEPOINT giving_guard");let givingBlocked=false;
    try{await c.query("INSERT INTO app.giving_records(fund_id,amount,payment_method,payment_status,received_on,recorded_by) VALUES($1,100,'cash','recorded','2099-01-15',$2)",[fund.rows[0].id,actor])}catch(e){givingBlocked=(e as {code?:string;message?:string}).code==="23514"&&(e as {message?:string}).message?.includes("FINANCE_PERIOD_CLOSED")===true;await c.query("ROLLBACK TO SAVEPOINT giving_guard")}
    ok("CLOSED_PERIOD_BLOCKS_NEW_GIVING",givingBlocked);

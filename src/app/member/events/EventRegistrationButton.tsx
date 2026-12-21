@@ -1,43 +1,18 @@
 "use client";
-
-import { useState } from "react";
-
-export default function EventRegistrationButton({ eventId, english, registered }: { eventId: string; english: boolean; registered: boolean }) {
-  const [done, setDone] = useState(registered);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  async function register() {
-    if (busy || done) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/member/events/" + eventId + "/registrations", { method: "POST" });
-      const body = await response.json();
-      if (response.ok) {
-        setDone(true);
-        setMessage(english ? "Registration confirmed." : "Usajili umethibitishwa.");
-      } else if (body.error === "ALREADY_REGISTERED") {
-        setDone(true);
-        setMessage(english ? "You are already registered." : "Tayari umejisajili.");
-      } else if (body.error === "EVENT_FULL") {
-        setMessage(english ? "This event is full." : "Nafasi za tukio hili zimejaa.");
-      } else if (body.error === "REGISTRATION_CLOSED") {
-        setMessage(english ? "Registration is closed." : "Usajili umefungwa.");
-      } else if (body.error === "MEMBER_PROFILE_REQUIRED") {
-        setMessage(english ? "Your active member profile is not linked. Contact the church office." : "Wasifu wako wa mshirika haujaunganishwa. Wasiliana na ofisi ya kanisa.");
-      } else {
-        setMessage(english ? "Could not complete registration. Try again." : "Usajili haujakamilika. Jaribu tena.");
-      }
-    } catch {
-      setMessage(english ? "Connection error. Try again." : "Hitilafu ya muunganisho. Jaribu tena.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <div className="mt-4">
-    <button type="button" onClick={register} disabled={busy || done} className="rounded-full bg-[#173d30] px-5 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
-      {busy ? (english ? "Registering..." : "Inasajili...") : done ? (english ? "Registered" : "Umejisajili") : (english ? "Register for this event" : "Jisajili kwenye tukio")}
-    </button>
-    {message && <p role="status" className="mt-2 text-xs text-[#6c766e]">{message}</p>}
-  </div>;
+import {useState} from "react";
+export default function EventRegistrationButton({eventId,english,registered,full,waitlistStatus}:{eventId:string;english:boolean;registered:boolean;full:boolean;waitlistStatus:string|null}){
+ const [done,setDone]=useState(registered||waitlistStatus==="confirmed"),[queued,setQueued]=useState(waitlistStatus==="waiting"),[offered,setOffered]=useState(waitlistStatus==="offered"),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ async function act(action:string){
+  if(busy||done||queued)return;setBusy(true);setMessage("");
+  try{const r=await fetch("/api/member/events/"+eventId+"/registrations",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action})});const j=await r.json();
+   if(r.ok){if(action==="join_waitlist"){setQueued(true);setMessage(english?"You are on the waitlist. We will notify you if a place opens.":"Umejiunga na orodha ya kusubiri. Tutakujulisha nafasi ikipatikana.");}else{setDone(true);setOffered(false);setMessage(english?"Your place is confirmed.":"Nafasi yako imethibitishwa.");}}
+   else if(j.error==="ALREADY_REGISTERED"){setDone(true);setMessage(english?"You are already registered.":"Tayari umejisajili.");}
+   else if(j.error==="OFFER_INVALID_OR_EXPIRED"){setOffered(false);setMessage(english?"This offer has expired.":"Muda wa ofa hii umeisha.");}
+   else setMessage(j.error==="ALREADY_ON_WAITLIST_OR_REGISTERED"?(english?"You are already on the waitlist.":"Tayari upo kwenye orodha ya kusubiri."):j.error==="EVENT_HAS_SPACE"?(english?"A place is available. Refresh and register normally.":"Nafasi imepatikana. Onyesha upya kisha jisajili."):(english?"Could not complete the request. Try again.":"Ombi halijakamilika. Jaribu tena."));
+  }catch{setMessage(english?"Connection error. Try again.":"Hitilafu ya muunganisho. Jaribu tena.");}finally{setBusy(false);}
+ }
+ return <div className="mt-4">
+  {done?<p className="text-xs font-semibold text-[#41634a]">{english?"Registered":"Umesajiliwa"}</p>:queued?<p className="text-xs font-semibold text-[#8a7044]">{english?"On the waitlist":"Upo kwenye orodha ya kusubiri"}</p>:offered?<button type="button" onClick={()=>act("confirm_waitlist")} disabled={busy} className="rounded-full bg-[#173d30] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?(english?"Confirming…":"Inathibitisha…"):(english?"Confirm your available place":"Thibitisha nafasi iliyopatikana")}</button>:full?<button type="button" onClick={()=>act("join_waitlist")} disabled={busy} className="rounded-full border border-[#173d30] px-5 py-2.5 text-xs font-semibold text-[#173d30] disabled:opacity-50">{busy?(english?"Joining…":"Inaunganishwa…"):(english?"Join the waitlist":"Jiunge na orodha ya kusubiri")}</button>:<button type="button" onClick={()=>act("register")} disabled={busy} className="rounded-full bg-[#173d30] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50">{busy?(english?"Registering…":"Inasajili…"):(english?"Register for this event":"Jisajili kwenye tukio")}</button>}
+  {message&&<p role="status" className="mt-2 text-xs text-[#6c766e]">{message}</p>}
+ </div>;
 }

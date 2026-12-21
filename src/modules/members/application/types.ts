@@ -28,8 +28,27 @@ export interface MemberInput {
 }
 
 export function validateMemberInput(input: unknown): { value?: MemberInput; errors: string[] } {
+  return validateMember(input, false) as { value?: MemberInput; errors: string[] };
+}
+
+export function validateMemberPatch(input: unknown): { value?: Partial<MemberInput>; errors: string[] } {
+  return validateMember(input, true) as { value?: Partial<MemberInput>; errors: string[] };
+}
+
+function validateMember(input: unknown, partial: boolean): { value?: MemberInput | Partial<MemberInput>; errors: string[] } {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { errors: ["A valid member object is required."] };
   const data = input as Record<string, unknown>;
+  const allowedKeys = new Set(["firstName","middleName","lastName","preferredName","email","phoneNumber","alternatePhone","dateOfBirth","gender","maritalStatus","addressLine","ward","district","region","preferredLocale","membershipStatus","membershipDate","baptismStatus","baptismDate","ministryInterests","emergencyContactName","emergencyContactPhone","notes"]);
+  const unknownKeys = Object.keys(data).filter((key) => !allowedKeys.has(key));
+  if (unknownKeys.length) return { errors: ["Unsupported member fields: " + unknownKeys.join(", ") + "."] };
+  if (partial && Object.keys(data).length === 0) return { errors: ["Provide at least one member field to update."] };
+  if (partial) {
+    for (const key of ["region", "preferredLocale", "membershipStatus", "baptismStatus"]) {
+      if (Object.hasOwn(data, key) && (data[key] === null || data[key] === "")) {
+        return { errors: [key + " cannot be empty."] };
+      }
+    }
+  }
   const text = (key: string, max: number) => {
     const value = data[key];
     if (value === undefined || value === null || value === "") return undefined;
@@ -39,7 +58,8 @@ export function validateMemberInput(input: unknown): { value?: MemberInput; erro
   try {
     const firstName = text("firstName", 80);
     const lastName = text("lastName", 80);
-    if (!firstName || !lastName) return { errors: ["First name and last name are required."] };
+    if ((!partial || Object.hasOwn(data, "firstName")) && !firstName) return { errors: ["First name is required and cannot be blank."] };
+    if ((!partial || Object.hasOwn(data, "lastName")) && !lastName) return { errors: ["Last name is required and cannot be blank."] };
     const email = text("email", 254)?.toLowerCase();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { errors: ["Enter a valid email address."] };
     const phoneNumber = text("phoneNumber", 32);
@@ -65,8 +85,8 @@ export function validateMemberInput(input: unknown): { value?: MemberInput; erro
     if (interests !== undefined && (!Array.isArray(interests) || interests.length > 20 || interests.some((v) => typeof v !== "string" || v.length > 60))) {
       throw new Error("Ministry interests must be a list of up to 20 short text values.");
     }
-    return { value: {
-      firstName, lastName, middleName: text("middleName", 80), preferredName: text("preferredName", 80),
+    const value: MemberInput = {
+      firstName: firstName ?? "", lastName: lastName ?? "", middleName: text("middleName", 80), preferredName: text("preferredName", 80),
       email, phoneNumber, alternatePhone: text("alternatePhone", 32), dateOfBirth: date("dateOfBirth"),
       gender: allowed("gender", ["female", "male", "other", "undisclosed"]),
       maritalStatus: allowed("maritalStatus", ["single", "married", "widowed", "divorced", "undisclosed"]),
@@ -77,7 +97,10 @@ export function validateMemberInput(input: unknown): { value?: MemberInput; erro
       baptismDate: date("baptismDate"), ministryInterests: (interests as string[] | undefined)?.map((v) => v.trim()),
       emergencyContactName: text("emergencyContactName", 120), emergencyContactPhone: text("emergencyContactPhone", 32),
       notes: text("notes", 2000),
-    }, errors: [] };
+    };
+    if (!partial) return { value, errors: [] };
+    const patch = Object.fromEntries(Object.keys(data).map((key) => [key, value[key as keyof MemberInput]])) as Partial<MemberInput>;
+    return { value: patch, errors: [] };
   } catch (error) {
     return { errors: [error instanceof Error ? error.message : "Invalid member details."] };
   }

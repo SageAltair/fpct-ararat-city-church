@@ -14,9 +14,18 @@ export async function POST(request: NextRequest, context: Context) {
   const role = (body as { role?: unknown } | null)?.role;
   if (typeof role !== "string" || !allowedRoles.includes(role as typeof allowedRoles[number])) return NextResponse.json({ error: "Choose a valid church role." }, { status: 422 });
   const { id } = await context.params;
-  const member = await databasePool.query("SELECT auth_user_id FROM app.members WHERE id=$1 AND deleted_at IS NULL", [id]);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return NextResponse.json({ error: "Member not found." }, { status: 404 });
+  }
+  const member = await databasePool.query(
+    "SELECT auth_user_id, membership_status FROM app.members WHERE id=$1 AND deleted_at IS NULL",
+    [id],
+  );
   const targetUserId = member.rows[0]?.auth_user_id as string | null | undefined;
   if (!targetUserId) return NextResponse.json({ error: "This member does not have a linked portal account." }, { status: 409 });
+  if (member.rows[0].membership_status !== "active" && role !== "member") {
+    return NextResponse.json({ error: "Only active members can be assigned elevated church roles." }, { status: 409 });
+  }
   if (targetUserId === session.user.id) return NextResponse.json({ error: "You cannot change your own role." }, { status: 409 });
   const target = await databasePool.query('SELECT role FROM public."user" WHERE id=$1', [targetUserId]);
   if (!target.rowCount) return NextResponse.json({ error: "Linked account not found." }, { status: 404 });

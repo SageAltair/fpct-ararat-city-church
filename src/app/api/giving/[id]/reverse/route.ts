@@ -9,9 +9,9 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string}>
  if(!s)return NextResponse.json({error:"Authentication required."},{status:401});
  if(!(await hasPermission(s.user.id,"giving",["refund"])))return NextResponse.json({error:"Forbidden."},{status:403});
  const {id}=await params;
- if(!/^[0-9a-f-]{36}$/i.test(id))return NextResponse.json({error:"Not found."},{status:404});
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return NextResponse.json({error:"Not found."},{status:404});
  let b:Record<string,unknown>;
- try{b=await req.json()}catch{return NextResponse.json({error:"Invalid JSON."},{status:400})}
+ try{const parsed:unknown=await req.json();if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return NextResponse.json({error:"A JSON object is required."},{status:400});b=parsed as Record<string,unknown>}catch{return NextResponse.json({error:"Invalid JSON."},{status:400})}
  if(typeof b.reason!=="string"||b.reason.trim().length<5||b.reason.length>500)return NextResponse.json({error:"A clear reversal reason is required."},{status:422});
  try {
   const reversal=await reverseGiving(id,s.user.id,b.reason.trim());

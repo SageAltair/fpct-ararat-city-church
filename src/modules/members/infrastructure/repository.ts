@@ -84,13 +84,54 @@ export async function createMember(input: MemberInput, actorId: string) {
  const member=normalizeMember(result.rows[0]);await auditMember(client,actorId,"member.created",member.id,{member_number:member.member_number});await client.query("COMMIT");return member;
  } catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;} finally{client.release();}
 }
-export async function updateMember(id:string,input:MemberInput,actorId:string,canUpdatePrivate=false){
- const client=await databasePool.connect();
- try{await client.query("BEGIN");
- const result=await client.query<MemberRecord>("UPDATE app.members SET first_name=$2,middle_name=$3,last_name=$4,preferred_name=$5,email=$6,phone_number=$7,alternate_phone=$8,date_of_birth=$9,gender=$10,marital_status=$11,address_line=$12,ward=$13,district=$14,region=$15,preferred_locale=$16,membership_status=$17,membership_date=$18,baptism_status=$19,baptism_date=$20,ministry_interests=$21,emergency_contact_name=CASE WHEN $26 THEN $22 ELSE emergency_contact_name END,emergency_contact_phone=CASE WHEN $26 THEN $23 ELSE emergency_contact_phone END,notes=CASE WHEN $26 THEN $24 ELSE notes END,updated_by=$25 WHERE id=$1 AND deleted_at IS NULL RETURNING "+columns,[id,input.firstName,input.middleName??null,input.lastName,input.preferredName??null,input.email??null,input.phoneNumber??null,input.alternatePhone??null,input.dateOfBirth??null,input.gender??null,input.maritalStatus??null,input.addressLine??null,input.ward??null,input.district??null,input.region??"Singida",input.preferredLocale??"sw",input.membershipStatus??"active",input.membershipDate??null,input.baptismStatus??"unknown",input.baptismDate??null,input.ministryInterests??[],input.emergencyContactName??null,input.emergencyContactPhone??null,input.notes??null,actorId,canUpdatePrivate]);
- if(!result.rows[0]){await client.query("ROLLBACK");return null;}
- const member=normalizeMember(result.rows[0]);await auditMember(client,actorId,"member.updated",id,{fields:Object.keys(input)});await client.query("COMMIT");return member;
- }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}finally{client.release();}
+export async function updateMember(id: string, input: Partial<MemberInput>, actorId: string, canUpdatePrivate = false) {
+ const client = await databasePool.connect();
+ const fieldColumns: Partial<Record<keyof MemberInput, string>> = {
+  firstName: "first_name", middleName: "middle_name", lastName: "last_name", preferredName: "preferred_name",
+  email: "email", phoneNumber: "phone_number", alternatePhone: "alternate_phone", dateOfBirth: "date_of_birth",
+  gender: "gender", maritalStatus: "marital_status", addressLine: "address_line", ward: "ward", district: "district",
+  region: "region", preferredLocale: "preferred_locale", membershipStatus: "membership_status",
+  membershipDate: "membership_date", baptismStatus: "baptism_status", baptismDate: "baptism_date",
+  ministryInterests: "ministry_interests", emergencyContactName: "emergency_contact_name",
+  emergencyContactPhone: "emergency_contact_phone", notes: "notes",
+ };
+ try {
+  await client.query("BEGIN");
+  const current = await client.query("SELECT id FROM app.members WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [id]);
+  if (!current.rowCount) { await client.query("ROLLBACK"); return null; }
+  const assignments: string[] = [];
+  const values: unknown[] = [id];
+  const updatedFields: string[] = [];
+  for (const [key, column] of Object.entries(fieldColumns) as [keyof MemberInput, string][]) {
+   if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
+   if (!canUpdatePrivate && ["emergencyContactName", "emergencyContactPhone", "notes"].includes(key)) continue;
+   const raw = input[key];
+   let value: unknown = raw ?? null;
+   if (key === "ministryInterests") value = raw ?? [];
+   values.push(value);
+   assignments.push(column + "=$" + values.length);
+   updatedFields.push(key);
+  }
+  if (assignments.length) {
+   values.push(actorId);
+   assignments.push("updated_by=$" + values.length, "updated_at=now()");
+   const result = await client.query<MemberRecord>(
+    "UPDATE app.members SET " + assignments.join(",") + " WHERE id=$1 AND deleted_at IS NULL RETURNING " + columns,
+    values,
+   );
+   const member = normalizeMember(result.rows[0]);
+   await auditMember(client, actorId, "member.updated", id, { fields: updatedFields });
+   await client.query("COMMIT");
+   return member;
+  }
+  await client.query("ROLLBACK");
+  return null;
+ } catch (error) {
+  await client.query("ROLLBACK").catch(() => undefined);
+  throw error;
+ } finally {
+  client.release();
+ }
 }
 export async function archiveMember(id:string,actorId:string){
  const client=await databasePool.connect();

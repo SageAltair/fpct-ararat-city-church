@@ -64,8 +64,13 @@ export async function POST(request: NextRequest) {
   const access = await authorize();
   if (access.response) return access.response;
   let body: { quarantineFilename?: unknown; action?: unknown };
-  try { body = await request.json(); }
-  catch { return NextResponse.json({ error: "Invalid reconciliation request." }, { status: 400 }); }
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "A JSON object is required." }, { status: 400 });
+    }
+    body = parsed as { quarantineFilename?: unknown; action?: unknown };
+  } catch { return NextResponse.json({ error: "Invalid reconciliation request." }, { status: 400 }); }
 
   if (typeof body.quarantineFilename !== "string" || typeof body.action !== "string"
     || !["restore", "delete"].includes(body.action)) {

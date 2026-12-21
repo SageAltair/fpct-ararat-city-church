@@ -20,7 +20,8 @@ async function main(){
    const g=await c.query("INSERT INTO app.giving_records(fund_id,donor_name,amount,payment_method,payment_status,received_on,recorded_by) VALUES($1,'Finance test donor',12500,'cash','recorded',current_date,$2) RETURNING id,giving_number",[fund.rows[0].id,actor]);
    ok("GIVING_RECORD_AND_REFERENCE",g.rows[0].giving_number.startsWith("ACC-GV-"));
    const rev=await c.query("INSERT INTO app.giving_records(fund_id,donor_name,amount,payment_method,payment_status,received_on,reversal_of,recorded_by) VALUES($1,'Finance test donor',12500,'cash','reversed',current_date,$2,$3) RETURNING id",[fund.rows[0].id,g.rows[0].id,actor]);
-   await c.query("UPDATE app.giving_records SET payment_status='reversed' WHERE id=$1",[g.rows[0].id]);
+   const original=await c.query("SELECT payment_status FROM app.giving_records WHERE id=$1",[g.rows[0].id]);
+   ok("GIVING_REVERSAL_PRESERVES_ORIGINAL",original.rows[0].payment_status==="recorded");
    const net=await c.query("SELECT sum(CASE WHEN reversal_of IS NULL THEN amount ELSE -amount END)::numeric AS net FROM app.giving_records WHERE id=ANY($1::uuid[])",[[g.rows[0].id,rev.rows[0].id]]);
    ok("GIVING_REVERSAL_NETS_TO_ZERO",Number(net.rows[0].net)===0);
    const pending=await c.query("INSERT INTO app.giving_records(fund_id,amount,payment_method,payment_status,received_on,recorded_by) VALUES($1,1000,'mobile_money','pending_verification',current_date,$2) RETURNING id",[fund.rows[0].id,actor]);
@@ -32,9 +33,9 @@ async function main(){
    if(other!==actor){
     const approved=await c.query("UPDATE app.expenses SET status='approved',approved_by=$2,approved_at=now() WHERE id=$1 AND submitted_by<>$2 RETURNING id",[exp.rows[0].id,other]);
     ok("INDEPENDENT_EXPENSE_APPROVAL",approved.rowCount===1);
-    const approverPay=await c.query("UPDATE app.expenses SET status='paid',paid_by=$2,paid_at=now() WHERE id=$1 AND status='approved' AND approved_by<>$2 AND submitted_by<>$2 RETURNING id",[exp.rows[0].id,other]);
+    const approverPay=await c.query("UPDATE app.expenses SET status='paid',paid_by=$2,paid_at=now(),payment_method='cash' WHERE id=$1 AND status='approved' AND approved_by<>$2 AND submitted_by<>$2 RETURNING id",[exp.rows[0].id,other]);
     ok("APPROVER_CANNOT_MARK_OWN_APPROVAL_PAID",approverPay.rowCount===0);
-    if(third&&third!==actor&&third!==other){const paid=await c.query("UPDATE app.expenses SET status='paid',paid_by=$2,paid_at=now() WHERE id=$1 AND status='approved' AND approved_by<>$2 AND submitted_by<>$2 RETURNING id",[exp.rows[0].id,third]);ok("INDEPENDENT_EXPENSE_PAYMENT",paid.rowCount===1)}
+    if(third&&third!==actor&&third!==other){const paid=await c.query("UPDATE app.expenses SET status='paid',paid_by=$2,paid_at=now(),payment_method='cash' WHERE id=$1 AND status='approved' AND approved_by<>$2 AND submitted_by<>$2 RETURNING id",[exp.rows[0].id,third]);ok("INDEPENDENT_EXPENSE_PAYMENT",paid.rowCount===1)}
    }
    await c.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'finance.test','finance_test',$2,'{}'::jsonb)",[actor,g.rows[0].id]);
    ok("FINANCE_AUDIT_WRITE",true);

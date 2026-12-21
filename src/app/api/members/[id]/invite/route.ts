@@ -126,9 +126,13 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   }
 
   try {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+    // The configured sendResetPassword callback constructs the church's
+    // canonical /reset-password?token=... URL. Do not pass redirectTo here:
+    // Better Auth validates it against trusted origins, which can reject a
+    // legitimate Preview/staging host even though this server-side callback
+    // does not use Better Auth's default redirect URL.
     await auth.api.requestPasswordReset({
-      body: { email: memberEmail, redirectTo: new URL("/reset-password", appUrl).toString() },
+      body: { email: memberEmail },
       headers: requestHeaders,
     });
     await databasePool.query(

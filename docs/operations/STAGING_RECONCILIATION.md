@@ -112,3 +112,13 @@ This section supersedes the earlier pre-bootstrap statements above that staging 
 - Added migration 0023 rather than editing the already-applied migration. The replacement constraint requires a member link for status=converted and permits a linked member when status=archived. Existing data validation returned zero violations; PostgreSQL reports the constraint validated.
 - Fresh local pre-migration backup: C:\Dev\Builder\02-Projects\client\_fpct-phase00-backups\20261218-205506\fpct-local-pre-0023.dump. SHA-256: 5EB646D35BB6E229D06758BA719B92333A1E5A32CB333DD6BACD566E5EE624B3. pg_restore --list validation passed.
 - Local migration ledger now reports 23 applied, 0 pending. Staging and production were not changed.
+
+## Read-only migration status reconciliation (2026-12-21)
+
+- The current repository contains 34 numbered application migrations (`0001`–`0034`). This is a source inventory only; it does not establish that all 34 are applied to staging.
+- The staging environment file contains `DATABASE_URL` for the staging runtime role but no `DATABASE_MIGRATION_URL`. The runtime connection is not a DDL/migration account and must not be used to apply schema changes.
+- The migration status command was updated to accept `DATABASE_URL` as a fallback only for `--status`. It now applies the same explicit TLS behavior as the application database pool: URL-level SSL parameters are removed and the configured CA bundle is supplied with `rejectUnauthorized: true`. Schema-changing modes still require `DATABASE_MIGRATION_URL`.
+- PASS: `pnpm db:migrate:church:status` connected to the approved staging project using the runtime role and validated TLS. It reported that `app.schema_migrations` does not exist. The status command made no schema or data changes.
+- The historical staging reconciliation above records Supabase-managed migration history in the protected `supabase_migrations` schema. The runtime role is not authorized to inspect that protected ledger. Therefore, the absence of `app.schema_migrations` does not mean staging has zero migrations; it means the application's custom ledger has not been established there.
+- BLOCKED: current staging migration parity cannot be safely determined from the runtime connection. Before any staging migration or baseline operation, obtain an authorized, staging-only migration connection, compare the protected Supabase ledger and live schema with the local migration files, and resolve differences. Do not create a new ledger or run `--baseline-existing` based only on the runtime status result.
+- No staging migrations, schema changes, application-record changes, or production operations were performed during this check.

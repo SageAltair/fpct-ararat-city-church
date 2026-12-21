@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { Pool, type PoolClient } from "pg";
@@ -137,18 +138,30 @@ async function syncRuntimeGrants(client: PoolClient) {
 }
 
 async function main() {
-  const connectionString = process.env.DATABASE_MIGRATION_URL;
-  if (!connectionString) throw new Error("DATABASE_MIGRATION_URL is required for DDL.");
   const mode = process.argv[2] ?? "apply";
   if (!["apply", "--status", "--baseline-existing"].includes(mode)) {
     throw new Error("Usage: pnpm db:migrate:church [--status|--baseline-existing [--through=NNNN]]");
   }
+  const connectionString = process.env.DATABASE_MIGRATION_URL ?? (mode === "--status" ? process.env.DATABASE_URL : undefined);
+  if (!connectionString) {
+    throw new Error(mode === "--status"
+      ? "DATABASE_URL or DATABASE_MIGRATION_URL is required for read-only migration status."
+      : "DATABASE_MIGRATION_URL is required for schema changes.");
+  }
+  const databaseConnectionUrl = new URL(connectionString);
+  databaseConnectionUrl.searchParams.delete("sslmode");
+  databaseConnectionUrl.searchParams.delete("sslrootcert");
+  const databaseSslEnabled = process.env.DATABASE_SSL === "true";
+  const databaseSslCaPath = process.env.DATABASE_SSL_CA?.trim();
+  const databaseSsl = databaseSslEnabled
+    ? { ...(databaseSslCaPath ? { ca: readFileSync(databaseSslCaPath, "utf8") } : {}), rejectUnauthorized: true }
+    : false;
   const migrations = await loadMigrations(path.join(process.cwd(), "database", "migrations"));
   const throughArg = process.argv.find((arg) => arg.startsWith("--through="));
   const throughVersion = throughArg ? Number(throughArg.slice("--through=".length)) : undefined;
   if (throughArg && (mode !== "--baseline-existing" || !Number.isInteger(throughVersion) || !migrations.some((item) => Number(item.name.slice(0,4)) === throughVersion))) throw new Error("--through=NNNN is only valid with --baseline-existing and must match an existing migration version.");
   const baselineMigrations = throughVersion === undefined ? migrations : migrations.filter((item) => Number(item.name.slice(0,4)) <= throughVersion);
-  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 5000 });
+  const pool = new Pool({ connectionString: databaseConnectionUrl.toString(), max: 1, connectionTimeoutMillis: 5000, ssl: databaseSsl });
   const client = await pool.connect();
   let locked = false;
   try {

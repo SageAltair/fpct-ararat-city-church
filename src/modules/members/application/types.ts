@@ -63,7 +63,12 @@ function validateMember(input: unknown, partial: boolean): { value?: MemberInput
     const email = text("email", 254)?.toLowerCase();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { errors: ["Enter a valid email address."] };
     const phoneNumber = text("phoneNumber", 32);
-    if (phoneNumber && !/^\+?[0-9 ()-]{7,32}$/.test(phoneNumber)) return { errors: ["Enter a valid phone number."] };
+    const alternatePhone = text("alternatePhone", 32);
+    const emergencyContactPhone = text("emergencyContactPhone", 32);
+    const validPhone = (value: string | undefined) => !value || /^\+?[0-9 ()-]{7,32}$/.test(value);
+    if (!validPhone(phoneNumber) || !validPhone(alternatePhone) || !validPhone(emergencyContactPhone)) {
+      return { errors: ["Enter valid phone numbers for all provided contact fields."] };
+    }
     const date = (key: string) => {
       const value = text(key, 10);
       if (value) {
@@ -87,7 +92,7 @@ function validateMember(input: unknown, partial: boolean): { value?: MemberInput
     }
     const value: MemberInput = {
       firstName: firstName ?? "", lastName: lastName ?? "", middleName: text("middleName", 80), preferredName: text("preferredName", 80),
-      email, phoneNumber, alternatePhone: text("alternatePhone", 32), dateOfBirth: date("dateOfBirth"),
+      email, phoneNumber, alternatePhone, dateOfBirth: date("dateOfBirth"),
       gender: allowed("gender", ["female", "male", "other", "undisclosed"]),
       maritalStatus: allowed("maritalStatus", ["single", "married", "widowed", "divorced", "undisclosed"]),
       addressLine: text("addressLine", 180), ward: text("ward", 80), district: text("district", 80),
@@ -95,7 +100,7 @@ function validateMember(input: unknown, partial: boolean): { value?: MemberInput
       membershipStatus: allowed("membershipStatus", ["active", "inactive", "transferred", "deceased"]) ?? "active",
       membershipDate: date("membershipDate"), baptismStatus: allowed("baptismStatus", ["baptized", "not_baptized", "unknown"]) ?? "unknown",
       baptismDate: date("baptismDate"), ministryInterests: (interests as string[] | undefined)?.map((v) => v.trim()),
-      emergencyContactName: text("emergencyContactName", 120), emergencyContactPhone: text("emergencyContactPhone", 32),
+      emergencyContactName: text("emergencyContactName", 120), emergencyContactPhone,
       notes: text("notes", 2000),
     };
     if (!partial) return { value, errors: [] };

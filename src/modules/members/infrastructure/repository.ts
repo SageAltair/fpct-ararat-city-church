@@ -32,7 +32,8 @@ function memberFilters(search = "", status = "all") {
   const conditions = ["deleted_at IS NULL"];
   if (search.trim()) {
     params.push("%" + search.trim() + "%");
-    conditions.push("(first_name ILIKE $" + params.length + " OR middle_name ILIKE $" + params.length +
+    conditions.push("(concat_ws(' ', first_name, middle_name, last_name) ILIKE $" + params.length +
+      " OR first_name ILIKE $" + params.length + " OR middle_name ILIKE $" + params.length +
       " OR last_name ILIKE $" + params.length + " OR preferred_name ILIKE $" + params.length +
       " OR member_number ILIKE $" + params.length + " OR phone_number ILIKE $" + params.length +
       " OR alternate_phone ILIKE $" + params.length + " OR email ILIKE $" + params.length + ")");

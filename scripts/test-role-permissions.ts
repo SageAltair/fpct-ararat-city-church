@@ -239,6 +239,7 @@ assert.equal(validateMemberInput({ firstName: "Asha", lastName: "Mushi" }).value
 assert.equal(validateMemberInput({ firstName: "Asha" }).value, undefined);
 const memberRepoPatch = source("src/modules/members/infrastructure/repository.ts");
 assert.match(memberRepoPatch, /middle_name ILIKE/);
+assert.match(memberRepoPatch, /concat_ws/);
 assert.match(memberRepoPatch, /preferred_name ILIKE/);
 assert.match(memberRepoPatch, /alternate_phone ILIKE/);
 assert.match(memberRepoPatch, /hasOwnProperty\.call\(input, key\)/);

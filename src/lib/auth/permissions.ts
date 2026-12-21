@@ -37,7 +37,13 @@ const fullChurchPermissions = {
   expenses:["read","create","update","approve","export"], reports:["read","export","manage_recipients"],finance_controls:["read","prepare","close"], announcements:["read","create","update","publish","archive"], email_campaigns:["read","create","update","queue"], notifications:["create","read_own","update_own"], settings:["read","update"], profile:["read_own","update_own"],
 } as const;
 export const churchRoles = {
- super_admin:accessControl.newRole({...adminAc.statements,...fullChurchPermissions}),
+ super_admin:accessControl.newRole({
+  ...adminAc.statements,
+  ...fullChurchPermissions,
+  // Role assignment is routed through the transactional member endpoint only.
+  // Disable Better Auth's generic set-role and role-bearing update-user endpoints.
+  user:["create","list","ban","impersonate","impersonate-admins","delete","set-password","set-email","set-phone","get","update"],
+ }),
  church_admin:accessControl.newRole({
   user:["create"],dashboard:["read"],members:["read","create","update","export"],
   visitors:["read","create","update","convert","export"],attendance:["read","record","update","export"],ministries:["read","create","update","manage_teams","export"],

@@ -16,6 +16,7 @@ function source(path: string) {
 }
 permission("super_admin", "user", "list", true);
 permission("super_admin", "session", "revoke", true);
+permission("super_admin", "user", "set-role", false);
 for (const role of ["church_admin", "pastor", "secretary", "ministry_leader", "finance_officer", "media_editor", "member"] as const) {
   permission(role, "user", "list", false);
   permission(role, "session", "revoke", false);
@@ -222,11 +223,17 @@ assert.match(memberRepoPatch, /previousStatus/);
 assert.match(memberRepoPatch, /role='member'/);
 assert.match(memberRepoPatch, /member\.portal_access_suspended/);
 assert.match(memberRepoPatch, /reason:"member_archived"/);
+assert.match(memberRepoPatch, /DELETE FROM public\."session" WHERE "userId"=\$1/);
+assert.match(memberRepoPatch, /revoked_sessions/);
+const authPermissions = source("src/lib/auth/permissions.ts");
+const superAdminPermissions = authPermissions.match(/super_admin:accessControl\.newRole\(\{([\s\S]*?)\n \}\),/)?.[1] ?? "";
+assert.match(superAdminPermissions, /user:\["create","list","ban"/);
+assert.doesNotMatch(superAdminPermissions.match(/user:\[([^\]]*)\]/)?.[1] ?? "", /set-role/);
 const memberProfilePage = source("src/app/admin/members/[id]/page.tsx");
 assert.match(memberProfilePage, /membership_status !== "active"/);
 assert.match(memberProfilePage, /membership_status === "active" && session\.user\.role === "super_admin"/);
 const memberPatchRoute = source("src/app/api/members/[id]/route.ts");
 assert.match(memberPatchRoute, /validateMemberPatch\(body\)/);
 assert.match(memberPatchRoute, /You do not have permission to edit private member information/);
-passed += 25;
+passed += 29;
 console.log("PASS: " + passed + " role, route, and member-patch assertions across " + Object.keys(churchRoles).length + " roles.");

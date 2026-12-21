@@ -123,13 +123,14 @@ export async function updateMember(id: string, input: Partial<MemberInput>, acto
    );
    const member = normalizeMember(result.rows[0]);
    await auditMember(client, actorId, "member.updated", id, { fields: updatedFields });
-   if (linkedUserId && Object.prototype.hasOwnProperty.call(input, "membershipStatus") && input.membershipStatus !== "active") {
+   if (linkedUserId && previousStatus === "active" && input.membershipStatus !== undefined && input.membershipStatus !== "active") {
     const account = await client.query<{ role: string | null }>('SELECT role FROM public."user" WHERE id=$1 FOR UPDATE', [linkedUserId]);
     const previousRole = account.rows[0]?.role ?? null;
     if (previousRole && previousRole !== "member") {
      await client.query(`UPDATE public."user" SET role='member' WHERE id=$1`, [linkedUserId]);
-     await auditMember(client, actorId, "member.portal_access_suspended", id, { target_user_id: linkedUserId, previous_role: previousRole, membership_status: input.membershipStatus, previous_membership_status: previousStatus });
     }
+    const revoked = await client.query('DELETE FROM public."session" WHERE "userId"=$1', [linkedUserId]);
+    await auditMember(client, actorId, "member.portal_access_suspended", id, { target_user_id: linkedUserId, previous_role: previousRole, membership_status: input.membershipStatus, previous_membership_status: previousStatus, revoked_sessions: revoked.rowCount ?? 0 });
    }
    await client.query("COMMIT");
    return member;
@@ -153,9 +154,10 @@ export async function archiveMember(id:string,actorId:string){
   const account = await client.query<{ role: string | null }>('SELECT role FROM public."user" WHERE id=$1 FOR UPDATE', [linkedUserId]);
   const previousRole = account.rows[0]?.role ?? null;
   if (previousRole && previousRole !== "member") {
-     await client.query(`UPDATE public."user" SET role='member' WHERE id=$1`, [linkedUserId]);
-   await auditMember(client,actorId,"member.portal_access_suspended",id,{target_user_id:linkedUserId,previous_role:previousRole,reason:"member_archived"});
+   await client.query(`UPDATE public."user" SET role='member' WHERE id=$1`, [linkedUserId]);
   }
+  const revoked = await client.query('DELETE FROM public."session" WHERE "userId"=$1', [linkedUserId]);
+  await auditMember(client,actorId,"member.portal_access_suspended",id,{target_user_id:linkedUserId,previous_role:previousRole,reason:"member_archived",revoked_sessions:revoked.rowCount ?? 0});
  }
  await auditMember(client,actorId,"member.archived",id,{member_number:result.rows[0].member_number});await client.query("COMMIT");return true;
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}finally{client.release();}

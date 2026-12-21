@@ -211,8 +211,15 @@ const memberRepoPatch = source("src/modules/members/infrastructure/repository.ts
 assert.match(memberRepoPatch, /hasOwnProperty\.call\(input, key\)/);
 assert.match(memberRepoPatch, /FOR UPDATE/);
 assert.match(memberRepoPatch, /assignments\.join\(","\)/);
+assert.match(memberRepoPatch, /previousStatus/);
+assert.match(memberRepoPatch, /role='member'/);
+assert.match(memberRepoPatch, /member\.portal_access_suspended/);
+assert.match(memberRepoPatch, /reason:"member_archived"/);
+const memberProfilePage = source("src/app/admin/members/[id]/page.tsx");
+assert.match(memberProfilePage, /membership_status !== "active"/);
+assert.match(memberProfilePage, /membership_status === "active" && session\.user\.role === "super_admin"/);
 const memberPatchRoute = source("src/app/api/members/[id]/route.ts");
 assert.match(memberPatchRoute, /validateMemberPatch\(body\)/);
 assert.match(memberPatchRoute, /You do not have permission to edit private member information/);
-passed += 18;
+passed += 25;
 console.log("PASS: " + passed + " role, route, and member-patch assertions across " + Object.keys(churchRoles).length + " roles.");

@@ -101,6 +101,11 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
             <p className="mt-5 text-xs text-[#758075]">
               <AdminText sw="Akaunti ya mshirika imeunganishwa." en="A member account is linked." />
             </p>
+            {member.membership_status !== "active" && (
+              <p role="status" className="mt-3 border border-amber-200 bg-amber-50 p-4 text-xs leading-5 text-amber-900">
+                <AdminText sw="Ufikiaji wa portal umesimamishwa kwa sababu ushirika si hai. Jukumu la juu limeondolewa. Kurejesha hali ya ushirika hakutarejesha ruhusa za zamani moja kwa moja; msimamizi mkuu lazima akague na kupanga jukumu upya." en="Portal access is suspended because this membership is not active. Any elevated role has been removed. Reactivating membership will not automatically restore previous permissions; a super administrator must review and reassign a role." />
+              </p>
+            )}
             {member.membership_status === "active" && ["super_admin", "church_admin"].includes(session.user.role ?? "") && (
               <div className="mt-4 border border-[#e1e3dc] bg-white p-5">
                 <InviteMemberAccountButton memberId={member.id} linked />
@@ -109,7 +114,7 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
           </>
         )}
 
-        {member.auth_user_id && session.user.role === "super_admin" && <MemberRoleManager memberId={member.id} currentRole={linkedRole} />}
+        {member.auth_user_id && member.membership_status === "active" && session.user.role === "super_admin" && <MemberRoleManager memberId={member.id} currentRole={linkedRole} />}
 
         {canEdit ? (
           <div className="mt-9 border border-[#e1e3dc] bg-white p-5 sm:p-8">

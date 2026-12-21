@@ -97,8 +97,10 @@ export async function updateMember(id: string, input: Partial<MemberInput>, acto
  };
  try {
   await client.query("BEGIN");
-  const current = await client.query("SELECT id FROM app.members WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [id]);
+  const current = await client.query<{ id: string; auth_user_id: string | null; membership_status: string }>("SELECT id, auth_user_id, membership_status FROM app.members WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [id]);
   if (!current.rowCount) { await client.query("ROLLBACK"); return null; }
+  const linkedUserId = current.rows[0].auth_user_id;
+  const previousStatus = current.rows[0].membership_status;
   const assignments: string[] = [];
   const values: unknown[] = [id];
   const updatedFields: string[] = [];
@@ -121,6 +123,14 @@ export async function updateMember(id: string, input: Partial<MemberInput>, acto
    );
    const member = normalizeMember(result.rows[0]);
    await auditMember(client, actorId, "member.updated", id, { fields: updatedFields });
+   if (linkedUserId && Object.prototype.hasOwnProperty.call(input, "membershipStatus") && input.membershipStatus !== "active") {
+    const account = await client.query<{ role: string | null }>('SELECT role FROM public."user" WHERE id=$1 FOR UPDATE', [linkedUserId]);
+    const previousRole = account.rows[0]?.role ?? null;
+    if (previousRole && previousRole !== "member") {
+     await client.query(`UPDATE public."user" SET role='member' WHERE id=$1`, [linkedUserId]);
+     await auditMember(client, actorId, "member.portal_access_suspended", id, { target_user_id: linkedUserId, previous_role: previousRole, membership_status: input.membershipStatus, previous_membership_status: previousStatus });
+    }
+   }
    await client.query("COMMIT");
    return member;
   }
@@ -136,8 +146,17 @@ export async function updateMember(id: string, input: Partial<MemberInput>, acto
 export async function archiveMember(id:string,actorId:string){
  const client=await databasePool.connect();
  try{await client.query("BEGIN");
- const result=await client.query("UPDATE app.members SET deleted_at=now(),updated_by=$2 WHERE id=$1 AND deleted_at IS NULL RETURNING id,member_number",[id,actorId]);
+ const result=await client.query("UPDATE app.members SET deleted_at=now(),updated_by=$2 WHERE id=$1 AND deleted_at IS NULL RETURNING id,member_number,auth_user_id",[id,actorId]);
  if(!result.rows[0]){await client.query("ROLLBACK");return false;}
+ const linkedUserId = result.rows[0].auth_user_id as string | null;
+ if (linkedUserId) {
+  const account = await client.query<{ role: string | null }>('SELECT role FROM public."user" WHERE id=$1 FOR UPDATE', [linkedUserId]);
+  const previousRole = account.rows[0]?.role ?? null;
+  if (previousRole && previousRole !== "member") {
+     await client.query(`UPDATE public."user" SET role='member' WHERE id=$1`, [linkedUserId]);
+   await auditMember(client,actorId,"member.portal_access_suspended",id,{target_user_id:linkedUserId,previous_role:previousRole,reason:"member_archived"});
+  }
+ }
  await auditMember(client,actorId,"member.archived",id,{member_number:result.rows[0].member_number});await client.query("COMMIT");return true;
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}finally{client.release();}
 }

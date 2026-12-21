@@ -66,7 +66,15 @@ export const auth = betterAuth({
     onPasswordReset: async ({ user }) => {
       await databasePool.query('UPDATE public."user" SET "emailVerified"=true WHERE id=$1', [user.id]);
     },
-    sendResetPassword: async ({ user, url }) => {
+    sendResetPassword: async ({ user, token }) => {
+      // Better Auth's default reset URL uses /reset-password/:token, while
+      // the church's custom page consumes /reset-password?token=... .
+      // Build the exact URL understood by the custom page for invitations
+      // and ordinary password-reset requests alike.
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+      const setupUrl = new URL("/reset-password", appUrl);
+      setupUrl.searchParams.set("token", token);
+      const url = setupUrl.toString();
       await sendChurchEmail({ to: user.email, subject: "Set your FPCT Ararat City Church portal password", html: `<p>Hello ${escapeEmailHtml(user.name)},</p><p>Use the secure link below to set or reset your church portal password.</p><p><a href="${url}">Set password</a></p><p>If you did not request this, ignore this email.</p>`, text: "Hello " + user.name + ". Set your church portal password using this link: " + url });
     },
   },

@@ -200,3 +200,39 @@ A candidate migration has been prepared at `database/staging-migrations/20261221
 - The connected Supabase tools can inspect project metadata, migration history, schema and read-only SQL, but expose no action to list/download database backups or verify a restore point. The official Supabase path is Project Dashboard -> Database -> Backups. Daily backups are automatic on Pro/Team/Enterprise; Free projects do not receive automatic daily backups. The project plan and actual available restore points have not been verified.
 - The Vercel deployment lookup for the approved project/preview branch returned HTTP 403 Forbidden. The connected Vercel identity cannot currently read deployment metadata, so the deployed application commit remains unverified. No deployment was created or changed.
 - These are external access/entitlement blockers, not application code failures. Do not apply the candidate migration until the backup/restore point and deployed commit are verified.
+
+
+## Superseding staging state verification (2026-12-23)
+
+This section supersedes the 2026-12-21 decision that the reconciliation was only prepared. The approved staging project was re-inspected through the Supabase management API after the reconciliation and public-settings migrations were applied.
+
+### Migration ledger and live schema
+
+- PASS: staging project `hbwisnsgduwnphqrmcjp` is `ACTIVE_HEALTHY` on PostgreSQL 17.12.
+- PASS: the live Supabase migration ledger records `fpct_staging_schema_reconciliation_20261221`, `0035_expand_public_church_settings`, and `0036_member_hard_delete_restriction`.
+- `0021_database_security_hardening.sql` remains intentionally excluded because it creates local-only roles. Staging uses its separately recorded runtime-role and RLS hardening migrations.
+- PASS: the reconciled effects of application migrations `0022`–`0027` and `0029`–`0032` are present in the live schema. The seven expected integrity/enum constraints are validated; the finance/report triggers are installed.
+- PASS: `0035` added all 12 public church settings columns. Existing identity/settings rows were preserved; no unconfirmed service schedule values were inserted.
+- PASS: current schema contains 37 `app` tables and 4 Better Auth `public` tables. RLS is enabled on all 41 tables. The three reconciliation-created tables have policies scoped to `fpct_staging_runtime`; no SELECT access to those tables is granted to `anon` or `authenticated`.
+
+### Runtime privilege hardening
+
+- Review found that `fpct_staging_runtime` had a direct DELETE grant on `app.members`, although application member removal is implemented as archival and no application route issues a hard DELETE against that table.
+- Added and applied `0036_member_hard_delete_restriction` to staging. It conditionally revokes DELETE on `app.members` from the local and staging runtime roles, without changing unrelated grants.
+- PASS: live privilege check confirms `fpct_staging_runtime` cannot DELETE `app.members` and can still UPDATE member records for archival. Required DELETE privileges on `app.media_assets` and `app.announcement_ministry_targets` remain available. Better Auth table privileges were not changed.
+- PASS: Supabase security and health checks report no issues at the queried severities; performance checks report no warning-level issues.
+- PASS: storage buckets are correctly separated: `fpct-public-media` is public and `fpct-private-documents` is private. Their configured MIME allowlists and size limits were read-only inspected.
+
+### Backup and deployment boundaries
+
+- The staging application-scope custom-format backup at `C:\\Dev\\Builder\\02-Projects\\client\\_fpct-phase00-backups\\20261221-staging\\fpct-staging-restorable-app-public.dump` has a matching SHA-256 manifest, passed archive listing, and passed isolated restore validation. It covers `app` and `public` database schemas, not a complete Supabase platform snapshot or Storage object backup.
+- Preview deployment `be0ceef` was previously verified READY with `/api/health` returning HTTP 200 and the database connected. Production remains untouched.
+- No Production deployment, database migration, privilege change, storage change, or credential change was made.
+
+### Remaining Release 1.0 verification
+
+- Invitation redemption: email delivery callback and audit events exist, but mailbox receipt, password setup, and first member sign-in still require recipient-side verification.
+- Media recovery: storage primitives and code paths exist, but authenticated staging API/UI E2E for both referenced-file restore and orphan deletion remains unverified.
+- Cron: missing/wrong-secret rejection and unauthenticated Preview 401 behavior pass; a real authorized staging cron invocation and resulting job effects remain unverified.
+- Email campaigns: provider failure/retry, delivery tracking, duplicate prevention, and audit behavior passed using a fake sender. Real staging provider delivery and mailbox receipt remain unverified.
+- Full browser-based bilingual admin regression and final release sign-off remain incomplete. Do not approve Release 1.0 until these are closed.

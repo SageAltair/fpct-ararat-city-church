@@ -103,7 +103,7 @@ async function deliverOffer(offer: Offer): Promise<"sent" | "failed" | "skipped"
       to: offer.email,
       subject: (sw ? "Nafasi imepatikana: " : "A place is available: ") + offer.title,
       idempotencyKey: "event-waitlist-offer:" + offer.id + ":" + tokenHash(offer.offer_token),
-      html: "<main lang=\"" + offer.language + "\" style=\"font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#263b30;line-height:1.7\"><p>FPCT ARARAT CITY CHURCH Â· SINGIDA</p><h1>" + heading + "</h1><p>" + greeting + escapeEmailHtml(offer.attendee_name) + ",</p><p>" + invitation + " <strong>" + escapeEmailHtml(offer.title) + "</strong> (" + escapeEmailHtml(date) + ").</p><p>" + deadline + "</p><p><a href=\"" + link + "\" style=\"display:inline-block;padding:12px 20px;background:#173d30;color:white;text-decoration:none\">" + button + "</a></p><p>" + ignore + "</p></main>",
+      html: "<main lang=\"" + offer.language + "\" style=\"font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#263b30;line-height:1.7\"><p>FPCT ARARAT CITY CHURCH · SINGIDA</p><h1>" + heading + "</h1><p>" + greeting + escapeEmailHtml(offer.attendee_name) + ",</p><p>" + invitation + " <strong>" + escapeEmailHtml(offer.title) + "</strong> (" + escapeEmailHtml(date) + ").</p><p>" + deadline + "</p><p><a href=\"" + link + "\" style=\"display:inline-block;padding:12px 20px;background:#173d30;color:white;text-decoration:none\">" + button + "</a></p><p>" + ignore + "</p></main>",
       text: heading + " " + offer.title + ". " + deadline + " " + button + ": " + link,
     });
     await databasePool.query("UPDATE app.event_waitlist SET email_delivery_status='sent',email_delivery_error=NULL WHERE id=$1", [offer.id]);

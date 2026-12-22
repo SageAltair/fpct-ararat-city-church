@@ -9,7 +9,7 @@ export default function MediaRecoveryPanel() {
   const [inspected, setInspected] = useState(false);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
-  async function refresh() {
+  async function refresh(): Promise<boolean> {
     setBusy("loading"); setNotice("");
     try {
       const response = await fetch("/api/media/reconciliation", { cache: "no-store" });
@@ -17,8 +17,11 @@ export default function MediaRecoveryPanel() {
       if (!response.ok) throw new Error("load");
       setItems(Array.isArray(result.items) ? result.items : []);
       setInspected(true);
-    } catch { setNotice(t("Faili za karantini hazikuweza kukaguliwa.", "Quarantined files could not be inspected.")); }
-    finally { setBusy(""); }
+      return true;
+    } catch {
+      setNotice(t("Faili za karantini hazikuweza kukaguliwa.", "Quarantined files could not be inspected."));
+      return false;
+    } finally { setBusy(""); }
   }
   async function reconcile(item: Item) {
     const restore = item.recommendedAction === "restore";
@@ -31,10 +34,15 @@ export default function MediaRecoveryPanel() {
       const response = await fetch("/api/media/reconciliation", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quarantineFilename: item.quarantineFilename, action: item.recommendedAction }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error("action");
-      await refresh();
+      const refreshed = await refresh();
+      if (!refreshed) {
+        setNotice(t("Hatua imekamilika, lakini orodha haikuweza kuhuishwa. Kagua hifadhi tena kabla ya hatua nyingine.", "The action completed, but the list could not refresh. Inspect storage again before taking another action."));
+        return;
+      }
       setNotice(result.auditWarning ? t("Hatua imekamilika lakini kumbukumbu ya ukaguzi haikuhifadhiwa.", "The recovery action completed, but its audit record could not be saved.") : restore ? t("Faili limerejeshwa.", "File restored.") : t("Faili la karantini limefutwa.", "Quarantined file deleted."));
-    } catch { setNotice(t("Urejeshaji umeshindwa. Sasisha orodha kabla ya kujaribu tena.", "Recovery failed. Refresh the list before trying again.")); }
-    finally { setBusy(""); }
+    } catch {
+      setNotice(t("Urejeshaji umeshindwa. Sasisha orodha kabla ya kujaribu tena.", "Recovery failed. Refresh the list before trying again."));
+    } finally { setBusy(""); }
   }
   return <section className="mt-8 border border-[#e1e3dc] bg-white p-5 sm:p-7"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-widest text-[#a18450]">{t("Uadilifu wa hifadhi", "Storage integrity")}</p><h3 className="mt-1 font-serif text-2xl">{t("Urejeshaji wa faili za rasilimali", "Resource file recovery")}</h3><p className="mt-2 max-w-2xl text-xs leading-5 text-[#6c766e]">{t("Faili zinazorejelewa na rekodi hurejeshwa. Faili zisizorejelewa zinaweza kufutwa baada ya dakika 15.", "Files still referenced by a library record are restored. Unreferenced files can be removed after 15 minutes.")}</p></div><button type="button" onClick={() => void refresh()} disabled={Boolean(busy)} className="border border-[#263b30] px-4 py-2 text-xs disabled:opacity-50">{busy === "loading" ? t("Inakagua...", "Checking...") : t("Kagua faili", "Inspect files")}</button></div>
     {notice && <p role="status" className="mt-4 border border-[#dfe3dc] bg-[#f8f9f5] p-3 text-xs">{notice}</p>}

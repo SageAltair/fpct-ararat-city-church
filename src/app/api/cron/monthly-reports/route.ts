@@ -14,7 +14,8 @@ async function run(request: NextRequest) {
   }
   try {
     const result = await sendMonthlyChurchReports(previousMonthPeriod());
-    return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
+    const failures = result.leadership.failed + result.ministries.failed;
+    return NextResponse.json({ ok: failures === 0, ...result }, { status: failures ? 207 : 200, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Monthly report job failed", error);
     return NextResponse.json({ error: "Monthly report delivery failed." }, { status: 500, headers: { "Cache-Control": "no-store" } });

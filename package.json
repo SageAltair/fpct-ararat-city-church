@@ -27,7 +27,8 @@
                     "lint:source":  "eslint src scripts --ignore-pattern \u0027*.cjs\u0027",
                     "db:migrate:church:status":  "tsx scripts/migrate-church.ts --status",
                     "test:finance:periods":  "tsx scripts/test-finance-period-controls.ts",
-                    "test:event-waitlist":  "tsx scripts/test-event-waitlist.ts"
+                    "test:event-waitlist":  "tsx scripts/test-event-waitlist.ts",
+                    "test:campaign-delivery-policy": "tsx scripts/test-campaign-delivery-policy.ts"
                 },
     "dependencies":  {
                          "@supabase/supabase-js":  "^2.120.1",

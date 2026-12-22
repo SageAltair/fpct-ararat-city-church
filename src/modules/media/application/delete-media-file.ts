@@ -31,10 +31,10 @@ export async function deleteMediaFile(id: string, actor: string) {
     try {
       await deleteQuarantinedMedia(quarantineFilename, isPublic);
     } catch {
-      return { deleted: true, fileCleanupPending: true };
+      return { recordRemoved: true, fileCleanupPending: true };
     }
 
-    return { deleted: true, fileCleanupPending: false };
+    return { recordRemoved: true, fileCleanupPending: false };
   } catch (error) {
     if (moved) {
       await restoreMediaFromQuarantine(filename, quarantineFilename, isPublic).catch((restoreError) =>

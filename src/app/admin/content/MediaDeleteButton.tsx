@@ -12,7 +12,7 @@ export default function MediaDeleteButton({id}:{id:string}) {
    const response=await fetch("/api/media/"+id,{method:"DELETE"});
    const result=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(result.error||t("Rasilimali haikufutwa.","Resource could not be deleted."));
-   setMessage(result.fileCleanupPending?t("Rekodi imefutwa; faili limewekwa kwenye foleni ya usafishaji.","Record deleted; file cleanup is pending."):t("Rasilimali imefutwa.","Resource deleted."));
+   setMessage(result.fileCleanupPending?t("Rasilimali imeondolewa kwenye maktaba; usafishaji wa faili bado unasubiri.","Resource removed from the library; storage cleanup is still pending."):t("Rasilimali imefutwa.","Resource deleted."));
    router.refresh();
   }catch(error){setMessage(error instanceof Error?error.message:t("Hitilafu ya mtandao.","Network error."));}
   finally{setBusy(false);}

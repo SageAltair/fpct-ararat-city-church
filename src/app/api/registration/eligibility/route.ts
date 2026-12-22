@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { databasePool } from "@/lib/auth";
-
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
@@ -15,25 +13,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ eligible: false, error: "Enter a valid email address." }, { status: 400 });
   }
 
-  try {
-    const result = await databasePool.query(
-      "SELECT id, auth_user_id FROM app.members WHERE lower(trim(email))=lower(trim($1)) AND membership_status='active' AND deleted_at IS NULL LIMIT 2",
-      [email],
-    );
-    if (result.rowCount !== 1) {
-      return NextResponse.json({
-        eligible: false,
-        error: "Hatukuweza kuthibitisha rekodi halali ya ushirika kwa barua pepe hii. Hakiki anuani iliyo kwenye rekodi za kanisa au wasiliana na ofisi. / We could not confirm an eligible church membership record for this email. Check the address recorded by the church office or contact them for help.",
-      }, { status: 200 });
-    }
-    if (result.rows[0].auth_user_id) {
-      return NextResponse.json({
-        eligible: false,
-        error: "Hatukuweza kuthibitisha rekodi halali ya ushirika kwa barua pepe hii. Hakiki anuani iliyo kwenye rekodi za kanisa au wasiliana na ofisi. / We could not confirm an eligible church membership record for this email. Check the address recorded by the church office or contact them for help.",
-      }, { status: 200 });
-    }
-    return NextResponse.json({ eligible: true });
-  } catch {
-    return NextResponse.json({ eligible: false, error: "Registration is temporarily unavailable. Please try again later." }, { status: 503 });
+  if (process.env.ALLOW_INITIAL_SIGNUP !== "true") {
+    return NextResponse.json({
+      eligible: false,
+      error: "Usajili wa umma haupatikani kwa sasa. Wasiliana na ofisi ya kanisa. / Public registration is currently unavailable. Contact the church office.",
+    }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
+
+  // Do not disclose whether an email belongs to an active member. Better Auth's
+  // user creation hook performs the authoritative membership check atomically
+  // with sign-up, after the caller has passed this public feature gate.
+  return NextResponse.json({ eligible: true }, { headers: { "Cache-Control": "no-store" } });
 }

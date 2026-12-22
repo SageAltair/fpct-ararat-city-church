@@ -1,15 +1,17 @@
 import { databasePool } from "@/lib/auth";
-import { sendChurchEmail, escapeEmailHtml } from "@/lib/email/resend";
+import { sendChurchEmail, escapeEmailHtml, emailDeliverySupportsIdempotency } from "@/lib/email/resend";
+import { isAmbiguousDeliveryFailure } from "./delivery-policy";
 
 export class CampaignDeliveryError extends Error {
   constructor(message: string, readonly status: number) { super(message); this.name = "CampaignDeliveryError"; }
 }
 type Sender = typeof sendChurchEmail;
 
-export async function deliverEmailCampaign(campaignId: string, actorId: string, sender: Sender = sendChurchEmail) {
+export async function deliverEmailCampaign(campaignId: string, actorId: string, sender: Sender = sendChurchEmail, options: { retryUncertain?: boolean } = {}) {
   const client = await databasePool.connect();
   const lockKey = "email-campaign:" + campaignId;
   let lockAcquired = false;
+  const idempotentProvider = sender === sendChurchEmail ? emailDeliverySupportsIdempotency() : true;
   try {
     const lock = await client.query("SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS locked",[lockKey]);
     if (!lock.rows[0]?.locked) throw new CampaignDeliveryError("This campaign is already being processed. Try again when the current delivery finishes.",409);
@@ -26,8 +28,8 @@ export async function deliverEmailCampaign(campaignId: string, actorId: string, 
         throw new CampaignDeliveryError("Only draft or incomplete campaigns can be sent.",409);
       }
       const eligible = await client.query(
-        "SELECT m.id AS member_id,m.email FROM app.members m JOIN public.\"user\" u ON u.id=m.auth_user_id WHERE m.deleted_at IS NULL AND m.membership_status='active' AND m.email_communications_consent=true AND m.email_consent_at IS NOT NULL AND m.email IS NOT NULL AND u.\"emailVerified\"=true AND lower(u.email)=lower(m.email) AND NOT EXISTS(SELECT 1 FROM app.email_campaign_recipients prior WHERE prior.campaign_id=$1 AND prior.member_id=m.id AND prior.status='sent') ORDER BY m.id LIMIT 101",
-        [campaignId],
+        "SELECT m.id AS member_id,m.email FROM app.members m JOIN public.\"user\" u ON u.id=m.auth_user_id WHERE m.deleted_at IS NULL AND m.membership_status='active' AND m.email_communications_consent=true AND m.email_consent_at IS NOT NULL AND m.email IS NOT NULL AND u.\"emailVerified\"=true AND lower(u.email)=lower(m.email) AND NOT EXISTS(SELECT 1 FROM app.email_campaign_recipients prior WHERE prior.campaign_id=$1 AND prior.member_id=m.id AND (prior.status='sent' OR (prior.status='sending' AND (prior.updated_at>now()-interval '15 minutes' OR ($2::boolean=false AND $3::boolean=false))) OR (prior.status='failed' AND prior.error_message LIKE 'DELIVERY_UNCERTAIN:%' AND $3::boolean=false))) ORDER BY m.id LIMIT 101",
+        [campaignId, idempotentProvider, options.retryUncertain === true],
       );
       if (!eligible.rowCount) throw new CampaignDeliveryError("No eligible recipients. Members need an active membership, a linked verified account and explicit email consent.",422);
       moreRemaining = eligible.rows.length > 100;
@@ -59,20 +61,24 @@ export async function deliverEmailCampaign(campaignId: string, actorId: string, 
         sentThisRun++;
       } catch(error) {
         const message=error instanceof Error?error.message.slice(0,500):"Provider error";
-        await databasePool.query("UPDATE app.email_campaign_recipients SET status='failed',error_message=$3,updated_at=now() WHERE campaign_id=$1 AND member_id=$2",[campaignId,recipient.member_id,message]);
+        const uncertain = sender === sendChurchEmail && isAmbiguousDeliveryFailure(error, idempotentProvider);
+        const recordedError = uncertain
+          ? "DELIVERY_UNCERTAIN: SMTP did not confirm whether it accepted this message. Check provider records before authorizing a retry."
+          : message;
+        await databasePool.query("UPDATE app.email_campaign_recipients SET status='failed',error_message=$3,updated_at=now() WHERE campaign_id=$1 AND member_id=$2",[campaignId,recipient.member_id,recordedError]);
         failedThisRun++;
       }
     }
 
     await client.query("BEGIN");
     try {
-      const counts=await client.query("SELECT count(*) FILTER(WHERE status='sent')::int AS sent,count(*) FILTER(WHERE status='failed')::int AS failed,count(*) FILTER(WHERE status='sending')::int AS sending FROM app.email_campaign_recipients WHERE campaign_id=$1",[campaignId]);
+      const counts=await client.query("SELECT count(*)::int AS recipients,count(*) FILTER(WHERE status='sent')::int AS sent,count(*) FILTER(WHERE status='failed' AND coalesce(error_message,'') NOT LIKE 'DELIVERY_UNCERTAIN:%')::int AS failed,count(*) FILTER(WHERE status='failed' AND error_message LIKE 'DELIVERY_UNCERTAIN:%')::int AS uncertain,count(*) FILTER(WHERE status='sending')::int AS sending FROM app.email_campaign_recipients WHERE campaign_id=$1",[campaignId]);
       const totals=counts.rows[0];
-      const finalStatus=Number(totals.failed)>0?(Number(totals.sent)>0?"partial":"failed"):(moreRemaining||Number(totals.sending)>0?"partial":"sent");
-      await client.query("UPDATE app.email_campaigns SET status=$2,sent_at=CASE WHEN $2 IN ('sent','partial') AND $3>0 THEN coalesce(sent_at,now()) ELSE NULL END,recipient_count=$3,updated_by=$4 WHERE id=$1",[campaignId,finalStatus,totals.sent,actorId]);
-      await client.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'email_campaign.delivery_attempted','email_campaign',$2,$3::jsonb)",[actorId,campaignId,JSON.stringify({sent:sentThisRun,failed:failedThisRun,attempted:recipients.length,totalSent:totals.sent,totalFailed:totals.failed,moreRemaining})]);
+      const finalStatus=Number(totals.uncertain)>0||moreRemaining||Number(totals.sending)>0?"partial":Number(totals.failed)>0?(Number(totals.sent)>0?"partial":"failed"):"sent";
+      await client.query("UPDATE app.email_campaigns SET status=$2,sent_at=CASE WHEN $2='sent' AND $3>0 THEN coalesce(sent_at,now()) ELSE NULL END,recipient_count=$4,updated_by=$5 WHERE id=$1",[campaignId,finalStatus,totals.sent,totals.recipients,actorId]);
+      await client.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'email_campaign.delivery_attempted','email_campaign',$2,$3::jsonb)",[actorId,campaignId,JSON.stringify({sent:sentThisRun,failed:failedThisRun,uncertain:totals.uncertain,attempted:recipients.length,totalSent:totals.sent,totalFailed:totals.failed,retryUncertain:options.retryUncertain===true,moreRemaining})]);
       await client.query("COMMIT");
-      return {sent:sentThisRun,failed:failedThisRun,attempted:recipients.length,totalSent:totals.sent,totalFailed:totals.failed,moreRemaining,limit:100,status:finalStatus};
+      return {sent:sentThisRun,failed:failedThisRun,uncertain:Number(totals.uncertain),attempted:recipients.length,totalRecipients:Number(totals.recipients),totalSent:totals.sent,totalFailed:totals.failed,moreRemaining,limit:100,status:finalStatus};
     } catch(error) {
       await client.query("ROLLBACK").catch(()=>undefined);
       throw error;

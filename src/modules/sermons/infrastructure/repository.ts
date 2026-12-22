@@ -25,7 +25,10 @@ export async function listSermons(publicOnly = false) {
 }
 
 export async function createSermon(values: Record<string, unknown>, actor: string) {
-  const result = await databasePool.query(
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
     `INSERT INTO app.sermons
       (title,title_sw,preacher,scripture_reference,summary,content,audio_url,video_url,sermon_date,
        language,status,published_at,created_by,updated_by,content_type)
@@ -37,16 +40,26 @@ export async function createSermon(values: Record<string, unknown>, actor: strin
       values.audioUrl || null, values.videoUrl || null, values.sermonDate, values.language,
       values.status, actor, values.contentType || "sermon",
     ],
-  );
-  const sermon = result.rows[0];
-  await recordContentAudit(actor, "content.created", sermon.id, {
-    title: values.title, content_type: values.contentType || "sermon", status: values.status,
-  });
-  return { ...sermon, sermon_date: dateOnly(sermon.sermon_date) };
+    );
+    const sermon = result.rows[0];
+    await recordContentAudit(actor, "content.created", sermon.id, {
+      title: values.title, content_type: values.contentType || "sermon", status: values.status,
+    }, client);
+    await client.query("COMMIT");
+    return { ...sermon, sermon_date: dateOnly(sermon.sermon_date) };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function updateSermon(id: string, values: Record<string, unknown>, actor: string) {
-  const result = await databasePool.query(
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
     `UPDATE app.sermons SET title=$2,title_sw=$3,preacher=$4,scripture_reference=$5,summary=$6,
       content=$7,audio_url=$8,video_url=$9,sermon_date=$10,language=$11,status=$12,
       published_at=CASE WHEN $12='published' THEN coalesce(published_at,now()) ELSE NULL END,
@@ -57,11 +70,21 @@ export async function updateSermon(id: string, values: Record<string, unknown>, 
       values.audioUrl || null, values.videoUrl || null, values.sermonDate, values.language,
       values.status, actor, values.contentType || "sermon",
     ],
-  );
-  if (!result.rowCount) return null;
-  await recordContentAudit(actor, "content.updated", id, {
-    status: values.status, content_type: values.contentType || "sermon",
-  });
-  const sermon = result.rows[0];
-  return { ...sermon, sermon_date: dateOnly(sermon.sermon_date) };
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    await recordContentAudit(actor, "content.updated", id, {
+      status: values.status, content_type: values.contentType || "sermon",
+    }, client);
+    await client.query("COMMIT");
+    const sermon = result.rows[0];
+    return { ...sermon, sermon_date: dateOnly(sermon.sermon_date) };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }

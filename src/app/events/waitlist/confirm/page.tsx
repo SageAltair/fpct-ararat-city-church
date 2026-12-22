@@ -1,3 +1,5 @@
-import {Suspense} from "react";
+﻿import { Suspense } from "react";
 import WaitlistConfirmation from "./WaitlistConfirmation";
-export default function WaitlistConfirmationPage(){return <main className="min-h-screen bg-[#f6f6f2] px-5 py-16 text-[#263b30]"><div className="mx-auto max-w-xl border border-[#e1e3dc] bg-white p-8"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#a18450]">FPCT ARARAT CITY CHURCH · SINGIDA</p><h1 className="mt-5 font-serif text-3xl">Confirm your event place</h1><p className="mt-3 text-sm leading-6 text-[#6c766e]">Confirm within the 24-hour reservation window. An expired offer is released to the next person on the waitlist.</p><Suspense fallback={<p className="mt-6 text-sm">Loading confirmation…</p>}><WaitlistConfirmation/></Suspense></div></main>}
+export default function WaitlistConfirmationPage() {
+  return <Suspense fallback={<main className="min-h-screen bg-[#f6f6f2] px-5 py-16 text-[#263b30]"><div className="mx-auto max-w-xl border border-[#e1e3dc] bg-white p-8 text-sm">Loading confirmation…</div></main>}><WaitlistConfirmation /></Suspense>;
+}

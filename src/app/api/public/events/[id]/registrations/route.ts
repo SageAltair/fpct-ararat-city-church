@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   } catch {
     return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
   }
-  if (typeof body.name !== "string" || body.name.trim().length < 2 || body.name.trim().length > 160 || (typeof body.phone === "string" && body.phone.length > 40) || (typeof body.email === "string" && body.email.length > 254) || !(typeof body.phone === "string" && body.phone.trim()) && !(typeof body.email === "string" && body.email.trim())) {
+  if (typeof body.name !== "string" || body.name.trim().length < 2 || body.name.trim().length > 160 || (typeof body.phone === "string" && body.phone.length > 40) || (typeof body.email === "string" && (body.email.length > 254 || Boolean(body.email.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()))) || !(typeof body.phone === "string" && body.phone.trim()) && !(typeof body.email === "string" && body.email.trim())) {
     return NextResponse.json({ error: "Provide a valid attendee name and contact details." }, { status: 422 });
   }
   const session = await auth.api.getSession({ headers: await headers() });

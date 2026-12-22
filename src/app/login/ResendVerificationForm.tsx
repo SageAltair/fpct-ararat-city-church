@@ -2,7 +2,8 @@
 
 import { FormEvent, useState } from "react";
 
-export default function ResendVerificationForm() {
+export default function ResendVerificationForm({ language }: { language: "sw" | "en" }) {
+  const t = (sw: string, en: string) => language === "sw" ? sw : en;
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -25,11 +26,11 @@ export default function ResendVerificationForm() {
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.status === false) {
-        throw new Error("The server could not process this request. Check your connection and try again.");
+        throw new Error(t("Seva haikuweza kushughulikia ombi hili. Kagua muunganisho na ujaribu tena.", "The server could not process this request. Check your connection and try again."));
       }
-      setMessage("If the account needs verification, a new verification email has been sent. Check your inbox and spam folder.");
+      setMessage(t("Ikiwa akaunti inahitaji uthibitisho, barua pepe mpya ya uthibitisho imetumwa. Kagua kisanduku pokezi na folda ya barua taka.", "If the account needs verification, a new verification email has been sent. Check your inbox and spam folder."));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to send a verification email. Please try again.");
+      setError(cause instanceof Error ? cause.message : t("Imeshindikana kutuma barua pepe ya uthibitisho. Jaribu tena.", "Unable to send a verification email. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -37,10 +38,10 @@ export default function ResendVerificationForm() {
 
   return (
     <details className="mt-4 border-t border-[#e1e2da] pt-5">
-      <summary className="cursor-pointer text-sm font-semibold text-[#315b46]">Have not verified your email?</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-[#315b46]">{t("Bado hujathibitisha barua pepe yako?", "Have not verified your email?")}</summary>
       <form className="mt-4 space-y-3" onSubmit={submit}>
         <label className="block text-sm font-medium text-[#263b30]">
-          Account email address
+          {t("Barua pepe ya akaunti", "Account email address")}
           <input
             autoComplete="email"
             className="mt-2 w-full border border-[#d9ded7] px-4 py-3 text-sm outline-none transition focus:border-[#315b46]"
@@ -55,7 +56,7 @@ export default function ResendVerificationForm() {
           disabled={busy}
           type="submit"
         >
-          {busy ? "Sending…" : "Resend verification email"}
+          {busy ? t("Inatuma…", "Sending…") : t("Tuma tena barua pepe ya uthibitisho", "Resend verification email")}
         </button>
         {message ? <p role="status" className="text-sm text-[#536b58]">{message}</p> : null}
         {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}

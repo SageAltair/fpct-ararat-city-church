@@ -19,6 +19,11 @@ export function emailDeliveryConfigured() {
   return smtpConfigured() || resendConfigured();
 }
 
+/** SMTP has no idempotency contract; Resend requests use the supplied key. */
+export function emailDeliverySupportsIdempotency() {
+  return !smtpConfigured() && resendConfigured();
+}
+
 export async function sendChurchEmail(input: EmailInput): Promise<SendResult> {
   const from = process.env.EMAIL_FROM;
   if (!from) throw new Error("Email delivery is not configured. Set EMAIL_FROM.");

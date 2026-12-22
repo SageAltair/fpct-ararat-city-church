@@ -68,6 +68,19 @@ export async function getMemberPortalRole(id: string) {
   return (result.rows[0]?.role as string | undefined) ?? "member";
 }
 
+export async function getMemberPortalStatus(id: string): Promise<{ linked: boolean; accountExists: boolean; emailVerified: boolean; latestInvitationAction: string | null } | null> {
+ const result=await databasePool.query(
+  `SELECT m.auth_user_id IS NOT NULL AS linked,u.id IS NOT NULL AS account_exists,coalesce(u."emailVerified",false) AS email_verified,
+    (SELECT a.action FROM app.audit_log a WHERE a.resource='member' AND a.resource_id=m.id::text
+      AND a.action IN ('member.portal_invitation_prepared','member.portal_invitation_sent','member.portal_invitation_failed','member.portal_invitation_orphaned')
+      ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS latest_invitation_action
+   FROM app.members m LEFT JOIN public."user" u ON u.id=m.auth_user_id WHERE m.id=$1 AND m.deleted_at IS NULL`,
+  [id],
+ );
+ const row=result.rows[0];
+ return row?{linked:Boolean(row.linked),accountExists:Boolean(row.account_exists),emailVerified:Boolean(row.email_verified),latestInvitationAction:typeof row.latest_invitation_action==="string"?row.latest_invitation_action:null}:null;
+}
+
 export async function getMember(id: string, includePrivate = false) {
   const result = await databasePool.query<MemberRecord>(
     "SELECT " + (includePrivate ? privateColumns + ", notes" : columns) +

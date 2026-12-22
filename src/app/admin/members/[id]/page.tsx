@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
 import { databasePool } from "@/lib/auth";
-import { getMember, getMemberPortalRole } from "@/modules/members/infrastructure/repository";
+import { getMember, getMemberPortalRole, getMemberPortalStatus } from "@/modules/members/infrastructure/repository";
 import { MemberForm } from "@/modules/members/presentation/MemberForm";
 import { LinkMemberAccountButton } from "@/modules/members/presentation/LinkMemberAccountButton";
 import { InviteMemberAccountButton } from "@/modules/members/presentation/InviteMemberAccountButton";
@@ -44,7 +44,10 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
     [session.user.id, id, JSON.stringify({ included_private_notes: ["super_admin", "church_admin", "pastor"].includes(session.user.role ?? ""), source: "admin_profile_page" })],
   );
 
-  const linkedRole = member.auth_user_id && session.user.role === "super_admin" ? await getMemberPortalRole(id) : "member";
+  const [linkedRole,portalStatus] = await Promise.all([
+    member.auth_user_id && session.user.role === "super_admin" ? getMemberPortalRole(id) : Promise.resolve("member"),
+    getMemberPortalStatus(id),
+  ]);
   const canEdit = await hasPermission(session.user.id, "members", ["update"]);
   const canReadAttendance = await hasPermission(session.user.id, "attendance", ["read"]);
   const attendanceHistory = canReadAttendance ? await getMemberAttendanceHistory(id) : [];
@@ -79,6 +82,25 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
             <AdminText sw="Rekodi imehifadhiwa, lakini mwaliko wa kuweka nenosiri haukutumwa. Hakiki barua pepe na mipangilio ya huduma ya barua, kisha jaribu tena hapa chini." en="The member record was saved, but the password setup invitation was not sent. Check the email address and email delivery settings, then retry below." />
           </p>
         )}
+
+        {portalStatus && <section className="mt-6 border border-[#e1e3dc] bg-white p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#8a927f]"><AdminText sw="HALI YA AKAUNTI YA MTANDAONI" en="MEMBER PORTAL STATUS"/></p>
+          <p className="mt-2 text-sm font-semibold text-[#334a3b]">{!portalStatus.linked
+            ? portalStatus.latestInvitationAction === "member.portal_invitation_orphaned"
+              ? <AdminText sw="Inahitaji ukaguzi wa msimamizi mkuu" en="Needs super administrator review"/>
+              : <AdminText sw="Hakuna akaunti iliyounganishwa" en="No portal account linked"/>
+            : !portalStatus.accountExists
+              ? <AdminText sw="Rekodi imeunganishwa na akaunti isiyopatikana; inahitaji ukaguzi" en="Linked account is missing; review required"/>
+              : member.membership_status !== "active"
+              ? <AdminText sw="Ufikiaji umesimamishwa: ushirika si hai" en="Access suspended: membership is not active"/>
+              : portalStatus.emailVerified
+                ? <AdminText sw="Akaunti imethibitishwa na iko tayari" en="Account verified and ready"/>
+                : portalStatus.latestInvitationAction === "member.portal_invitation_failed"
+                  ? <AdminText sw="Barua pepe ya mwaliko haikutumwa; tuma kiungo kipya hapa chini" en="Invitation email failed; resend a setup link below"/>
+                : portalStatus.latestInvitationAction === "member.portal_invitation_sent"
+                  ? <AdminText sw="Mwaliko umetumwa; unasubiri mshirika amalize kuweka nenosiri" en="Invitation sent; awaiting password setup"/>
+                  : <AdminText sw="Akaunti imeunganishwa; usanidi wa nenosiri unasubiri" en="Account linked; password setup pending"/>}</p>
+        </section>}
 
         {!member.auth_user_id && member.membership_status === "active" && ["super_admin", "church_admin"].includes(session.user.role ?? "") && (
           <div className="mt-6 border border-[#e1e3dc] bg-white p-5">

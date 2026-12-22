@@ -219,3 +219,19 @@ Object.assign(adminMessagesSw, {
   "Could not save.": "Imeshindikana kuhifadhi.",
   "Could not update.": "Imeshindikana kusasisha.",
 });
+
+Object.assign(adminMessagesSw, {
+  "Only authorized church administrators can create portal invitations.": "Wasimamizi wa kanisa walioidhinishwa pekee wanaweza kutuma mialiko ya akaunti.",
+  "Configure SMTP delivery or Resend with EMAIL_FROM before sending invitations.": "Sanidi huduma ya SMTP au Resend pamoja na EMAIL_FROM kabla ya kutuma mialiko.",
+  "Only active members can receive member portal access.": "Washirika walio hai pekee wanaweza kupata ufikiaji wa akaunti ya mshirika.",
+  "Add an email address to the member record first.": "Weka kwanza anwani ya barua pepe kwenye rekodi ya mshirika.",
+  "Multiple portal accounts use this email. Ask the super administrator to resolve the duplicate accounts.": "Akaunti nyingi zinatumia barua pepe hii. Mwombe msimamizi mkuu atatue akaunti zinazojirudia.",
+  "The linked portal account does not match this member email or role. Ask the super administrator to review it.": "Akaunti iliyounganishwa hailingani na barua pepe au jukumu la mshirika huyu. Mwombe msimamizi mkuu aikague.",
+  "A verified account already exists. Use Link verified account instead.": "Akaunti iliyothibitishwa tayari ipo. Tumia Unganisha akaunti iliyothibitishwa.",
+  "An unverified account exists with an elevated role. Ask the super administrator to review it.": "Akaunti isiyothibitishwa yenye jukumu la juu ipo. Mwombe msimamizi mkuu aikague.",
+  "This portal account is already linked to another member. Ask the super administrator to review it.": "Akaunti hii tayari imeunganishwa na mshirika mwingine. Mwombe msimamizi mkuu aikague.",
+  "Member record changed while the invitation was being prepared.": "Rekodi ya mshirika ilibadilika wakati mwaliko ukiandaliwa.",
+  "The invitation could not be prepared. Retry from this member record.": "Mwaliko haukuweza kuandaliwa. Jaribu tena kutoka kwenye rekodi hii ya mshirika.",
+  "The account is linked, but the password-setup email could not be sent. Retry from this member record to send a fresh link.": "Akaunti imeunganishwa, lakini barua pepe ya kuweka nenosiri haikutumwa. Jaribu tena kutoka kwenye rekodi hii ili kutuma kiungo kipya.",
+  "A valid from and to dates are required.": "Tarehe sahihi za kuanzia na mwisho zinahitajika.",
+});

@@ -2,7 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import { databasePool } from "@/lib/auth";
 import { sendChurchEmail, escapeEmailHtml, emailDeliveryConfigured } from "@/lib/email/resend";
 
-type Offer = { id: string; event_id: string; attendee_name: string; email: string | null; member_id: string | null; title: string; starts_at: string; offer_token: string };
+type Offer = { id: string; event_id: string; attendee_name: string; email: string | null; member_id: string | null; title: string; starts_at: string; language: "en" | "sw"; offer_token: string };
 
 function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -38,10 +38,11 @@ async function promoteNext(client: import("pg").PoolClient, eventId: string, act
   );
   if (Number(occupied.rows[0].total) >= Number(event.capacity)) return null;
   const next = await client.query(
-    `SELECT id,member_id,attendee_name,email FROM app.event_waitlist
-     WHERE event_id=$1 AND status='waiting'
-     ORDER BY queue_position ASC LIMIT 1
-     FOR UPDATE SKIP LOCKED`,
+    `SELECT w.id,w.member_id,w.attendee_name,w.email,coalesce(m.preferred_locale,'sw') AS language
+     FROM app.event_waitlist w LEFT JOIN app.members m ON m.id=w.member_id
+     WHERE w.event_id=$1 AND w.status='waiting'
+     ORDER BY w.queue_position ASC LIMIT 1
+     FOR UPDATE OF w SKIP LOCKED`,
     [eventId],
   );
   if (!next.rowCount) return null;
@@ -69,41 +70,50 @@ async function promoteNext(client: import("pg").PoolClient, eventId: string, act
       [row.member_id, event.title, actor],
     );
   }
-  return { ...row, title: event.title, starts_at: event.starts_at, offer_token: token };
+  return { ...row, language: next.rows[0].language === "en" ? "en" : "sw", title: event.title, starts_at: event.starts_at, offer_token: token };
 }
 
-async function deliverOffer(offer: Offer) {
-  if (!offer.email) return;
+async function deliverOffer(offer: Offer): Promise<"sent" | "failed" | "skipped"> {
+  if (!offer.email) return "skipped";
   if (!emailDeliveryConfigured()) {
     await databasePool.query(
       "UPDATE app.event_waitlist SET email_delivery_status='failed',email_delivery_attempts=email_delivery_attempts+1,email_delivery_error='Email provider is not configured.' WHERE id=$1",
       [offer.id],
     );
-    return;
+    return "failed";
   }
   const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL || process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
   if (!configuredOrigin) {
     await databasePool.query("UPDATE app.event_waitlist SET email_delivery_status='failed',email_delivery_attempts=email_delivery_attempts+1,email_delivery_error='Public site URL is not configured.' WHERE id=$1", [offer.id]);
-    return;
+    return "failed";
   }
   const origin = configuredOrigin.replace(/\/$/, "");
   const link = origin + "/events/waitlist/confirm?event=" + encodeURIComponent(offer.event_id) + "&token=" + encodeURIComponent(offer.offer_token);
-  const date = new Date(offer.starts_at).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" });
+  const sw = offer.language === "sw";
+  const date = new Date(offer.starts_at).toLocaleString(sw ? "sw-TZ" : "en-GB", { timeZone: "Africa/Dar_es_Salaam" });
+  const heading = sw ? "Nafasi imepatikana" : "A place is available";
+  const greeting = sw ? "Habari " : "Hello ";
+  const invitation = sw ? "Nafasi imepatikana kwenye" : "A place has become available for";
+  const deadline = sw ? "Una saa 24 kuthibitisha nafasi hii. Usipothibitisha kabla ya muda kuisha, nafasi itatolewa kwa mtu anayefuata." : "You have 24 hours to confirm this place. If you do not confirm before the deadline, it will be offered to the next person.";
+  const button = sw ? "Thibitisha nafasi yangu" : "Confirm my place";
+  const ignore = sw ? "Ikiwa hukuomba nafasi hii, unaweza kupuuza ujumbe huu." : "If you did not request this place, you can ignore this message.";
   try {
     await databasePool.query("UPDATE app.event_waitlist SET email_delivery_attempts=email_delivery_attempts+1,email_delivery_status='pending' WHERE id=$1", [offer.id]);
     await sendChurchEmail({
       to: offer.email,
-      subject: "A place is available: " + offer.title,
+      subject: (sw ? "Nafasi imepatikana: " : "A place is available: ") + offer.title,
       idempotencyKey: "event-waitlist-offer:" + offer.id + ":" + tokenHash(offer.offer_token),
-      html: "<main style=\"font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#263b30;line-height:1.7\"><p>FPCT ARARAT CITY CHURCH · SINGIDA</p><h1>A place is available</h1><p>Hello " + escapeEmailHtml(offer.attendee_name) + ",</p><p>A place has become available for <strong>" + escapeEmailHtml(offer.title) + "</strong> (" + escapeEmailHtml(date) + ").</p><p>You have 24 hours to confirm this place. If you do not confirm before the deadline, it will be offered to the next person.</p><p><a href=\"" + link + "\" style=\"display:inline-block;padding:12px 20px;background:#173d30;color:white;text-decoration:none\">Confirm my place</a></p><p>If you did not request this place, you can ignore this message.</p></main>",
-      text: "A place is available for " + offer.title + ". Confirm within 24 hours: " + link,
+      html: "<main lang=\"" + offer.language + "\" style=\"font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#263b30;line-height:1.7\"><p>FPCT ARARAT CITY CHURCH Â· SINGIDA</p><h1>" + heading + "</h1><p>" + greeting + escapeEmailHtml(offer.attendee_name) + ",</p><p>" + invitation + " <strong>" + escapeEmailHtml(offer.title) + "</strong> (" + escapeEmailHtml(date) + ").</p><p>" + deadline + "</p><p><a href=\"" + link + "\" style=\"display:inline-block;padding:12px 20px;background:#173d30;color:white;text-decoration:none\">" + button + "</a></p><p>" + ignore + "</p></main>",
+      text: heading + " " + offer.title + ". " + deadline + " " + button + ": " + link,
     });
     await databasePool.query("UPDATE app.event_waitlist SET email_delivery_status='sent',email_delivery_error=NULL WHERE id=$1", [offer.id]);
+    return "sent";
   } catch (error) {
     await databasePool.query(
       "UPDATE app.event_waitlist SET email_delivery_status='failed',email_delivery_error=$2 WHERE id=$1",
       [offer.id, error instanceof Error ? error.message.slice(0, 400) : "Email delivery failed."],
     );
+    return "failed";
   }
 }
 
@@ -317,7 +327,7 @@ export async function processEventWaitlistPromotions() {
          (w.offer_expires_at<=now() OR (w.email_delivery_status IN ('pending','failed') AND w.email_delivery_attempts<3))))
      ORDER BY e.id`,
   );
-  let offersSent = 0;
+  let offersAttempted = 0, offersSent = 0, offersFailed = 0;
   for (const item of events.rows) {
     const client = await databasePool.connect();
     const offers: Offer[] = [];
@@ -329,8 +339,8 @@ export async function processEventWaitlistPromotions() {
         offers.push(offer);
       }
       const retry = await client.query(
-        `SELECT w.id,w.event_id,w.attendee_name,w.email,w.member_id,w.offered_at,e.title,e.starts_at
-         FROM app.event_waitlist w JOIN app.church_events e ON e.id=w.event_id
+        `SELECT w.id,w.event_id,w.attendee_name,w.email,w.member_id,w.offered_at,e.title,e.starts_at,coalesce(m.preferred_locale,'sw') AS language
+         FROM app.event_waitlist w JOIN app.church_events e ON e.id=w.event_id LEFT JOIN app.members m ON m.id=w.member_id
          WHERE w.event_id=$1 AND w.status='offered' AND w.offer_expires_at>now()
            AND w.email IS NOT NULL AND w.email_delivery_status IN ('pending','failed')
            AND w.email_delivery_attempts<3 AND NOT (w.id=ANY($2::uuid[]))
@@ -340,19 +350,21 @@ export async function processEventWaitlistPromotions() {
       for (const row of retry.rows) {
         const token = createOfferToken(row.id, row.offered_at);
         await client.query("UPDATE app.event_waitlist SET offer_token_hash=$2,email_delivery_status='pending' WHERE id=$1",[row.id,tokenHash(token)]);
-        offers.push({...row,offer_token:token});
+        offers.push({...row,language:row.language==="en"?"en":"sw",offer_token:token});
       }
       await client.query("COMMIT");
     } catch(error) { await client.query("ROLLBACK").catch(()=>undefined); throw error; }
     finally { client.release(); }
     for (const offer of offers) {
       try {
-        await deliverOffer(offer);
-        offersSent += 1;
+        const outcome = await deliverOffer(offer);
+        if (outcome === "sent") offersSent += 1;
+        else if (outcome === "failed") offersFailed += 1;
+        if (outcome !== "skipped") offersAttempted += 1;
       } catch (error) {
         console.error("Waitlist email retry deferred for entry " + offer.id + ":", error);
       }
     }
   }
-  return { eventsChecked: events.rowCount ?? 0, offersSent };
+  return { eventsChecked: events.rowCount ?? 0, offersAttempted, offersSent, offersFailed };
 }

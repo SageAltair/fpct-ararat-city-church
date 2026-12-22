@@ -155,6 +155,10 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     });
   } catch (error) {
     console.error("Member portal invitation email failed:", error);
+    await databasePool.query(
+      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_failed','member',$2,$3::jsonb)",
+      [session.user.id, id, JSON.stringify({ member_number: memberNumber, user_id: userId, reason: "email_delivery_failed" })],
+    ).catch(auditError => console.error("Failed invitation audit entry could not be recorded:", auditError));
     return NextResponse.json({
       error: "The account is linked, but the password-setup email could not be sent. Retry from this member record to send a fresh link.",
     }, { status: 502 });

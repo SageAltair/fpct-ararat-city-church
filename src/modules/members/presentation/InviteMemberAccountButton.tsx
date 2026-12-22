@@ -1,8 +1,10 @@
 "use client";
 import {useState} from "react";
+import {useRouter} from "next/navigation";
 import {useAdminLanguage} from "@/app/admin/AdminLanguage";
 export function InviteMemberAccountButton({memberId,linked=false}:{memberId:string;linked?:boolean}){
  const {t}=useAdminLanguage();
+ const router=useRouter();
  const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
  async function invite(){
   if(!window.confirm(linked?t("Tuma tena kiungo cha kuweka nenosiri kwenye barua pepe ya akaunti hii?","Resend a password setup link to this linked account's email address?"):t("Tengeneza akaunti ya mshirika na utume maelekezo ya kuweka nenosiri kwenye anuani iliyo kwenye rekodi hii?","Create a member portal account and send password setup instructions to the address on this member record?")))return;
@@ -12,6 +14,7 @@ export function InviteMemberAccountButton({memberId,linked=false}:{memberId:stri
    const data=await r.json();
    if(!r.ok)throw new Error(data.error||t("Mwaliko haukufanikiwa.","Invitation failed."));
    setMessage(data.message?t(data.message):t("Kiungo cha kuweka nenosiri kimetumwa.","Password setup link sent."));
+   router.refresh();
   }catch(e){setMessage(e instanceof Error?t(e.message):t("Mwaliko haukufanikiwa.","Invitation failed."))}
   finally{setBusy(false)}
  }

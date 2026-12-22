@@ -10,7 +10,10 @@ export async function listMedia(publicOnly = false) {
 }
 
 export async function createMedia(values: Record<string, unknown>, actor: string) {
-  const result = await databasePool.query(
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
     `INSERT INTO app.media_assets
       (title,description,category,media_type,file_url,mime_type,file_size_bytes,alt_text,is_public,uploaded_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
@@ -19,10 +22,17 @@ export async function createMedia(values: Record<string, unknown>, actor: string
       values.mimeType || null, values.fileSize || null, values.altText || null,
       values.isPublic === true, actor,
     ],
-  );
-  const asset = result.rows[0];
-  await recordContentAudit(actor, "media.created", asset.id, { title: values.title, category: values.category });
-  return asset;
+    );
+    const asset = result.rows[0];
+    await recordContentAudit(actor, "media.created", asset.id, { title: values.title, category: values.category }, client);
+    await client.query("COMMIT");
+    return asset;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function getMediaAssetById(id: string) {
@@ -31,6 +41,22 @@ export async function getMediaAssetById(id: string) {
     [id],
   );
   return result.rows[0] ?? null;
+}
+
+export async function listMediaReferences(filenames: string[]) {
+  if (!filenames.length) return [];
+  const result = await databasePool.query(
+    "SELECT id,file_url,is_public FROM app.media_assets WHERE regexp_replace(file_url,'^.*/','')=ANY($1::text[])",
+    [filenames],
+  );
+  return result.rows as Array<{ id: string; file_url: string; is_public: boolean }>;
+}
+
+export async function recordMediaQuarantineReconciliation(actor: string, filename: string, action: "restore" | "delete") {
+  await databasePool.query(
+    "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,$2,'media',$3,$4::jsonb)",
+    [actor, action === "restore" ? "media.quarantine_restored" : "media.quarantine_deleted", filename, JSON.stringify({ action })],
+  );
 }
 
 export async function deleteMedia(id: string, actor: string) {
@@ -65,14 +91,27 @@ export async function getMediaAsset(filename: string, publicOnly = false) {
 }
 
 export async function updateMediaVisibility(id: string, isPublic: boolean, actor: string) {
-  const result = await databasePool.query(
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
     `UPDATE app.media_assets SET is_public=$2,
       file_url=regexp_replace(file_url,'^/api/(public/)?media/files/',
         CASE WHEN $2 THEN '/api/public/media/files/' ELSE '/api/media/files/' END)
      WHERE id=$1 RETURNING *`,
     [id, isPublic],
-  );
-  if (!result.rowCount) return null;
-  await recordContentAudit(actor, "media.visibility_updated", id, { is_public: isPublic });
-  return result.rows[0];
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    await recordContentAudit(actor, "media.visibility_updated", id, { is_public: isPublic }, client);
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }

@@ -54,7 +54,8 @@ export async function DELETE(_request: Request, { params }: Context) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   try {
-    return NextResponse.json(await deleteMediaFile(id, session.user.id));
+    const result = await deleteMediaFile(id, session.user.id);
+    return NextResponse.json(result, { status: result.fileCleanupPending ? 202 : 200 });
   } catch (error) {
     if (error instanceof MediaNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });
     console.error("Media deletion failed", error);

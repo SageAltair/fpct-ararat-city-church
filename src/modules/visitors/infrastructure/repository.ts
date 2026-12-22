@@ -2,8 +2,13 @@ import { databasePool } from "@/lib/auth";
 
 export async function listVisitors(query = "", status = "all", followUp = "all") {
   const values: unknown[] = [];
-  const filters = ["archived_at IS NULL"];
-  if (status !== "all") { values.push(status); filters.push("status = $" + values.length); }
+  const filters: string[] = [];
+  if (status === "archived") {
+    filters.push("archived_at IS NOT NULL AND status = 'archived'");
+  } else {
+    filters.push("archived_at IS NULL");
+    if (status !== "all") { values.push(status); filters.push("status = $" + values.length); }
+  }
   if (followUp === "due") filters.push("next_follow_up_at IS NOT NULL AND next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived')");
   if (query.trim()) {
     values.push("%" + query.trim().toLowerCase() + "%");

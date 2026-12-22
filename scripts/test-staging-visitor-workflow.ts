@@ -109,4 +109,4 @@ $visitor_qa_cleanup$;`;
  if(server&&server.exitCode===null){server.kill();await new Promise<void>(resolve=>{if(!server||server.exitCode!==null)return resolve();server.once("exit",()=>resolve());setTimeout(resolve,5000).unref()})}
  delete process.env.FPCT_STAGING_ADMIN_PASSWORD;
  console.log("TEMPORARY STAGING RECORD IDS: visitor="+visitorId+" attendanceSession="+attendanceId);
-});\n
+});

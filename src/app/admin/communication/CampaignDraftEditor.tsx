@@ -18,6 +18,7 @@ export default function CampaignDraftEditor({ campaign }: { campaign: { id: stri
   useEffect(() => {
     if (!open) return;
     const dialog = dialogRef.current;
+    const trigger = triggerRef.current;
     const first = dialog?.querySelector<HTMLElement>("input, textarea, button");
     first?.focus();
     function onKeyDown(event: KeyboardEvent) {
@@ -31,7 +32,7 @@ export default function CampaignDraftEditor({ campaign }: { campaign: { id: stri
       else if (!event.shiftKey && document.activeElement === lastItem) { event.preventDefault(); firstItem.focus(); }
     }
     document.addEventListener("keydown", onKeyDown);
-    return () => { document.removeEventListener("keydown", onKeyDown); triggerRef.current?.focus(); };
+    return () => { document.removeEventListener("keydown", onKeyDown); trigger?.focus(); };
   }, [open]);
 
   async function save(event: React.FormEvent<HTMLFormElement>) {

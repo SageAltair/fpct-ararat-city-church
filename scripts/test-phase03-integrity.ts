@@ -72,7 +72,7 @@ async function main(){
   await databasePool.query("INSERT INTO app.media_assets(title,category,media_type,file_url,mime_type,file_size_bytes,is_public,uploaded_by) VALUES($1,'general','image',$2,'image/jpeg',12,false,$3)",["Phase 03 media","/api/media/files/"+fileName,actor]);
   const mediaRow=await databasePool.query("SELECT id FROM app.media_assets WHERE file_url=$1",["/api/media/files/"+fileName]);
   const mediaResult=await deleteMediaFile(mediaRow.rows[0].id,actor);
-  check(mediaResult.deleted&&!mediaResult.fileCleanupPending,"media record and physical file deleted");
+  check(mediaResult.recordRemoved&&!mediaResult.fileCleanupPending,"media record and physical file deleted");
   let fileExists=true;try{await access(path.join(mediaRoot,fileName));}catch{fileExists=false;}
   check(!fileExists,"media file removed from storage");
   const mediaAudit=await databasePool.query("SELECT count(*)::int AS count FROM app.audit_log WHERE resource='church_content' AND resource_id=$1 AND action='media.deleted'",[mediaRow.rows[0].id]);

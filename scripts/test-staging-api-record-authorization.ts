@@ -56,7 +56,7 @@ async function main() {
   const adminSession = await (await request("GET", "/api/auth/get-session", adminCookie)).json() as { user?: { id?: string; role?: string } };
   const adminId = adminSession.user?.id ?? "";
   assert.ok(adminId && adminSession.user?.role === "super_admin", "Verified super-admin session");
-  const create = await request("POST", "/api/auth/admin/create-user", adminCookie, { email, name: "FPCT QA API Member", password, role: "member", data: { emailVerified: true } });
+  const create = await request("POST", "/api/auth/admin/create-user", adminCookie, { email, name: "FPCT QA API Member", password, data: { emailVerified: true } });
   const created = await create.json() as { user?: { id?: string; role?: string } };
   assert.equal(create.status, 200, "Temporary member account creation: " + JSON.stringify(created));
   userId = created.user?.id ?? "";

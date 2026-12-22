@@ -40,7 +40,7 @@ async function main(){
   await databasePool.query("INSERT INTO app.media_assets(title,category,media_type,file_url,mime_type,file_size_bytes,is_public,uploaded_by) VALUES('Runtime role media','general','image',$1,'image/jpeg',10,false,$2)",["/api/media/files/"+filename,actor]);
   const media=await databasePool.query("SELECT id FROM app.media_assets WHERE file_url=$1",["/api/media/files/"+filename]);
   process.chdir(scratch);const deleted=await deleteMediaFile(media.rows[0].id,actor);process.chdir(root);
-  assert.equal(deleted.deleted,true);
+  assert.equal(deleted.recordRemoved,true);
 
   campaignId=randomUUID();
   await databasePool.query("INSERT INTO app.email_campaigns(id,title,subject,body,audience,status,created_by,updated_by) VALUES($1,'Runtime role campaign','Runtime campaign test','Testing app-role delivery permissions','all_members','draft',$2,$2)",[campaignId,actor]);

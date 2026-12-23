@@ -1,6 +1,6 @@
 # FPCT Ararat City Church: synthetic test-data package
 
-Generated locally from the project's checked-in CSV templates, import route validators, application validation types, and database migration constraints. All records are synthetic. The generator itself does not connect to PostgreSQL. Some fixtures were separately imported into the local development database; see the dated Local import audit below. Staging and production were not accessed.
+Generated locally from the project's checked-in CSV templates, import route validators, application validation types, and database migration constraints. All records are synthetic. The generator itself does not connect to PostgreSQL. Some fixtures were separately imported into the local development database; see the dated Local import audit below. Staging was later checked read-only; production was not accessed or modified.
 
 ## Safety and scope
 
@@ -9,7 +9,7 @@ Generated locally from the project's checked-in CSV templates, import route vali
 - No credentials, auth tokens, real member details, or database records are included.
 - All publishable content is marked `draft`; the event/publication importer supports draft records without requiring publish permission.
 - Package generation itself modified only this test-data directory; later source changes are separate working-tree changes.
-- Staging and production were not accessed. The generator performed no database writes. The local import snapshot below records separate manual imports into the local development database.
+- The generator performed no database writes. Test imports were performed against the local development database only. Staging was inspected read-only and contains no test imports; production was not accessed or modified.
 
 ## Package totals
 
@@ -44,32 +44,32 @@ Generated locally from the project's checked-in CSV templates, import route vali
 
 Each import endpoint accepts a maximum of 500 rows and uses a preview (`commit=false`) before commit. Preview first. These files contain synthetic records that will become persistent records if committed. Do not import them into a database containing live church data unless that is explicitly intended and backed up.
 
-## Local import audit (2026-12-23)
+## Local import audit (updated 2026-12-24)
 
-Database audit and import verification against `fpct_ararat_city_church_local` on `127.0.0.1:5432`, loaded from the local `.env.local`. This batch committed 520 records (120 assignments, 120 attendance check-ins, 120 events and 160 publications) and 282 matching audit entries, then queried the persisted rows back. The import harness mirrored the API record mappings and database writes; authenticated browser HTTP submission was not exercised. This is not the staging or production database.
+Database audit against `fpct_ararat_city_church_local` on `127.0.0.1:5432`, loaded from the local `.env.local`. The package imports were committed in separate local batches. The 520-row content/assignment/attendance batch comprised 120 assignments, 120 attendance check-ins, 120 events and 160 publications. The other direct-import datasets were imported separately. Focused authenticated local HTTP tests subsequently passed for attendance and content (2 attendance rows, 1 event, 2 publications) and giving/expenses (1 row each), including preview-without-write, commit, audit, duplicate rejection and cleanup. Those focused tests do not claim the entire package was re-imported through the browser in one run. This is not the staging or production database.
 
 | Domain | Records found | Current behavior |
 |---|---:|---|
-| Members | 120 | All active synthetic members. |
+| Members | 123 total | 120 active synthetic members plus 3 existing local records. |
 | Ministries | 100 | Synthetic QA ministries: 90 active and 10 inactive. |
-| Ministry assignments | 120 | Imported into active QA Test Ministry 001: 1 leader, 1 assistant leader, 1 secretary, 1 treasurer and 116 members. All 120 resolve to active member records. |
+| Ministry assignments | 124 total | 120 imported into active QA Test Ministry 001: 1 leader, 1 assistant leader, 1 secretary, 1 treasurer and 116 members; plus 4 existing local assignments. All 120 imported assignments resolve to active members. |
 | Ministry activities | 0 | Reference-only fixture; there is no direct CSV import endpoint. |
 | Visitors | 120 | All currently `new`; 60 explicitly have contact consent and 60 do not. Re-import is blocked because all 120 active emails already exist. |
-| Giving | 120 | 118 legacy `pending_verification` records (TZS 30,312,345) and 2 `verified` records (TZS 69,595). Total TZS 30,381,940. |
+| Giving | 120 | All 120 synthetic contributions are now `recorded`, total TZS 30,381,940. The former pending/verified statuses were normalized only for these QA fixtures. |
 | Expenses | 120 | All `submitted`, total TZS 30,851,940. None has been approved or paid. |
 | Attendance | 120 | Imported as 120 guest check-ins into open session `ACC-A-000010`, `CSV Import Verification - QA`, dated 2027-01-03. All use `check_in_method='import'`. |
-| Content | 280 | Imported 120 events and 160 publications (80 `sw`, 80 `en`). All remain `draft`; no publication or event was made public. |
+| Content | 280 imported | 120 imported events and 160 publications (80 `sw`, 80 `en`) remain `draft`. The database has 123 events and 177 publications in total, including 3 other events and 17 other publications already present. No imported publication or event was made public. |
 
 ### Important finance behavior
 
 - The giving-verification workflow and its API/UI actions have been removed. New giving entries and new giving imports are recorded immediately as `recorded`.
-- The 118 older pending-verification rows were deliberately preserved, not rewritten. They remain visible as legacy records but are excluded from recorded-giving reports and cannot be reversed while pending. The two historical verified entries remain unchanged.
+- On 2026-12-24, all 120 synthetic QA giving rows were normalized to `recorded`; no non-QA giving rows were touched. A pre-change CSV status snapshot was saved outside tracked project files, and a `giving.import_status_normalized` audit event was appended. Reports now include legacy pending rows as recorded for compatibility. There is no giving verification action or permission.
 - Expense approval is a separate control and remains active. The 120 imported expenses are `submitted`, not paid, and are excluded from paid-expense totals. A finance officer or super-admin can approve them, but the submitter cannot approve their own expense; payment is a separate action by another authorized person.
-- Do not treat these QA amounts as real church accounts or reconcile them as real money. No finance records were changed during this audit.
+- Do not treat these QA amounts as real church accounts or reconcile them as real money. The only finance data changed in this review was the status of the 120 synthetic QA giving fixtures in the local development database. Expense fixtures remain submitted; staging and production finance data were not changed.
 
 ### Attendance import access
 
-The CSV importer is session-scoped. The **Import CSV** entry on Attendance opens a list of open sessions. The synthetic test import created `CSV Import Verification - QA` (`ACC-A-000010`) for 2027-01-03 and loaded 120 guest check-ins into it. For a real service, create/select the correct open session before importing; do not reuse the QA session.
+The CSV importer is session-scoped. The **Import CSV** entry on Attendance opens a list of open sessions. The synthetic test import created `CSV Import Verification - QA` (`ACC-A-000010`) for 2027-01-03 and loaded 120 guest check-ins into it. The authenticated local HTTP E2E test also confirmed the session import page, CSV template, preview, commit, duplicate rejection and cleanup. For a real service, create/select the correct open session before importing; do not reuse the QA session.
 
 ## Finance validation fixtures
 

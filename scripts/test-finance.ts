@@ -24,9 +24,8 @@ async function main(){
    ok("GIVING_REVERSAL_PRESERVES_ORIGINAL",original.rows[0].payment_status==="recorded");
    const net=await c.query("SELECT sum(CASE WHEN reversal_of IS NULL THEN amount ELSE -amount END)::numeric AS net FROM app.giving_records WHERE id=ANY($1::uuid[])",[[g.rows[0].id,rev.rows[0].id]]);
    ok("GIVING_REVERSAL_NETS_TO_ZERO",Number(net.rows[0].net)===0);
-   const pending=await c.query("INSERT INTO app.giving_records(fund_id,amount,payment_method,payment_status,received_on,recorded_by) VALUES($1,1000,'mobile_money','pending_verification',current_date,$2) RETURNING id",[fund.rows[0].id,actor]);
-   const ownVerify=await c.query("UPDATE app.giving_records SET payment_status='verified',verified_by=$2 WHERE id=$1 AND recorded_by<>$2 RETURNING id",[pending.rows[0].id,actor]);
-   ok("GIVING_MAKER_CANNOT_VERIFY_OWN",ownVerify.rowCount===0);
+   const defaultGiving=await c.query("INSERT INTO app.giving_records(fund_id,amount,payment_method,received_on,recorded_by) VALUES($1,1000,'mobile_money',current_date,$2) RETURNING id,payment_status",[fund.rows[0].id,actor]);
+   ok("GIVING_DEFAULTS_TO_RECORDED",defaultGiving.rows[0].payment_status==="recorded");
    const exp=await c.query("INSERT INTO app.expenses(category_id,title,amount,incurred_on,status,submitted_by) VALUES($1,'Finance test expense',5000,current_date,'submitted',$2) RETURNING id,expense_number",[cat.rows[0].id,actor]);
    const ownApprove=await c.query("UPDATE app.expenses SET status='approved',approved_by=$2,approved_at=now() WHERE id=$1 AND submitted_by<>$2 RETURNING id",[exp.rows[0].id,actor]);
    ok("EXPENSE_MAKER_CANNOT_APPROVE_OWN",ownApprove.rowCount===0);

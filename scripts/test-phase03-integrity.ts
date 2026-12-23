@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, mkdir, writeFile, access, rm } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, writeFile, access, rm } from "node:fs/promises";
 import path from "node:path";
 import dotenv from "dotenv";
 import type { EmailInput } from "../src/lib/email/resend";
 dotenv.config({path:".env.local"});
 process.env.DATABASE_URL="postgresql://postgres@127.0.0.1:55432/fpct_phase03_test";
+(process.env as Record<string,string|undefined>).NODE_ENV="test";
+process.env.SUPABASE_SECRET_KEY="";
+process.env.SUPABASE_SERVICE_ROLE_KEY="";
 
 const root=process.cwd();
 async function main(){
@@ -14,6 +16,7 @@ async function main(){
  const {getChurchSettings,updateChurchSettings}=await import("@/modules/church-profile/infrastructure/repository");
  const {createMember,updateMember,archiveMember}=await import("@/modules/members/infrastructure/repository");
  const {deleteMediaFile}=await import("@/modules/media/application/delete-media-file");
+ const {deleteMedia,updateMediaVisibility}=await import("@/modules/media/infrastructure/repository");
  const {deliverEmailCampaign,CampaignDeliveryError}=await import("@/modules/communication/application/deliver-email-campaign");
  const {isAuthorizedCronRequest}=await import("@/lib/cron-auth");
  let passed=0;
@@ -21,8 +24,8 @@ async function main(){
  const actorResult=await databasePool.query("SELECT u.id,u.email FROM public.user u WHERE u.role='super_admin' AND (to_jsonb(u)->>'emailVerified')::boolean=true ORDER BY u.id LIMIT 1");
  assert.ok(actorResult.rows[0],"Verified super administrator fixture required");
  const actor=actorResult.rows[0].id as string;
- const scratch=await mkdtemp(path.join(os.tmpdir(),"fpct-phase03-"));
- const cleanupIds:{member?:string;campaigns?:string[];linkedMember?:string}={};
+ const cleanupIds:{member?:string;campaigns?:string[];linkedMember?:string;brandMedia?:string}={};
+ const mediaFiles:string[]=[];
  const original=await getChurchSettings();
  try{
   // Cron authentication rejects absent, malformed, weak and incorrect credentials.
@@ -45,6 +48,27 @@ async function main(){
   check(settingsAudit.rows[0].count>0,"church settings update audited");
   await updateChurchSettings(original,actor);
 
+  // Church logo/favicon media must remain public and undeletable while referenced.
+  const brandMediaId=randomUUID();
+  cleanupIds.brandMedia=brandMediaId;
+  const brandFileUrl="/api/public/media/files/"+brandMediaId+".jpg";
+  await databasePool.query(
+    "INSERT INTO app.media_assets(id,title,category,media_type,file_url,mime_type,file_size_bytes,is_public,uploaded_by) VALUES($1,'Phase 03 brand media','general','image',$2,'image/jpeg',10,true,$3)",
+    [brandMediaId,brandFileUrl,actor],
+  );
+  await updateChurchSettings({...original,logo_url:brandFileUrl},actor);
+  let brandDeleteBlocked=false;
+  try{await deleteMedia(brandMediaId,actor);}catch(error){brandDeleteBlocked=(error as {code?:string}).code==="MEDIA_REFERENCED_BY_CHURCH_SETTINGS";}
+  check(brandDeleteBlocked,"church logo media cannot be deleted while referenced");
+  let brandPrivateBlocked=false;
+  try{await updateMediaVisibility(brandMediaId,false,actor);}catch(error){brandPrivateBlocked=(error as {code?:string}).code==="MEDIA_REFERENCED_BY_CHURCH_SETTINGS";}
+  check(brandPrivateBlocked,"church logo media cannot be made private while referenced");
+  let missingBrandBlocked=false;
+  try{await updateChurchSettings({...original,logo_url:"/api/public/media/files/"+randomUUID()+".jpg"},actor);}catch(error){missingBrandBlocked=(error as {code?:string}).code==="CHURCH_BRAND_MEDIA_INVALID";}
+  check(missingBrandBlocked,"settings reject missing brand media");
+  await updateChurchSettings(original,actor);
+  await databasePool.query("DELETE FROM app.media_assets WHERE id=$1",[brandMediaId]);
+  cleanupIds.brandMedia=undefined;
   // Member create/update/archive and audit entries.
   const input={firstName:"Phase",lastName:"Three",dateOfBirth:"2001-01-02",preferredLocale:"sw" as const,region:"Singida"};
   const member=await createMember(input,actor);cleanupIds.member=member.id;
@@ -67,20 +91,20 @@ async function main(){
   check(memberAudit.rows.map((r:{action:string})=>r.action).join(",")==="member.created,member.updated,member.archived","member lifecycle has one audit entry per successful mutation");
 
   // Media deletion quarantines the file and commits its audit record.
-  const mediaId=randomUUID(),fileName=mediaId+".jpg",mediaRoot=path.join(scratch,"storage","media");
-  await mkdir(mediaRoot,{recursive:true});process.chdir(scratch);await writeFile(path.join(mediaRoot,fileName),"phase03-media");
+  const mediaId=randomUUID(),fileName=mediaId+".jpg",mediaRoot=path.join(root,"storage","media");
+  await mkdir(mediaRoot,{recursive:true});const mediaPath=path.join(mediaRoot,fileName);mediaFiles.push(mediaPath);await writeFile(mediaPath,"phase03-media");
   await databasePool.query("INSERT INTO app.media_assets(title,category,media_type,file_url,mime_type,file_size_bytes,is_public,uploaded_by) VALUES($1,'general','image',$2,'image/jpeg',12,false,$3)",["Phase 03 media","/api/media/files/"+fileName,actor]);
   const mediaRow=await databasePool.query("SELECT id FROM app.media_assets WHERE file_url=$1",["/api/media/files/"+fileName]);
   const mediaResult=await deleteMediaFile(mediaRow.rows[0].id,actor);
   check(mediaResult.recordRemoved&&!mediaResult.fileCleanupPending,"media record and physical file deleted");
-  let fileExists=true;try{await access(path.join(mediaRoot,fileName));}catch{fileExists=false;}
+  let fileExists=true;try{await access(mediaPath);}catch{fileExists=false;}
   check(!fileExists,"media file removed from storage");
   const mediaAudit=await databasePool.query("SELECT count(*)::int AS count FROM app.audit_log WHERE resource='church_content' AND resource_id=$1 AND action='media.deleted'",[mediaRow.rows[0].id]);
   check(mediaAudit.rows[0].count===1,"media deletion audit persisted");
 
   // A failed media audit must roll back the row deletion and restore the file.
   const rollbackMediaId=randomUUID(),rollbackName=rollbackMediaId+".jpg";
-  await writeFile(path.join(mediaRoot,rollbackName),"restore-me");
+  const rollbackPath=path.join(mediaRoot,rollbackName);mediaFiles.push(rollbackPath);await writeFile(rollbackPath,"restore-me");
   await databasePool.query("INSERT INTO app.media_assets(title,category,media_type,file_url,mime_type,file_size_bytes,is_public,uploaded_by) VALUES($1,'general','image',$2,'image/jpeg',10,false,$3)",["Phase 03 rollback media","/api/media/files/"+rollbackName,actor]);
   const rollbackRow=await databasePool.query("SELECT id FROM app.media_assets WHERE file_url=$1",["/api/media/files/"+rollbackName]);
   const failTrigger="phase03_reject_media_audit";
@@ -90,10 +114,10 @@ async function main(){
   await databasePool.query("DROP TRIGGER "+failTrigger+" ON app.audit_log");
   await databasePool.query("DROP FUNCTION app.phase03_reject_media_audit()");
   const restored=await databasePool.query("SELECT count(*)::int AS count FROM app.media_assets WHERE id=$1",[rollbackRow.rows[0].id]);
-  await access(path.join(mediaRoot,rollbackName));
+  await access(rollbackPath);
   check(mediaFailed&&restored.rows[0].count===1,"failed media audit restores file and preserves DB row");
   await databasePool.query("DELETE FROM app.media_assets WHERE id=$1",[rollbackRow.rows[0].id]);
-  await rm(mediaRoot,{recursive:true,force:true});process.chdir(root);
+  await rm(rollbackPath,{force:true});
 
   // Campaign retry tracking uses a fake provider: no external email is sent.
   const user=await databasePool.query("SELECT id,email FROM public.user WHERE id=$1",[actor]);
@@ -133,11 +157,13 @@ async function main(){
   check(grants.rows[0].media_delete&&grants.rows[0].settings_update&&grants.rows[0].campaigns_read&&grants.rows[0].campaigns_create&&grants.rows[0].campaigns_update&&grants.rows[0].recipients_update,"runtime role has media, settings and campaign delivery permissions");
   console.log("PASS: "+passed+" Phase 03 integrity checks. All delivery calls used a fake provider.");
  } finally {
+  process.chdir(root);
   for(const campaignId of cleanupIds.campaigns??[]){await databasePool.query("DELETE FROM app.email_campaign_recipients WHERE campaign_id=$1",[campaignId]);await databasePool.query("DELETE FROM app.email_campaigns WHERE id=$1",[campaignId]);}
   if(cleanupIds.linkedMember)await databasePool.query("DELETE FROM app.members WHERE id=$1",[cleanupIds.linkedMember]);
+  if(cleanupIds.brandMedia)await databasePool.query("DELETE FROM app.media_assets WHERE id=$1",[cleanupIds.brandMedia]);
   if(cleanupIds.member)await databasePool.query("DELETE FROM app.members WHERE id=$1",[cleanupIds.member]);
   if(original)await updateChurchSettings(original,actor);
-  await rm(scratch,{recursive:true,force:true});
+  for(const file of mediaFiles)await rm(file,{force:true});
   await databasePool.end();
  }
 }

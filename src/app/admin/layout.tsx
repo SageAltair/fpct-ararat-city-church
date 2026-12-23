@@ -21,7 +21,9 @@ const navigation:{label:string;items:{label:string;href:string;anyOf:{resource:C
  {label:"Operations",items:[
   {label:"Finance",href:"/admin/finance",anyOf:[{resource:"giving",action:"read"},{resource:"giving",action:"record"},{resource:"expenses",action:"read"},{resource:"expenses",action:"create"}]},
   {label:"Reports & analytics",href:"/admin/reports",anyOf:[{resource:"reports",action:"read"}]},
+  {label:"Engagement analytics",href:"/admin/analytics",anyOf:[{resource:"reports",action:"read"}]},
   {label:"Church settings",href:"/admin/settings",anyOf:[{resource:"settings",action:"read"}]},
+  {label:"Automations",href:"/admin/automation",anyOf:[{resource:"settings",action:"read"}]},
  ]},
 ];
 

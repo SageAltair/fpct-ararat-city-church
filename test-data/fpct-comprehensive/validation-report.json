@@ -1,0 +1,169 @@
+{
+  "status": "PASS",
+  "file_count": 23,
+  "total_data_rows": 1638,
+  "errors": [],
+  "files": [
+    {
+      "file": "attendance/attendance-one-session.csv",
+      "rows": 120,
+      "columns": 3,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "content/published-content.csv",
+      "rows": 280,
+      "columns": 20,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/expected-exports/expected-expenses-by-category.csv",
+      "rows": 9,
+      "columns": 3,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/expected-exports/expected-finance-totals.csv",
+      "rows": 2,
+      "columns": 6,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/expected-exports/expected-giving-by-fund.csv",
+      "rows": 6,
+      "columns": 3,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/import/expenses-valid.csv",
+      "rows": 120,
+      "columns": 8,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/import/giving-valid.csv",
+      "rows": 120,
+      "columns": 7,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/validation/expenses-duplicate-reference.csv",
+      "rows": 2,
+      "columns": 8,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/validation/expenses-invalid.csv",
+      "rows": 8,
+      "columns": 8,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/validation/giving-duplicate-reference.csv",
+      "rows": 2,
+      "columns": 7,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "finance/validation/giving-invalid.csv",
+      "rows": 8,
+      "columns": 7,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "members/members.csv",
+      "rows": 120,
+      "columns": 19,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "ministries/assignments-one-ministry.csv",
+      "rows": 120,
+      "columns": 5,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "ministries/ministries.csv",
+      "rows": 100,
+      "columns": 5,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference/church-settings-fixture.csv",
+      "rows": 1,
+      "columns": 12,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference/expense-categories.csv",
+      "rows": 9,
+      "columns": 3,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference/funds.csv",
+      "rows": 6,
+      "columns": 3,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference/payment-methods.csv",
+      "rows": 5,
+      "columns": 1,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference-only/announcements-fixture.csv",
+      "rows": 120,
+      "columns": 7,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference-only/ministry-activities-fixture.csv",
+      "rows": 120,
+      "columns": 8,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference-only/prayer-requests-fixture.csv",
+      "rows": 120,
+      "columns": 6,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "reference-only/service-requests-fixture.csv",
+      "rows": 120,
+      "columns": 7,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    },
+    {
+      "file": "visitors/visitors.csv",
+      "rows": 120,
+      "columns": 10,
+      "encoding": "UTF-8 BOM",
+      "status": "PASS"
+    }
+  ]
+}

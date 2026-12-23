@@ -3,10 +3,10 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import {
-  MediaVisibilityNotFoundError,
+  MediaVisibilityNotFoundError, MediaVisibilityInUseError,
   changeMediaVisibility,
 } from "@/modules/media/application/update-media-visibility";
-import { deleteMediaFile, MediaNotFoundError } from "@/modules/media/application/delete-media-file";
+import { deleteMediaFile, MediaNotFoundError, MediaInUseError } from "@/modules/media/application/delete-media-file";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -35,6 +35,7 @@ export async function PATCH(req: NextRequest, { params }: Context) {
     const asset = await changeMediaVisibility(id, body.isPublic, session.user.id);
     return NextResponse.json({ asset });
   } catch (error) {
+    if (error instanceof MediaVisibilityInUseError) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error instanceof MediaVisibilityNotFoundError) {
       return NextResponse.json({ error: error.message }, { status: 404 });
     }
@@ -57,6 +58,7 @@ export async function DELETE(_request: Request, { params }: Context) {
     const result = await deleteMediaFile(id, session.user.id);
     return NextResponse.json(result, { status: result.fileCleanupPending ? 202 : 200 });
   } catch (error) {
+    if (error instanceof MediaInUseError) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error instanceof MediaNotFoundError) return NextResponse.json({ error: error.message }, { status: 404 });
     console.error("Media deletion failed", error);
     return NextResponse.json({ error: "Media deletion failed. The original resource was preserved where possible." }, { status: 503 });

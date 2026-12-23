@@ -14,6 +14,7 @@ export async function POST(_request: NextRequest, context: Context) {
     return NextResponse.json({ error: "You do not have permission to convert visitors into members." }, { status: 403 });
   }
   const { id } = await context.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return NextResponse.json({ error: "Visitor not found." }, { status: 404 });
   const client = await databasePool.connect();
   try {
     await client.query("BEGIN");

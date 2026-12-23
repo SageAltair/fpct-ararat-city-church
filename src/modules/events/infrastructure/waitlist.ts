@@ -1,6 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import { databasePool } from "@/lib/auth";
 import { sendChurchEmail, escapeEmailHtml, emailDeliveryConfigured } from "@/lib/email/resend";
+import { resolvePublicAppUrl } from "@/lib/public-app-url";
 
 type Offer = { id: string; event_id: string; attendee_name: string; email: string | null; member_id: string | null; title: string; starts_at: string; language: "en" | "sw"; offer_token: string };
 
@@ -82,12 +83,13 @@ async function deliverOffer(offer: Offer): Promise<"sent" | "failed" | "skipped"
     );
     return "failed";
   }
-  const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL || process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL;
-  if (!configuredOrigin) {
-    await databasePool.query("UPDATE app.event_waitlist SET email_delivery_status='failed',email_delivery_attempts=email_delivery_attempts+1,email_delivery_error='Public site URL is not configured.' WHERE id=$1", [offer.id]);
+  let origin: string;
+  try {
+    origin = resolvePublicAppUrl();
+  } catch {
+    await databasePool.query("UPDATE app.event_waitlist SET email_delivery_status='failed',email_delivery_attempts=email_delivery_attempts+1,email_delivery_error='A public HTTPS site URL is not configured.' WHERE id=$1", [offer.id]);
     return "failed";
   }
-  const origin = configuredOrigin.replace(/\/$/, "");
   const link = origin + "/events/waitlist/confirm?event=" + encodeURIComponent(offer.event_id) + "&token=" + encodeURIComponent(offer.offer_token);
   const sw = offer.language === "sw";
   const date = new Date(offer.starts_at).toLocaleString(sw ? "sw-TZ" : "en-GB", { timeZone: "Africa/Dar_es_Salaam" });

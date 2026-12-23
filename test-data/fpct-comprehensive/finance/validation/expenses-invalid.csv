@@ -1,0 +1,9 @@
+﻿category_code,title,vendor_name,amount,incurred_on,payment_method,external_reference,description
+NO_SUCH_CATEGORY,QA expense fixture 001 - church operations,Synthetic Vendor 001,55419.00,2026-12-20,cash,QA-EXPENSE-0001,Synthetic expense fixture 001; no actual purchase or payment.
+MINISTRY,,Synthetic Vendor 002,63338.00,2026-12-17,bank_transfer,QA-EXPENSE-0002,Synthetic expense fixture 002; no actual purchase or payment.
+FACILITIES,QA expense fixture 003 - church operations,Synthetic Vendor 003,-1,2026-12-14,mobile_money,QA-EXPENSE-0003,Synthetic expense fixture 003; no actual purchase or payment.
+TRANSPORT,QA expense fixture 004 - church operations,Synthetic Vendor 004,79176.00,2026-12-11,crypto,QA-EXPENSE-0004,Synthetic expense fixture 004; no actual purchase or payment.
+ADMIN,QA expense fixture 005 - church operations,Synthetic Vendor 005,87095.00,2026-13-01,other,QA-EXPENSE-0005,Synthetic expense fixture 005; no actual purchase or payment.
+BENEVOLENCE,QA expense fixture 006 - church operations,Synthetic Vendor 006,95014.00,2026-12-05,cash,,Synthetic expense fixture 006; no actual purchase or payment.
+EQUIPMENT,QA expense fixture 007 - church operations,Synthetic Vendor 007,102933.00,2026-12-02,bank_transfer,RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR,Synthetic expense fixture 007; no actual purchase or payment.
+EVENTS,QA expense fixture 008 - church operations,Synthetic Vendor 008,1.234,2026-11-29,mobile_money,QA-EXPENSE-0008,Synthetic expense fixture 008; no actual purchase or payment.

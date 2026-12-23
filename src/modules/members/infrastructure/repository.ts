@@ -10,7 +10,7 @@ const privateColumns = columns + ", emergency_contact_name, emergency_contact_ph
 // Server Components or client form controls.
 function dateOnly(value: string | Date | null | undefined): string | null {
   if (value == null) return null;
-  if (value instanceof Date) { const year = value.getUTCFullYear(); const month = String(value.getUTCMonth() + 1).padStart(2, "0"); const day = String(value.getUTCDate()).padStart(2, "0"); return year + "-" + month + "-" + day; }
+  if (value instanceof Date) { const year = value.getFullYear(); const month = String(value.getMonth() + 1).padStart(2, "0"); const day = String(value.getDate()).padStart(2, "0"); return year + "-" + month + "-" + day; }
   return String(value).slice(0, 10);
 }
 
@@ -176,4 +176,31 @@ export async function archiveMember(id:string,actorId:string){
  }
  await auditMember(client,actorId,"member.archived",id,{member_number:result.rows[0].member_number});await client.query("COMMIT");return true;
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}finally{client.release();}
+}
+
+
+export async function bulkCreateMembers(inputs: MemberInput[], actorId: string) {
+ if(!inputs.length||inputs.length>500)throw new Error("MEMBER_IMPORT_LIMIT");
+ const client=await databasePool.connect();
+ try{
+  await client.query("BEGIN");
+  const emails=inputs.map(x=>x.email?.toLowerCase()).filter((x):x is string=>Boolean(x));
+  if(emails.length){
+   const existing=await client.query("SELECT lower(email) AS email FROM app.members WHERE deleted_at IS NULL AND lower(email)=ANY($1::text[]) FOR UPDATE",[emails]);
+   if(existing.rowCount)throw Object.assign(new Error("MEMBER_IMPORT_DUPLICATE_EMAIL"),{code:"MEMBER_IMPORT_DUPLICATE_EMAIL"});
+  }
+  const created:MemberRecord[]=[];
+  for(const input of inputs){
+   const result=await client.query<MemberRecord>(
+    "INSERT INTO app.members (member_number,first_name,middle_name,last_name,preferred_name,email,phone_number,alternate_phone,date_of_birth,gender,marital_status,address_line,ward,district,region,preferred_locale,membership_status,membership_date,baptism_status,baptism_date,ministry_interests,emergency_contact_name,emergency_contact_phone,notes,created_by,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$25) RETURNING "+columns,
+    [memberNumber(),input.firstName,input.middleName??null,input.lastName,input.preferredName??null,input.email??null,input.phoneNumber??null,input.alternatePhone??null,input.dateOfBirth??null,input.gender??null,input.maritalStatus??null,input.addressLine??null,input.ward??null,input.district??null,input.region??"Singida",input.preferredLocale??"sw",input.membershipStatus??"active",input.membershipDate??null,input.baptismStatus??"unknown",input.baptismDate??null,input.ministryInterests??[],input.emergencyContactName??null,input.emergencyContactPhone??null,input.notes??null,actorId]
+   );
+   const member=normalizeMember(result.rows[0]);created.push(member);
+   await auditMember(client,actorId,"member.created",member.id,{member_number:member.member_number,source:"csv_import"});
+  }
+  await client.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.bulk_imported','member',NULL,$2::jsonb)",[actorId,JSON.stringify({imported_count:created.length,source:"csv"})]);
+  await client.query("COMMIT");
+  return {count:created.length,memberNumbers:created.map(x=>x.member_number)};
+ }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error}
+ finally{client.release()}
 }

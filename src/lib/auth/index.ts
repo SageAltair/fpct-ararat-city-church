@@ -3,7 +3,8 @@ import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
 import { Pool } from "pg";
 import { accessControl, churchRoles } from "./permissions";
-import { sendChurchEmail, escapeEmailHtml } from "@/lib/email/resend";
+import { sendChurchEmail, escapeEmailHtml, emailDeliveryConfigured } from "@/lib/email/resend";
+import { resolvePublicAppUrl, toPublicAppUrl } from "@/lib/public-app-url";
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is required to initialize authentication.");
@@ -75,7 +76,7 @@ export const auth = betterAuth({
       // the church's custom page consumes /reset-password?token=... .
       // Build the exact URL understood by the custom page for invitations
       // and ordinary password-reset requests alike.
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+      const appUrl = resolvePublicAppUrl();
       const setupUrl = new URL("/reset-password", appUrl);
       setupUrl.searchParams.set("token", token);
       const url = setupUrl.toString();
@@ -86,7 +87,16 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
-      await sendChurchEmail({ to: user.email, subject: "Verify your FPCT Ararat City Church portal email", html: `<p>Hello ${escapeEmailHtml(user.name)},</p><p>Verify your email address to activate your church portal account.</p><p><a href="${url}">Verify email address</a></p>`, text: "Hello " + user.name + ". Verify your email address: " + url });
+      const verificationUrl = new URL(toPublicAppUrl(url));
+      const callbackUrl = verificationUrl.searchParams.get("callbackURL");
+      if (callbackUrl) verificationUrl.searchParams.set("callbackURL", toPublicAppUrl(callbackUrl));
+      const safeUrl = verificationUrl.toString();
+      await sendChurchEmail({
+        to: user.email,
+        subject: "Verify your FPCT Ararat City Church portal email",
+        html: "<p>Hello " + escapeEmailHtml(user.name) + ",</p><p>Verify your email address to activate your church portal account.</p><p><a href=\"" + safeUrl + "\">Verify email address</a></p>",
+        text: "Hello " + user.name + ". Verify your email address: " + safeUrl,
+      });
     },
   },
   databaseHooks: {
@@ -98,6 +108,14 @@ export const auth = betterAuth({
           if (!context?.request || !context.path?.endsWith("/sign-up/email")) return;
           const email = typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
           if (!email || email.length > 254) return false;
+          // Do not create a public member account that cannot receive its
+          // verification link. Internal invitation provisioning is unaffected.
+          if (!emailDeliveryConfigured()) return false;
+          try {
+            resolvePublicAppUrl();
+          } catch {
+            return false;
+          }
           const eligible = await databasePool.query(
             "SELECT id FROM app.members WHERE lower(trim(email))=$1 AND membership_status='active' AND deleted_at IS NULL AND auth_user_id IS NULL LIMIT 2",
             [email],

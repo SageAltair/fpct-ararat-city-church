@@ -63,6 +63,20 @@ export async function deleteMedia(id: string, actor: string) {
   const client = await databasePool.connect();
   try {
     await client.query("BEGIN");
+    // Serialize brand-setting edits with media deletion. Lock church settings first.
+    await client.query("SELECT id FROM app.church_settings WHERE id=1 FOR UPDATE");
+    const current = await client.query(
+      "SELECT id,title,file_url,is_public FROM app.media_assets WHERE id=$1 FOR UPDATE",
+      [id],
+    );
+    if (!current.rowCount) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    const settings = await client.query("SELECT logo_url,favicon_url FROM app.church_settings WHERE id=1");
+    if ([settings.rows[0]?.logo_url, settings.rows[0]?.favicon_url].includes(current.rows[0].file_url)) {
+      throw Object.assign(new Error("MEDIA_REFERENCED_BY_CHURCH_SETTINGS"), { code: "MEDIA_REFERENCED_BY_CHURCH_SETTINGS" });
+    }
     const result = await client.query(
       "DELETE FROM app.media_assets WHERE id=$1 RETURNING id,title,file_url,is_public",
       [id],
@@ -94,6 +108,21 @@ export async function updateMediaVisibility(id: string, isPublic: boolean, actor
   const client = await databasePool.connect();
   try {
     await client.query("BEGIN");
+    await client.query("SELECT id FROM app.church_settings WHERE id=1 FOR UPDATE");
+    const current = await client.query("SELECT file_url FROM app.media_assets WHERE id=$1 FOR UPDATE", [id]);
+    if (!current.rowCount) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    if (!isPublic) {
+      const references = await client.query(
+        "SELECT 1 FROM app.church_settings WHERE id=1 AND (logo_url=$1 OR favicon_url=$1) LIMIT 1",
+        [current.rows[0].file_url],
+      );
+      if (references.rowCount) {
+        throw Object.assign(new Error("MEDIA_REFERENCED_BY_CHURCH_SETTINGS"), { code: "MEDIA_REFERENCED_BY_CHURCH_SETTINGS" });
+      }
+    }
     const result = await client.query(
     `UPDATE app.media_assets SET is_public=$2,
       file_url=regexp_replace(file_url,'^/api/(public/)?media/files/',

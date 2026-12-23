@@ -1,0 +1,10 @@
+﻿category_code,name,active
+UTILITIES,Utilities,true
+MINISTRY,Ministry Activities,true
+FACILITIES,Facilities and Maintenance,true
+TRANSPORT,Transport,true
+ADMIN,Administration,true
+BENEVOLENCE,Benevolence and Care,true
+EQUIPMENT,Equipment,true
+EVENTS,Events,true
+OTHER,Other,true

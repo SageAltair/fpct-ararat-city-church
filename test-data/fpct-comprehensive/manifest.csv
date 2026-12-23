@@ -1,0 +1,26 @@
+﻿filename,dataset,row_count,encoding,headers,purpose
+attendance/attendance-one-session.csv,attendance,120,UTF-8 with BOM,member_number|visitor_number|attendee_name,import
+content/published-content.csv,content,280,UTF-8 with BOM,record_type|title|status|event_type|starts_at|ends_at|location|description|registration_required|capacity|content_type|language|sermon_date|preacher|title_sw|scripture|summary|content|audio_url|video_url,import
+finance/expected-exports/expected-expenses-by-category.csv,finance,9,UTF-8 with BOM,code|transaction_count|total_tzs,export comparison
+finance/expected-exports/expected-finance-totals.csv,finance,2,UTF-8 with BOM,dataset|row_count|total_tzs|currency|from_date|to_date,export comparison
+finance/expected-exports/expected-giving-by-fund.csv,finance,6,UTF-8 with BOM,code|transaction_count|total_tzs,export comparison
+finance/import/expenses-valid.csv,finance,120,UTF-8 with BOM,category_code|title|vendor_name|amount|incurred_on|payment_method|external_reference|description,import
+finance/import/giving-valid.csv,finance,120,UTF-8 with BOM,fund_code|donor_name|amount|payment_method|received_on|external_reference|notes,import
+finance/validation/expenses-duplicate-reference.csv,finance,2,UTF-8 with BOM,category_code|title|vendor_name|amount|incurred_on|payment_method|external_reference|description,reference only
+finance/validation/expenses-invalid.csv,finance,8,UTF-8 with BOM,category_code|title|vendor_name|amount|incurred_on|payment_method|external_reference|description,reference only
+finance/validation/giving-duplicate-reference.csv,finance,2,UTF-8 with BOM,fund_code|donor_name|amount|payment_method|received_on|external_reference|notes,reference only
+finance/validation/giving-invalid.csv,finance,8,UTF-8 with BOM,fund_code|donor_name|amount|payment_method|received_on|external_reference|notes,reference only
+members/members.csv,members,120,UTF-8 with BOM,first_name|middle_name|last_name|email|phone_number|alternate_phone|date_of_birth|gender|marital_status|address_line|ward|district|region|preferred_locale|membership_status|membership_date|baptism_status|baptism_date|ministry_interests,import
+ministries/assignments-one-ministry.csv,ministries,120,UTF-8 with BOM,member_number|email|role|start_date|notes,import
+ministries/ministries.csv,ministries,100,UTF-8 with BOM,name|description|ministry_type|meeting_schedule|status,import
+reference/church-settings-fixture.csv,reference,1,UTF-8 with BOM,church_name|abbreviation|location|primary_contact_name|primary_contact_phone|secondary_contact_name|secondary_contact_phone|contact_email|website_url|motto_en|motto_sw|default_locale,reference only
+reference/expense-categories.csv,reference,9,UTF-8 with BOM,category_code|name|active,reference only
+reference/funds.csv,reference,6,UTF-8 with BOM,fund_code|name|active,reference only
+reference/payment-methods.csv,reference,5,UTF-8 with BOM,payment_method,reference only
+reference-only/announcements-fixture.csv,reference-only,120,UTF-8 with BOM,title|title_sw|body|body_sw|status|publish_at|expires_at,reference only
+reference-only/ministry-activities-fixture.csv,reference-only,120,UTF-8 with BOM,ministry_name|activity_type|activity_date|location|description|attendance_count|outcome|status,reference only
+reference-only/prayer-requests-fixture.csv,reference-only,120,UTF-8 with BOM,requester_name|subject|request_text|confidentiality|status|member_email,reference only
+reference-only/service-requests-fixture.csv,reference-only,120,UTF-8 with BOM,member_email|request_type|subject|details|preferred_date|confidentiality|status,reference only
+visitors/visitors.csv,visitors,120,UTF-8 with BOM,first_name|last_name|phone_number|email|visit_date|first_visit|source|preferred_locale|consent_to_contact|notes,import
+manifest.csv,metadata,25,UTF-8 with BOM,filename|dataset|row_count|encoding|headers|purpose,package metadata
+validation-report.csv,metadata,23,UTF-8 with BOM,file|rows|columns|encoding|status,validation report

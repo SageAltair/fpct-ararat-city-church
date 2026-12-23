@@ -8,6 +8,7 @@ const filenamePattern = /^[0-9a-f-]{36}\.(jpg|png|webp|gif|mp3|wav|ogg|mp4|webm|
 
 export class MediaVisibilityError extends Error {}
 export class MediaVisibilityNotFoundError extends MediaVisibilityError {}
+export class MediaVisibilityInUseError extends MediaVisibilityError {}
 
 export async function changeMediaVisibility(id: string, isPublic: boolean, actor: string) {
   const asset = await getMediaAssetById(id);
@@ -29,10 +30,16 @@ export async function changeMediaVisibility(id: string, isPublic: boolean, actor
     if (!updated) throw new MediaVisibilityNotFoundError("Media record changed before visibility update.");
     return updated;
   } catch (error) {
+    let restored = true;
     if (moved) {
-      await moveMediaVisibility(filename, isPublic, previousVisibility).catch((rollbackError) =>
-        console.error("Could not restore media storage after failed visibility update", rollbackError),
-      );
+      await moveMediaVisibility(filename, isPublic, previousVisibility).catch((rollbackError) => {
+        restored = false;
+        console.error("Could not restore media storage after failed visibility update", rollbackError);
+      });
+    }
+    if (!restored) throw new Error("Visibility update failed and the original file could not be restored automatically.");
+    if ((error as { code?: string })?.code === "MEDIA_REFERENCED_BY_CHURCH_SETTINGS") {
+      throw new MediaVisibilityInUseError("This file is used as the church logo or favicon. Change church settings before making it private.");
     }
     throw error;
   }

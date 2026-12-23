@@ -43,7 +43,7 @@ export async function createVisitor(data: {
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      "INSERT INTO app.visitors (first_name,last_name,phone_number,email,visit_date,first_visit,source,preferred_locale,consent_to_contact,notes,created_by,updated_by) VALUES ($1,$2,$3,$4,COALESCE($5::date,CURRENT_DATE),$6,$7,$8,$9,$10,$11,$11) RETURNING id,visitor_number,first_name,last_name,status",
+      "INSERT INTO app.visitors (first_name,last_name,phone_number,email,visit_date,first_visit,source,preferred_locale,consent_to_contact,contact_consent_at,contact_consent_by,notes,created_by,updated_by) VALUES ($1,$2,$3,$4,COALESCE($5::date,CURRENT_DATE),$6,$7,$8,$9,CASE WHEN $9 THEN now() ELSE NULL END,CASE WHEN $9 THEN $11 ELSE NULL END,$10,$11,$11) RETURNING id,visitor_number,first_name,last_name,status",
       [data.firstName,data.lastName,data.phoneNumber ?? null,data.email ?? null,data.visitDate ?? null,data.firstVisit,data.source,data.preferredLocale,data.consentToContact,data.notes ?? null,actorId],
     );
     await client.query(

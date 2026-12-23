@@ -18,6 +18,7 @@ export default async function MembersPage({ searchParams }: Props) {
   const session = await requireSession();
   if (!(await hasPermission(session.user.id, "members", ["read"]))) redirect("/admin");
   const canCreate = await hasPermission(session.user.id, "members", ["create"]);
+  const canExport = await hasPermission(session.user.id, "members", ["export"]);
   const params = await searchParams;
   const query = params.q ?? "";
   const status = ["all", "active", "inactive", "transferred", "deceased"].includes(params.status ?? "all") ? params.status ?? "all" : "all";
@@ -51,7 +52,7 @@ export default async function MembersPage({ searchParams }: Props) {
             <h1 className="mt-2 font-serif text-5xl tracking-tight text-[#203b30]"><AdminText sw="Washirika" en="Members"/></h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-[#6c766e]"><AdminText sw="Rekodi salama na iliyopangwa ya watu wanaounda FPCT Ararat City Church." en="A secure, organized record of the people who make up FPCT Ararat City Church."/></p>
           </div>
-          {canCreate && <Link href="/admin/members/new" className="bg-[#173d30] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#285541]"><AdminText sw="Sajili mshirika ＋" en="Register a member ＋"/></Link>}
+           <div className="flex flex-wrap gap-2">{canCreate && <Link href="/admin/members/import" className="border border-[#d9ded6] bg-white px-4 py-3.5 text-sm font-semibold text-[#315b46]"><AdminText sw="Ingiza CSV" en="Import CSV"/></Link>}{canExport && <Link href="/api/members/export" className="border border-[#d9ded6] bg-white px-4 py-3.5 text-sm font-semibold text-[#315b46]"><AdminText sw="Hamisha CSV" en="Export CSV"/></Link>}{canCreate && <Link href="/admin/members/new" className="bg-[#173d30] px-5 py-3.5 text-sm font-semibold text-white"><AdminText sw="Sajili mshirika" en="Register a member"/></Link>}</div>
         </div>
 
         <div className="mt-9 grid gap-px border border-[#e1e3dc] bg-[#e1e3dc] sm:grid-cols-3">

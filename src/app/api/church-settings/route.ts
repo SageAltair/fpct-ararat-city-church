@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
@@ -38,5 +38,5 @@ export async function PATCH(request:NextRequest){
  if(values.whatsapp_phone&& !/^\+?[0-9 ()-]{7,24}$/.test(String(values.whatsapp_phone)))return NextResponse.json({error:"WhatsApp number is invalid."},{status:422});
  if(values.timezone!=="Africa/Dar_es_Salaam")return NextResponse.json({error:"The church time zone must be Africa/Dar_es_Salaam."},{status:422});
  try{return NextResponse.json({settings:await updateChurchSettings(values,access.user.id)});}
- catch(error){console.error("Church settings update failed",error);return NextResponse.json({error:"Church settings could not be saved."},{status:503});}
+ catch(error){if((error as {code?:string}).code==="CHURCH_BRAND_MEDIA_INVALID")return NextResponse.json({error:"Logo and favicon must reference an existing public JPG, PNG or WEBP media file."},{status:422});console.error("Church settings update failed",error);return NextResponse.json({error:"Church settings could not be saved."},{status:503});}
 }

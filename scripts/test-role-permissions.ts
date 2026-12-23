@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { churchRoles } from "../src/lib/auth/permissions";
 import { validateMemberInput, validateMemberPatch } from "../src/modules/members/application/types";
+import { resolvePublicAppUrl, toPublicAppUrl } from "../src/lib/public-app-url";
 
 type Role = keyof typeof churchRoles;
 let passed = 0;
@@ -14,6 +15,31 @@ function permission(role: Role, resource: string, action: string, expected: bool
 function source(path: string) {
   return readFileSync(resolve(process.cwd(), path), "utf8");
 }
+
+assert.equal(
+  toPublicAppUrl("http://localhost:3001/reset-password?token=test-token", { FPCT_PUBLIC_APP_URL: "https://staging.example.org" }),
+  "https://staging.example.org/reset-password?token=test-token",
+);
+assert.equal(
+  resolvePublicAppUrl({ FPCT_PUBLIC_APP_URL: "https://staging.example.org/church", NEXT_PUBLIC_APP_URL: "http://localhost:3000" }),
+  "https://staging.example.org",
+);
+assert.equal(
+  resolvePublicAppUrl({ FPCT_PUBLIC_APP_URL: "https://preview.vercel.app", NEXT_PUBLIC_SITE_URL: "https://staging.example.org" }),
+  "https://staging.example.org",
+);
+assert.throws(
+  () => resolvePublicAppUrl({ NEXT_PUBLIC_APP_URL: "http://localhost:3000", BETTER_AUTH_URL: "http://localhost:3001", VERCEL_URL: "preview.vercel.app" }),
+  /publicly reachable HTTPS custom domain/,
+);
+const authUrlSource = source("src/lib/auth/index.ts");
+assert.match(authUrlSource, /const appUrl = resolvePublicAppUrl\(\)/);
+assert.match(authUrlSource, /toPublicAppUrl\(url\)/);
+const inviteUrlSource = source("src/app/api/members/[id]/invite/route.ts");
+assert.match(inviteUrlSource, /resolvePublicAppUrl\(\)/);
+assert.ok(inviteUrlSource.indexOf("resolvePublicAppUrl()") < inviteUrlSource.indexOf("databasePool.connect()"), "Invitation must validate its public URL before creating or linking an account.");const waitlistUrlSource = source("src/modules/events/infrastructure/waitlist.ts");
+assert.match(waitlistUrlSource, /origin = resolvePublicAppUrl\(\)/);
+passed += 9;
 permission("super_admin", "user", "list", true);
 permission("super_admin", "session", "revoke", true);
 permission("super_admin", "user", "set-role", false);
@@ -42,8 +68,16 @@ permission("member", "events", "register_own", true);
 permission("member", "events", "manage_registrations", false);
 permission("member", "events", "create", false);
 permission("finance_officer", "giving", "read", true);
+permission("finance_officer", "giving", "verify", false);
+permission("super_admin", "giving", "verify", false);
+permission("church_admin", "giving", "verify", false);
+permission("pastor", "giving", "verify", false);
+permission("member", "giving", "verify", false);
 permission("finance_officer", "giving", "export", true);
 permission("finance_officer", "expenses", "approve", true);
+permission("finance_officer", "expenses", "pay", true);
+permission("church_admin", "expenses", "pay", false);
+permission("secretary", "expenses", "pay", false);
 permission("finance_officer", "members", "read", false);
 permission("pastor", "giving", "read", false);
 permission("secretary", "expenses", "approve", false);
@@ -142,7 +176,7 @@ const memberEventRepository = source("src/modules/events/infrastructure/member-p
 assert.match(memberEventRepository, /WHERE auth_user_id=\$1/);
 assert.match(memberEventRepository, /member_id=\$2/);
 assert.match(memberEventRepository, /status<>'cancelled'/);
-passed += 5;
+passed += 9;
 
 const requestRoute = source("src/app/api/service-requests/route.ts");
 assert.match(requestRoute, /canReadAssigned/);
@@ -185,14 +219,14 @@ permission("media_editor", "media", "read_private", true);
 permission("church_admin", "media", "read_private", true);
 permission("super_admin", "media", "read_private", true);
 const mediaPermissions = source("src/lib/auth/permissions.ts");
-assert.match(mediaPermissions, /media:\["read","read_private","upload","update","delete"\]/);
+assert.match(mediaPermissions, /media:\["read","read_private","upload","update","delete","export"\]/);
 assert.match(mediaPermissions, /member:accessControl\.newRole\(\{[\s\S]*?media:\["read"\]/);
 const privateMediaRoute = source("src/app/api/media/files/[filename]/route.ts");
 assert.match(privateMediaRoute, /hasPermission\(session\.user\.id, "media", \["read_private"\]\)/);
 const mediaListRoute = source("src/app/api/media/route.ts");
 assert.match(mediaListRoute, /hasPermission\(session\.user\.id, "media", \["read_private"\]\)/);
 assert.match(mediaListRoute, /listMedia\(!canReadPrivate\)/);
-passed += 5;
+passed += 9;
 const memberCreateRoute = source("src/app/api/members/route.ts");
 assert.match(memberCreateRoute, /canCreatePrivate = \["super_admin", "church_admin", "pastor"\]/);
 assert.match(memberCreateRoute, /You do not have permission to add private member information/);
@@ -274,5 +308,50 @@ assert.match(memberProfilePage, /membership_status === "active" && session\.user
 const memberPatchRoute = source("src/app/api/members/[id]/route.ts");
 assert.match(memberPatchRoute, /validateMemberPatch\(body\)/);
 assert.match(memberPatchRoute, /You do not have permission to edit private member information/);
-passed += 32;
+const expensePayRoute = source("src/app/api/expenses/[id]/pay/route.ts");
+assert.match(expensePayRoute, /hasPermission\(s\.user\.id,"expenses",\["pay"\]\)/);
+assert.doesNotMatch(expensePayRoute, /hasPermission\(s\.user\.id,"expenses",\["approve"\]\)/);
+const financeRepository = source("src/modules/finance/infrastructure/repository.ts");
+assert.match(financeRepository, /payment_reference=coalesce\(\$4,payment_reference\)/);
+assert.doesNotMatch(financeRepository, /receipt_reference=coalesce\(\$4/);
+assert.match(financeRepository, /approved_by<>\$2 AND submitted_by<>\$2/);
+const financeWorkspace = source("src/app/admin/finance/FinanceWorkspace.tsx");
+assert.match(financeWorkspace, /x\.submitted_by_id!==p\.currentUserId&&x\.approved_by_id!==p\.currentUserId/);
+passed += 6;const givingPermissions = source("src/lib/auth/permissions.ts");
+assert.doesNotMatch(givingPermissions, /giving:\s*\[[^\]]*"verify"/);
+const givingApi = source("src/app/api/giving/route.ts");
+assert.match(givingApi, /paymentStatus!==undefined&&b\.paymentStatus!=="recorded"/);
+assert.match(givingApi, /paymentStatus:"recorded"/);
+const givingRepository = source("src/modules/finance/infrastructure/repository.ts");
+assert.doesNotMatch(givingRepository, /verifyGiving/);
+assert.match(givingRepository, /\$5,'recorded',\$6/);
+assert.doesNotMatch(givingRepository, /verifyGiving|verified_by=/);
+const givingWorkspace = source("src/app/admin/finance/FinanceWorkspace.tsx");
+assert.doesNotMatch(givingWorkspace, /canVerify|\/verify|async function verify/);
+const givingImport = source("src/app/admin/finance/FinanceCsvImport.tsx");
+assert.doesNotMatch(givingImport, /pending independent verification|husubiri uthibitisho/);
+assert.equal(existsSync(resolve(process.cwd(), "src/app/api/giving/[id]/verify/route.ts")), false);
+passed += 8;const mediaRepository = source("src/modules/media/infrastructure/repository.ts");
+assert.match(mediaRepository, /SELECT id FROM app\.church_settings WHERE id=1 FOR UPDATE/);
+assert.match(mediaRepository, /MEDIA_REFERENCED_BY_CHURCH_SETTINGS/);
+assert.match(mediaRepository, /logo_url=\$1 OR favicon_url=\$1/);
+const churchSettingsRepository = source("src/modules/church-profile/infrastructure/repository.ts");
+assert.match(churchSettingsRepository, /CHURCH_BRAND_MEDIA_INVALID/);
+assert.match(churchSettingsRepository, /asset\.is_public === true/);
+const mediaDeleteService = source("src/modules/media/application/delete-media-file.ts");
+assert.match(mediaDeleteService, /MediaInUseError/);
+const mediaVisibilityService = source("src/modules/media/application/update-media-visibility.ts");
+assert.match(mediaVisibilityService, /MediaVisibilityInUseError/);
+const mediaRoute = source("src/app/api/media/[id]/route.ts");
+assert.ok(mediaRoute.includes("error instanceof MediaInUseError") && mediaRoute.includes("{ status: 409 }"));
+assert.ok(mediaRoute.includes("error instanceof MediaVisibilityInUseError") && mediaRoute.includes("{ status: 409 }"));
+const churchSettingsRoute = source("src/app/api/church-settings/route.ts");
+assert.match(churchSettingsRoute, /CHURCH_BRAND_MEDIA_INVALID/);
+passed += 11;const visitorRepository = source("src/modules/visitors/infrastructure/repository.ts");
+assert.match(visitorRepository, /contact_consent_at,contact_consent_by/);
+assert.match(visitorRepository, /CASE WHEN \$9 THEN now\(\) ELSE NULL END/);
+assert.match(visitorRepository, /CASE WHEN \$9 THEN \$11 ELSE NULL END/);
+const visitorConvertRoute = source("src/app/api/visitors/[id]/convert/route.ts");
+assert.match(visitorConvertRoute, /if \(!\/\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[1-8\]\[0-9a-f\]\{3\}-\[89ab\]\[0-9a-f\]\{3\}-\[0-9a-f\]\{12\}\$\/i\.test\(id\)\)/);
+passed += 4;passed += 32;
 console.log("PASS: " + passed + " role, route, and member-patch assertions across " + Object.keys(churchRoles).length + " roles.");

@@ -9,6 +9,7 @@ import {
 const filenamePattern = /^[0-9a-f-]{36}\.(jpg|png|webp|gif|mp3|wav|ogg|mp4|webm|pdf)$/i;
 
 export class MediaNotFoundError extends Error {}
+export class MediaInUseError extends Error {}
 
 export async function deleteMediaFile(id: string, actor: string) {
   const asset = await getMediaAssetById(id);
@@ -36,10 +37,16 @@ export async function deleteMediaFile(id: string, actor: string) {
 
     return { recordRemoved: true, fileCleanupPending: false };
   } catch (error) {
+    let restored = true;
     if (moved) {
-      await restoreMediaFromQuarantine(filename, quarantineFilename, isPublic).catch((restoreError) =>
-        console.error("Could not restore quarantined media after failed deletion", restoreError),
-      );
+      await restoreMediaFromQuarantine(filename, quarantineFilename, isPublic).catch((restoreError) => {
+        restored = false;
+        console.error("Could not restore quarantined media after failed deletion", restoreError);
+      });
+    }
+    if (!restored) throw new Error("Media deletion failed and the original file could not be restored automatically.");
+    if ((error as { code?: string })?.code === "MEDIA_REFERENCED_BY_CHURCH_SETTINGS") {
+      throw new MediaInUseError("This file is used as the church logo or favicon. Update church settings before deleting it.");
     }
     throw error;
   }

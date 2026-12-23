@@ -1,0 +1,3 @@
+﻿category_code,title,vendor_name,amount,incurred_on,payment_method,external_reference,description
+UTILITIES,QA expense fixture 001 - church operations,Synthetic Vendor 001,55419.00,2026-12-20,cash,QA-EXPENSE-0001,Synthetic expense fixture 001; no actual purchase or payment.
+MINISTRY,QA expense fixture 002 - church operations,Synthetic Vendor 002,63338.00,2026-12-17,bank_transfer,QA-EXPENSE-0001,Synthetic expense fixture 002; no actual purchase or payment.

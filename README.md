@@ -29,6 +29,8 @@ Requirements: Node.js 20.9+ and pnpm.
 3. Start the development server with pnpm dev.
 4. Open http://localhost:3000.
 
+For outbound invitation, password-reset and event-waitlist emails, configure FPCT_PUBLIC_APP_URL to a publicly reachable HTTPS custom domain. Localhost and Vercel preview domains protected by SSO are rejected to prevent unusable email links.
+
 ## Architecture documents
 
 - docs/architecture/ARCHITECTURE.md

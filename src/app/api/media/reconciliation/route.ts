@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
+import { findQuarantinedMediaReference } from "@/modules/media/application/media-reference-matching";
 import { listMediaReferences, recordMediaQuarantineReconciliation } from "@/modules/media/infrastructure/repository";
 import { deleteQuarantinedMedia, listQuarantinedMedia, mediaStorageBackend, restoreMediaFromQuarantine } from "@/modules/media/infrastructure/storage";
 
@@ -29,10 +30,9 @@ async function scan() {
     return match ? [{ ...item, originalFilename: match[1] }] : [];
   });
   const references = await listMediaReferences([...new Set(objects.map((item) => item.originalFilename))]);
-  const byFilename = new Map(references.map((row) => [row.file_url.split("/").pop(), row]));
   const now = Date.now();
   return objects.map((item) => {
-    const reference = byFilename.get(item.originalFilename);
+    const reference = findQuarantinedMediaReference(references, item.originalFilename, item.isPublic, backend);
     const ageMs = now - new Date(item.createdAt).getTime();
     return {
       quarantineFilename: item.name,

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,7 +11,34 @@ export default function PublicSiteChrome({children}:{children:React.ReactNode}){
  const pathname=usePathname();const publicPaths=["/","/about","/ministries","/church-life","/resources"];const isPublic=publicPaths.includes(pathname);
  const [language,setLanguage]=useState<Language>("sw");const [menuOpen,setMenuOpen]=useState(false);const [church,setChurch]=useState<PublicChurchSettings|null>(null);
  useEffect(()=>{let active=true;fetch("/api/public/church-settings",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(active&&data?.settings){setChurch(data.settings as PublicChurchSettings);setLanguage(data.settings.default_locale);document.documentElement.lang=data.settings.default_locale;window.dispatchEvent(new CustomEvent("fpct-language-change",{detail:data.settings.default_locale}));if(typeof data.settings.favicon_url==="string"&&data.settings.favicon_url){document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute("href",data.settings.favicon_url)}}}).catch(()=>undefined);return()=>{active=false}},[]);
- const nav=[{href:"/",sw:"Nyumbani",en:"Home"},{href:"/about",sw:"Kuhusu sisi",en:"About"},{href:"/ministries",sw:"Huduma zetu",en:"Ministries"},{href:"/church-life",sw:"Maisha ya kanisa",en:"Church life"},{href:"/resources",sw:"Maktaba",en:"Resources"}];
+ useEffect(()=>{
+  if(!isPublic)return;
+  const tokenKey="fpct.analytics.visitor.v1";
+  let visitorToken="";
+  try{visitorToken=localStorage.getItem(tokenKey)??"";if(!visitorToken){visitorToken=crypto.randomUUID();localStorage.setItem(tokenKey,visitorToken)}}catch{visitorToken=crypto.randomUUID()}
+  const send=(eventType:"page_view"|"click"|"resource_view"|"download",targetPath:string|null=null)=>{
+   fetch("/api/engagement",{method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
+    body:JSON.stringify({eventType,pagePath:pathname.split("?")[0],targetPath,visitorToken})}).catch(()=>undefined);
+  };
+  send("page_view");
+  const onClick=(event:MouseEvent)=>{
+   const element=event.target instanceof Element?event.target.closest("a"):null;
+   if(!(element instanceof HTMLAnchorElement))return;
+   let target:URL;try{target=new URL(element.href,window.location.origin)}catch{return}
+   if(target.origin!==window.location.origin)return;
+   const path=target.pathname;
+   const isResource=path.startsWith("/api/public/media/files/")||/\.(pdf|mp3|mp4|jpg|jpeg|png|webp)$/i.test(path);
+   send(element.hasAttribute("download")||/\.pdf$/i.test(path)?"download":isResource?"resource_view":"click",path);
+  };
+  const onPlay=(event:Event)=>{
+   const media=event.target;
+   if(!(media instanceof HTMLMediaElement)||!media.src)return;
+   try{const target=new URL(media.src,window.location.origin);if(target.origin===window.location.origin)send("resource_view",target.pathname)}catch{}
+  };
+  document.addEventListener("click",onClick,true);
+  document.addEventListener("play",onPlay,true);
+  return()=>{document.removeEventListener("click",onClick,true);document.removeEventListener("play",onPlay,true)};
+ },[pathname,isPublic]); const nav=[{href:"/",sw:"Nyumbani",en:"Home"},{href:"/about",sw:"Kuhusu sisi",en:"About"},{href:"/ministries",sw:"Huduma zetu",en:"Ministries"},{href:"/church-life",sw:"Maisha ya kanisa",en:"Church life"},{href:"/resources",sw:"Maktaba",en:"Resources"}];
  function changeLanguage(next:Language){setLanguage(next);document.documentElement.lang=next;window.dispatchEvent(new CustomEvent("fpct-language-change",{detail:next}));}
  if(!isPublic)return <>{children}</>;
  return <>

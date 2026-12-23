@@ -6,6 +6,16 @@
       "path": "/api/cron/monthly-reports",
       "requestMethod": "GET"
     },
+    "analytics-retention-daily": {
+      "schedule": "15 5 * * *",
+      "path": "/api/cron/analytics-retention",
+      "requestMethod": "GET"
+    },
+    "visitor-follow-up-daily": {
+      "schedule": "0 5 * * *",
+      "path": "/api/cron/visitor-follow-ups",
+      "requestMethod": "GET"
+    },
     "event-waitlist-hourly": {
       "schedule": "0 * * * *",
       "path": "/api/cron/event-waitlist",

@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
+import {churchRoles} from "../src/lib/auth/permissions";
+const route=readFileSync(resolve(process.cwd(),"src/app/api/ministries/[id]/assignments/import/route.ts"),"utf8");
+const page=readFileSync(resolve(process.cwd(),"src/app/admin/ministries/[id]/import/page.tsx"),"utf8");
+const component=readFileSync(resolve(process.cwd(),"src/app/admin/DomainCsvImport.tsx"),"utf8");
+const detail=readFileSync(resolve(process.cwd(),"src/app/admin/ministries/[id]/MinistryDetail.tsx"),"utf8");
+for(const role of ["super_admin","church_admin","ministry_leader"] as const)assert.equal(churchRoles[role].authorize({ministries:["manage_teams"]} as never).success,true,role);
+for(const role of ["pastor","secretary","finance_officer","media_editor","member"] as const)assert.equal(churchRoles[role].authorize({ministries:["manage_teams"]} as never).success,false,role);
+assert.match(route,/auth\.api\.getSession/);assert.match(route,/hasPermission\(session\.user\.id,"ministries",\["manage_teams"\]\)/);assert.match(route,/canManageMinistry\(id,session\.user\.id\)/);assert.match(route,/b\.rows\.length>500/);assert.match(route,/memberNumber/);assert.match(route,/lower\(email\)/);assert.match(route,/validDate\(startDate\)/);assert.match(route,/membership_status='active'/);assert.match(route,/deleted_at IS NULL/);assert.match(route,/already has an active assignment/);assert.match(route,/Only one leader/);assert.match(route,/FOR UPDATE/);assert.match(route,/BEGIN/);assert.match(route,/ROLLBACK/);assert.match(route,/COMMIT/);assert.match(route,/ministry\.assignments_imported/);assert.match(route,/role_counts/);
+assert.match(page,/manage_teams/);assert.match(page,/canManageMinistry/);assert.match(page,/DomainCsvImport/);
+assert.match(component,/member_number: "memberNumber"/);assert.match(component,/start_date: "startDate"/);assert.match(component,/assignments\/import/);
+assert.match(detail,/\/import/);assert.match(detail,/canManage/);
+console.log("PASS: ministry member, leader and assignment CSV import permissions, validation, atomicity, audit and UI.");

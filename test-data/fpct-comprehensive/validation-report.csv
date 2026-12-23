@@ -1,0 +1,24 @@
+﻿file,rows,columns,encoding,status
+attendance/attendance-one-session.csv,120,3,UTF-8 BOM,PASS
+content/published-content.csv,280,20,UTF-8 BOM,PASS
+finance/expected-exports/expected-expenses-by-category.csv,9,3,UTF-8 BOM,PASS
+finance/expected-exports/expected-finance-totals.csv,2,6,UTF-8 BOM,PASS
+finance/expected-exports/expected-giving-by-fund.csv,6,3,UTF-8 BOM,PASS
+finance/import/expenses-valid.csv,120,8,UTF-8 BOM,PASS
+finance/import/giving-valid.csv,120,7,UTF-8 BOM,PASS
+finance/validation/expenses-duplicate-reference.csv,2,8,UTF-8 BOM,PASS
+finance/validation/expenses-invalid.csv,8,8,UTF-8 BOM,PASS
+finance/validation/giving-duplicate-reference.csv,2,7,UTF-8 BOM,PASS
+finance/validation/giving-invalid.csv,8,7,UTF-8 BOM,PASS
+members/members.csv,120,19,UTF-8 BOM,PASS
+ministries/assignments-one-ministry.csv,120,5,UTF-8 BOM,PASS
+ministries/ministries.csv,100,5,UTF-8 BOM,PASS
+reference/church-settings-fixture.csv,1,12,UTF-8 BOM,PASS
+reference/expense-categories.csv,9,3,UTF-8 BOM,PASS
+reference/funds.csv,6,3,UTF-8 BOM,PASS
+reference/payment-methods.csv,5,1,UTF-8 BOM,PASS
+reference-only/announcements-fixture.csv,120,7,UTF-8 BOM,PASS
+reference-only/ministry-activities-fixture.csv,120,8,UTF-8 BOM,PASS
+reference-only/prayer-requests-fixture.csv,120,6,UTF-8 BOM,PASS
+reference-only/service-requests-fixture.csv,120,7,UTF-8 BOM,PASS
+visitors/visitors.csv,120,10,UTF-8 BOM,PASS

@@ -87,7 +87,7 @@ export async function PATCH(request: NextRequest) {
     await client.query(
       "INSERT INTO app.audit_log (actor_user_id, action, resource, resource_id, metadata) " +
       "VALUES ($1, 'member.self_profile_updated', 'member', $2, $3::jsonb)",
-      [session.user.id, result.rows[0].id, JSON.stringify({ member_number: result.rows[0].member_number, fields: Object.keys(data) })],
+      [session.user.id, result.rows[0].id, JSON.stringify({ member_number: result.rows[0].member_number, fields: Object.keys(data), ...(consent === undefined ? {} : { email_communications_consent: consent }) })],
     );
     await client.query("COMMIT");
     return NextResponse.json({ member: result.rows[0] });

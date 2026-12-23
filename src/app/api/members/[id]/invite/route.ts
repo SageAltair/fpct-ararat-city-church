@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import { emailDeliveryConfigured } from "@/lib/email/resend";
+import { resolvePublicAppUrl } from "@/lib/public-app-url";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,11 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: "Configure SMTP delivery or Resend with EMAIL_FROM before sending invitations." }, { status: 503 });
   }
 
+  try {
+    resolvePublicAppUrl();
+  } catch {
+    return NextResponse.json({ error: "Invitation links are disabled until FPCT_PUBLIC_APP_URL is set to a publicly reachable HTTPS custom domain." }, { status: 503 });
+  }
   const { id } = await context.params;
   const client = await databasePool.connect();
   let memberEmail = "";

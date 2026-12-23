@@ -1,0 +1,9 @@
+﻿fund_code,donor_name,amount,payment_method,received_on,external_reference,notes
+NOT_A_REAL_FUND,Grace Mlay,22919.00,cash,2026-12-21,QA-GIVING-0001,Synthetic giving fixture 001; not a real contribution.
+TITHES,Pendo Mrema,0,bank_transfer,2026-12-19,QA-GIVING-0002,Synthetic giving fixture 002; not a real contribution.
+OFFERINGS,Neema Mwaipaja,38757.00,crypto,2026-12-17,QA-GIVING-0003,Synthetic giving fixture 003; not a real contribution.
+MISSIONS,Ester Mwakasege,46676.00,cheque,2026-02-30,QA-GIVING-0004,Synthetic giving fixture 004; not a real contribution.
+BUILDING,Elia Mwakibolwa,54595.00,other,2026-12-13,,Synthetic giving fixture 005; not a real contribution.
+BENEVOLENCE,Baraka Mfinanga,12.999,cash,2026-12-11,QA-GIVING-0006,Synthetic giving fixture 006; not a real contribution.
+GENERAL,Daudi Mwakalinga,70433.00,bank_transfer,2026-12-09,XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX,Synthetic giving fixture 007; not a real contribution.
+bad code,Debora Magesa,78352.00,mobile_money,2026-12-07,QA-GIVING-0008,Synthetic giving fixture 008; not a real contribution.

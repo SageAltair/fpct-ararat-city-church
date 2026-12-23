@@ -1,6 +1,6 @@
 # FPCT Ararat City Church: implementation status
 
-Last source inventory: 2026-12-21
+Last source inventory: 2026-12-23
 Branch inspected: `chore/phase-00-preservation`
 
 ## How to read this register
@@ -10,18 +10,18 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 34 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 39 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Last verified source baseline before this reconciliation batch: ea49160 on chore/phase-00-preservation.
+- Current committed HEAD inspected for this update: 15efcc1 on chore/phase-00-preservation (worktree contains uncommitted changes).
 
 ## Feature inventory
 
 | Area | Repository evidence | Status | Remaining release evidence / work |
 |---|---|---|---|
 | Public website | Home, about, church-life, announcements, events, ministries, resources routes | Implemented | Current production-like visual, responsive, accessibility, SEO and bilingual content review |
-| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Current hosted staging sign-in, verification, recovery and session lifecycle pass |
+| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Password setup, reset and email-verification links now require a public HTTPS custom domain. Hosted invitation QA is blocked until a custom domain is attached and verified outside Vercel SSO. |
 | Admin dashboard | `/admin` and role-aware dashboard client | Implemented | Confirm all role-specific summaries and links against current staging data |
 | Member management | Member list/create/detail, profile editing, account invite/link, role manager, repository and validation | Implemented | Complete admin-to-member portal lifecycle and duplicate/data-integrity review |
 | Member portal | Dashboard, attendance, discipleship, events, ministries, notifications, prayer, profile and requests | Implemented | End-to-end verification of each action and visibility boundary |
@@ -30,13 +30,13 @@ This is a source-code inventory, not a declaration that every workflow is produc
 | Ministries | Ministry list/create/detail, activities, assignments, attendance and reports | Implemented | Verify leader permissions and complete activity/attendance/report workflow |
 | Events | Public/admin/member registration, roster, waitlist, confirmation and cron promotion | Implemented | Verify current hosted delivery/cron behavior and cancellation notifications; notification coverage remains a product gap to confirm |
 | Pastoral care | Prayer requests, care cases/notes, discipleship paths/enrollments/check-ins | Implemented | Verify sensitive record access with real role sessions and complete pastoral workflows |
-| Finance | Giving, verification/rejection/reversal, expenses, receipt handling, period controls, finance audit | Implemented | Authenticated staging receipt upload/download and complete finance approval/reconciliation journey |
+| Finance | Giving entry/reversal, expenses, receipt handling, period controls, finance audit; giving verification workflow removed | Implemented | Authenticated staging receipt upload/download and complete expense approval/payment/reconciliation journey. New giving is recorded on entry; legacy verification metadata remains read-only for historical records. |
 | Content and publishing | Admin content workspace, event/sermon/media forms, edit/report/visibility controls | Implemented | Re-test publishing lifecycle and public rendering after current code changes |
 | Communication | Announcements, ministry targeting, email campaign drafts/sending, preferences and analytics | Implemented | Verify actual delivery, retry, consent, unsubscribe/preference behavior and failure reporting in staging |
 | Reports | General/monthly and ministry reporting, recipients and delivery scheduling | Implemented | Verify generated report accuracy and actual scheduled delivery in staging |
 | Church settings | Settings page/form and public settings API | Implemented | Verify every editable setting affects public/admin behavior and both locales |
 | Audit | Admin audit view and module audit events | Implemented | Confirm coverage and privacy-safe metadata for all sensitive operations |
-| Infrastructure and release | Migration runner, staging configuration, storage adapter, backup/reconciliation documentation and release QA script | Partially verified | Current staging migration parity, hosted deployment configuration, backup/restore drill and full operational monitoring |
+| Infrastructure and release | Migration runner, staging configuration, storage adapter, backup/reconciliation documentation and release QA script | Partially verified | Local Phase 03 integrity suite passes against an isolated PostgreSQL test database. Staging migration parity, public invitation domain, hosted deployment configuration, backup/restore drill and operational monitoring remain outstanding. |
 
 ## Known repository/documentation issues found in this inventory
 
@@ -48,8 +48,8 @@ This is a source-code inventory, not a declaration that every workflow is produc
 
 ## Release blockers / evidence still required
 
-- A current, approved staging deployment must be tied to the intended Git commit and correct staging-only database/storage configuration. The connected Vercel deployment lookup returned 403, so the deployed commit remains unverified. This inventory did not deploy anything.
-- Staging migration reconciliation is blocked by confirmed schema drift: the Supabase management ledger contains application migrations `0001`–`0020`, `0028`, `0033` and `0034`, plus four staging-specific records, but omits `0022`–`0027` and `0029`–`0032`. Live inspection confirms missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
+- The connected Vercel project reports a READY latest deployment, but it is not marked live and has no production target. Its only assigned domains are Vercel preview aliases; SSO protection is enabled for all deployments except custom domains. No custom domain is attached, so password setup and verification links cannot yet be made publicly reachable. The deployed commit remains unverified. This inventory did not deploy anything.
+- Staging migration reconciliation remains blocked by confirmed schema drift: the last inspected Supabase management ledger contained application migrations 0001–0020, 0028, 0033 and 0034, plus four staging-specific records, but omitted 0022–0027 and 0029–0032. Local migrations 0035–0039 have since been added and are not evidenced as applied to staging. Live inspection previously confirmed missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
 - Complete authenticated browser workflows must be verified against that current staging build, rather than inferred from old route smoke tests or source assertions.
 - Actual email delivery, cron execution, finance receipt upload/download, event waitlist notifications and report delivery need current staging evidence.
 - Database backup and restore need a recent, documented restore drill. The connected Supabase tools cannot list/download backups; inspect the staging project at Dashboard -> Database -> Backups. A schema-only snapshot is not a data backup, and a backup file existing is not equivalent to a successful restore.
@@ -58,7 +58,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 
 ## Execution order
 
-1. Resolve staging deployment/configuration access without changing production.
+1. Assign and verify a publicly reachable staging custom domain for invitations, confirm staging deployment/configuration access, and keep production untouched.
 2. Reconcile staging migration ledger against the current repository and verify the deployed commit.
 3. Run one coordinated authenticated staging workflow covering member lifecycle, visitor conversion, attendance, ministries, events/waitlist, care, finance, content, communication and reports. Reuse one session and synthetic fixtures; clean them up.
 4. Fix confirmed workflow failures, not speculative edge cases. Keep targeted checks close to each fix.
@@ -70,3 +70,24 @@ This is a source-code inventory, not a declaration that every workflow is produc
 This register was created from repository routes, module directories, migration filenames, package scripts and existing dated operational notes. It does not claim that all features were freshly tested, that the current code is deployed to staging, or that production is ready.
 
 - A staging-only reconciliation candidate is prepared in database/staging-migrations/20261221_fpct_staging_schema_reconciliation.sql. It skips local-only migration 0021, repairs two stale constraints, and creates RLS policies/grants for fpct_staging_runtime on new tables. It passed two atomic executions against an isolated local PostgreSQL clone reconstructed from the staging schema-only snapshot, including idempotency and finance-trigger behavior checks. It has not been applied to staging. A complete recoverable backup/PITR point and deployed-commit verification remain hard prerequisites.
+
+## Evidence added 2026-12-23
+
+- Isolated local PostgreSQL test database `fpct_phase03_test` was created on loopback port 55432; all 39 repository migrations applied there. No staging or production database was changed.
+- `pnpm run test:phase03`: PASS, 27 integrity checks. This covered cron authentication, church settings, member lifecycle/audit rollback, media deletion and restoration, brand-media reference protection, email campaign retry/concurrency and runtime grants. Email delivery used a fake provider.
+- `pnpm run test:authorization`: PASS, 249 assertions across eight roles, including removal of giving verification permission and endpoint/UI references.
+- TypeScript, targeted ESLint, next build and git diff --check: PASS.
+- Giving verification API and UI actions were removed. New giving records and imports are stored as recorded. Existing verified, rejected and pending-verification records and their audit/export metadata were preserved; no financial records were rewritten.
+- Media used as the church logo/favicon is protected from deletion or privatization. Church settings reject missing, private or unsupported brand media.
+- Visitor contact consent now records timestamp and capturing user. Member date-only normalization was corrected for node-postgres local-date parsing.
+- Outbound password setup, password reset, email verification and waitlist links now require a public HTTPS custom domain. The member invitation API checks this before creating or linking a portal account. The existing Vercel preview aliases are SSO-protected, so the staging invitation workflow intentionally refuses to send links until a public custom domain is configured and verified.
+- Authenticated local finance CSV import E2E: PASS. A temporary Better Auth super-admin exercised both giving and expense import pages, templates and API preview/commit routes. Database reads confirmed giving status `recorded` (TZS 125.50), expense status `submitted` (TZS 75.25) with no approver or payer, per-record audit entries, duplicate-reference rejection, preview without writes and complete fixture/account cleanup. Available as `pnpm run test:finance:imports:e2e`; this does not establish staging behavior or browser file-picker automation.
+- Finance import documentation now matches the removed giving-verification workflow: new giving is recorded immediately; expense maker-checker approval/payment remains separate.
+
+- Authenticated local directory CSV import E2E: PASS. One temporary Better Auth super-admin session exercised member, ministry, ministry-assignment and visitor import pages/templates/APIs. Two rows per domain were previewed without writes, committed, queried directly from PostgreSQL and then fully cleaned up. Member records received generated ACC numbers and individual plus batch audit events; ministry types/status, assignment leader/member roles, visitor locale/first-visit/contact-consent values persisted correctly; duplicates were rejected and the one-active-leader rule was verified. All four import pages returned HTTP 200. The member import page was moved to the shared CSV component after its dedicated page returned HTTP 500; the member CSV template was aligned to supported fields by removing the unsupported country column. Available as `pnpm run test:directory:imports:e2e`; local only.
+- Authenticated local event-registration and visitor-care E2E: PASS. A temporary super-admin created a draft event through the API, it was published only in the local QA database to avoid member notifications, and two public attendee registrations were created. Duplicate registration was rejected; the authenticated roster was protected; staff status changes to attended/cancelled worked and an invalid transition was rejected. Visitor creation, denied phone contact without consent, permitted in-person follow-up, explicit consent capture, permitted phone follow-up, history, due-follow-up queue and audit trail were verified. All test users, events, registrations, visitors, follow-ups and audit rows were removed. Available as `pnpm run test:event-visitor:workflows:e2e`; local only.
+- Local automation schedule verification: PASS. All four named Vercel Schedules entries parse and match their intended routes, five-field expressions and GET method. UTC expressions map to the admin page's Tanzania times (UTC+3). Visitor-follow-up and event-waitlist endpoints returned 401 for both missing and incorrect bearer tokens. The event waitlist service test passed FIFO promotion and 24-hour offer expiry. No valid-token cron job was invoked, no notification/email side effects were triggered, and no remote Vercel schedule registration or deployment was changed or claimed.
+- Finance period controls: PASS, 7 targeted tests. Initial opening cash balance is captured during first-period reconciliation; subsequent periods carry forward the previous closed count. Closed-period snapshots remain immutable, new giving/cash payments are blocked for closed periods, and a current-period compensating reversal is permitted. No opening-balance CSV import is required.
+- Public account-link URL policy: PASS. `pnpm run test:public-app-url` confirms only a public HTTPS origin is accepted; localhost, private IPs and Vercel preview aliases are rejected, and password-reset/email-verification paths preserve their tokens when canonicalized. TypeScript, targeted ESLint, package JSON parse and `git diff --check` passed after adding this regression test.
+- Staging invitation/password-setup E2E: BLOCKED before any staging mutation or email send. `.env.staging.local` has no `FPCT_PUBLIC_APP_URL`; its `NEXT_PUBLIC_APP_URL` is a protected `*.vercel.app` preview alias, and `BETTER_AUTH_URL` is localhost. The safe URL resolver correctly rejects all three as an email destination. The staging invitation script also requires `FPCT_STAGING_ADMIN_PASSWORD`, which is absent. Vercel project-domain API access returned 403 and no Vercel CLI is installed on the connected machine, so no custom domain could be verified or configured. Staging and production were not changed. Once a publicly reachable HTTPS custom domain is assigned to the staging app and `FPCT_PUBLIC_APP_URL` plus the authorized staging admin password are configured, rerun the invitation flow and redeem the link end-to-end.
+- Public registration fail-closed E2E: PASS, local only. With local SMTP configured but no safe public origin, the registration eligibility endpoint returned 503; a direct POST to Better Auth's sign-up endpoint (bypassing the UI preflight) was also blocked by the server-side create hook. PostgreSQL confirmed no portal user was created and the member remained unlinked. Temporary admin/member fixtures were removed and cleanup counts were zero. Available as `pnpm run test:registration:guard` (requires local app on port 3000 and a local DB with no public origin).

@@ -306,3 +306,16 @@
 - Improved the browser test to report the widest overflowing elements on failure and block `/api/engagement` requests during visual testing. The local `app.web_engagement_events` count remained 349 after the run, confirming no test analytics were written.
 - No CSS change was necessary for the previously reported public tablet overflow; it is already resolved in the current code. This does not certify admin tables/forms, 200% zoom, real-device behaviour or all keyboard flows. P1.2 remains IN PROGRESS for those remaining surfaces.
 - Local-only test. No staging, Vercel, Supabase or production resources were changed.
+
+
+## Evidence added 2026-12-24 - Task 14 public analytics consent
+
+- Created isolated branch `staging/task-14-analytics-consent` from Task 13.
+- Added a bilingual Swahili/English public analytics choice panel. First-time visitors receive no analytics identifier and no analytics events until explicit acceptance. Decline is equally visible and does not restrict site access.
+- Added a persistent footer privacy-choice control. Reopening choices changes consent to pending, immediately removes the browser analytics identifier and pauses tracking. Users can accept or decline again.
+- Consent cookie uses Path=/, SameSite=Lax, one-year expiry and Secure on HTTPS.
+- Enforced consent server-side on POST /api/engagement. Missing, declined and pending consent return 204 without recording; accepted requests proceed through normal event validation and handling.
+- Automated policy test: PASS. API test: PASS (anonymous/declined/pending ignored; accepted reaches validation). Headless Chrome test: PASS for first visit, decline, reopening, accept, identifier creation after acceptance and withdrawal/identifier removal. Analytics POSTs were intercepted during browser tests to prevent test writes.
+- Targeted ESLint, TypeScript and full production build: PASS. No schema migration required.
+- Local only. No staging, Vercel, Supabase or production resources changed.
+- Scope note: this is a consent gate for first-party website analytics, not a complete privacy-policy, data-subject request or retention-compliance implementation. Existing records are not deleted by withdrawing consent.

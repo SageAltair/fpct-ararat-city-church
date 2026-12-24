@@ -466,3 +466,100 @@ html[data-theme="dark"] .visitor-info-grid h2,html[data-theme="dark"] .visitor-c
 html[data-theme="dark"] .visitor-info-grid p,html[data-theme="dark"] .visitor-contact-grid p,html[data-theme="dark"] .visitor-privacy-note { color:#c1ccc3; }
 html[data-theme="dark"] .visitor-eyebrow { color:#d2b77f!important; }
 @media(max-width:680px){.visitor-info-grid,.visitor-contact-grid{grid-template-columns:minmax(0,1fr);gap:36px;padding-block:42px}}
+
+/* Public analytics choices: compact, accessible and available again from the footer. */
+.footer-privacy-choice {
+  min-height: 44px;
+  padding: 8px 4px;
+  color: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.privacy-consent-banner {
+  position: fixed;
+  z-index: 100;
+  right: clamp(12px, 2vw, 24px);
+  bottom: clamp(12px, 2vw, 24px);
+  display: flex;
+  width: min(760px, calc(100vw - 24px));
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px 20px;
+  border: 1px solid #dfe4db;
+  border-radius: 16px;
+  background: #fff;
+  color: #263b30;
+  box-shadow: 0 12px 42px rgb(24 42 31 / 18%);
+}
+.privacy-consent-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.privacy-consent-copy p {
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.privacy-consent-copy span {
+  display: block;
+  color: #667168;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.privacy-consent-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.privacy-consent-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #dfe4db;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.privacy-consent-decline {
+  background: #fff;
+  color: #344b3a;
+}
+.privacy-consent-accept {
+  border-color: #173d30 !important;
+  background: #173d30;
+  color: #fff;
+}
+html[data-theme="dark"] .privacy-consent-banner {
+  border-color: #405247;
+  background: #1a2922;
+  color: #e7ece6;
+}
+html[data-theme="dark"] .privacy-consent-copy span {
+  color: #b8c4b8;
+}
+html[data-theme="dark"] .privacy-consent-decline {
+  border-color: #536558;
+  background: #22352b;
+  color: #e7ece6;
+}
+@media (max-width: 600px) {
+  .privacy-consent-banner {
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    width: auto;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    padding: 15px;
+  }
+  .privacy-consent-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .privacy-consent-actions button {
+    padding: 0 8px;
+  }
+}

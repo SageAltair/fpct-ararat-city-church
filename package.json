@@ -54,7 +54,10 @@
     "test:append-only-grants": "tsx scripts/test-append-only-grants.ts",
     "test:public-resource-rights": "node scripts/test-public-resource-rights.mjs",
     "test:media-rights-policy": "tsx scripts/test-media-rights-policy.ts",
-    "test:workflow-toolchain": "node scripts/test-workflow-toolchain.mjs"
+    "test:workflow-toolchain": "node scripts/test-workflow-toolchain.mjs",
+    "test:analytics-consent": "tsx scripts/test-analytics-consent.ts",
+    "test:analytics-consent:api": "node scripts/test-analytics-consent-api.mjs",
+    "test:analytics-consent:browser": "node scripts/test-analytics-consent-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

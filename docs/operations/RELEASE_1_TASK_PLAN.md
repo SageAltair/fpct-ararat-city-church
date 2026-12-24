@@ -238,7 +238,7 @@
 
 ## Evidence added 2026-12-24 - Task 07 shared authentication rate limits
 
-- Better Auth 1.7.30 is configured for database-backed rate-limit storage with the existing 10 requests / 60 seconds global rule. Migration 0040 creates public.rateLimit and an index on lastRequest; local runtime grants include DML access only.
+- Better Auth 1.7.30 is configured for database-backed rate-limit storage in production, while local development remains memory-backed until migration 0040 is applied. The existing 10 requests / 60 seconds global rule is retained. Migration 0040 creates public.rateLimit and an index on lastRequest; local runtime grants include DML access only.
 - `pnpm run test:auth-rate-limit`: PASS. Test provisions a temporary schema on local PostgreSQL, applies the migration, and verifies the actual project auth instance plus a second independent auth instance share a counter. A separate client IP remains independent. Temporary schema is removed in cleanup.
 - `pnpm run test:migration-checksum`: PASS. Migration SQL hashes are now canonicalized to LF and BOM-free form, so Git Windows CRLF checkout no longer causes false mismatches.
 - Read-only local migration status is still BLOCKED by two genuine checksum mismatches in applied migrations 0024 and 0037. The corresponding database objects exist, but historical SQL has not been recovered. Do not edit the ledger or run migrations until these two are reconciled. Migration 0040 remains pending and was not applied to the normal local database.

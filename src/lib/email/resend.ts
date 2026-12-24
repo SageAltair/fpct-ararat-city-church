@@ -15,20 +15,27 @@ function smtpConfigured() {
 function resendConfigured() {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 }
+function selectedEmailProvider(): "smtp" | "resend" {
+  const preference = process.env.EMAIL_PROVIDER?.trim().toLowerCase();
+  if (preference === "smtp" || preference === "resend") return preference;
+  return smtpConfigured() ? "smtp" : "resend";
+}
+
 export function emailDeliveryConfigured() {
-  return smtpConfigured() || resendConfigured();
+  return selectedEmailProvider() === "smtp" ? smtpConfigured() : resendConfigured();
 }
 
 /** SMTP has no idempotency contract; Resend requests use the supplied key. */
 export function emailDeliverySupportsIdempotency() {
-  return !smtpConfigured() && resendConfigured();
+  return selectedEmailProvider() === "resend" && resendConfigured();
 }
 
 export async function sendChurchEmail(input: EmailInput): Promise<SendResult> {
   const from = process.env.EMAIL_FROM;
   if (!from) throw new Error("Email delivery is not configured. Set EMAIL_FROM.");
 
-  if (smtpConfigured()) {
+  if (selectedEmailProvider() === "smtp") {
+    if (!smtpConfigured()) throw new Error("SMTP is selected but SMTP_HOST, SMTP_USER, SMTP_PASS, or EMAIL_FROM is missing.");
     const port = Number(process.env.SMTP_PORT ?? 465);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new Error("SMTP_PORT must be a valid TCP port.");

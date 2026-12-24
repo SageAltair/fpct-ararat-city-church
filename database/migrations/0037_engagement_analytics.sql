@@ -11,5 +11,14 @@ CREATE INDEX IF NOT EXISTS web_engagement_events_type_created_idx ON app.web_eng
 CREATE INDEX IF NOT EXISTS web_engagement_events_path_created_idx ON app.web_engagement_events(page_path,created_at DESC);
 CREATE INDEX IF NOT EXISTS web_engagement_events_visitor_created_idx ON app.web_engagement_events(visitor_hash,created_at DESC);
 COMMENT ON TABLE app.web_engagement_events IS 'Anonymous first-party analytics. Stores a server-hashed random visitor token; never stores IP, user agent, query strings or form content.';
-GRANT SELECT, INSERT, DELETE ON app.web_engagement_events TO fpct_local_app;
-GRANT USAGE, SELECT ON SEQUENCE app.web_engagement_events_id_seq TO fpct_local_app;
+DO $fpct$
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='fpct_local_app') THEN
+  EXECUTE 'GRANT SELECT, INSERT, DELETE ON app.web_engagement_events TO fpct_local_app';
+  EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE app.web_engagement_events_id_seq TO fpct_local_app';
+ END IF;
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='fpct_staging_runtime') THEN
+  EXECUTE 'GRANT SELECT, INSERT, DELETE ON app.web_engagement_events TO fpct_staging_runtime';
+  EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE app.web_engagement_events_id_seq TO fpct_staging_runtime';
+ END IF;
+END $fpct$;

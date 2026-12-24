@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {createHmac} from "node:crypto";
+import {getResendClickHost,getResendEventOccurredAt,getResendEventRecipient,verifyResendWebhook} from "../src/lib/email/resend-webhook";
+const now=1800000000,secret="whsec_"+Buffer.from("phase03-webhook-test-secret").toString("base64"),id="evt_1",ts=String(now);
+const raw=JSON.stringify({type:"email.delivered",created_at:"2026-12-24T10:00:00.000Z",data:{email_id:"re_123",to:["member@example.org"]}});
+const sig=createHmac("sha256",Buffer.from(secret.slice(6),"base64")).update(id+"."+ts+"."+raw).digest("base64");
+const headers=new Headers({"svix-id":id,"svix-timestamp":ts,"svix-signature":"v1,"+sig});
+const event=verifyResendWebhook(raw,headers,secret,now);
+assert.equal(event.type,"email.delivered");assert.equal(getResendEventRecipient(event.data?.to),"member@example.org");
+assert.equal(getResendEventOccurredAt(event),"2026-12-24T10:00:00.000Z");
+assert.throws(()=>verifyResendWebhook(raw,new Headers(),secret,now),/Missing webhook/);
+assert.throws(()=>verifyResendWebhook(raw,headers,secret,now+600),/outside the allowed window/);
+assert.throws(()=>verifyResendWebhook(raw,new Headers({"svix-id":id,"svix-timestamp":ts,"svix-signature":"v1,bad"}),secret,now),/Invalid webhook signature/);
+assert.throws(()=>verifyResendWebhook(raw,headers,undefined,now),/not configured/);
+assert.equal(getResendClickHost({type:"email.clicked",data:{email_id:"x",click:{link:"https://fpct.or.tz/events"}}}),"fpct.or.tz");
+console.log("PASS: Resend webhook signature, replay-window, payload and tracking helper tests.");

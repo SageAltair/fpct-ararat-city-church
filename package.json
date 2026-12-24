@@ -29,6 +29,8 @@
     "test:finance:periods": "tsx scripts/test-finance-period-controls.ts",
     "test:event-waitlist": "tsx scripts/test-event-waitlist.ts",
     "test:campaign-delivery-policy": "tsx scripts/test-campaign-delivery-policy.ts",
+    "test:resend-webhook": "tsx scripts/test-resend-webhook.ts",
+    "test:email-provider": "tsx scripts/test-email-provider-selection.ts",
     "test:media-reconciliation-policy": "tsx scripts/test-media-reconciliation-policy.ts",
     "test:attendance:global-export": "tsx scripts/test-attendance-global-export.ts",
     "test:ministries:import": "tsx scripts/test-ministry-assignment-import.ts",
@@ -40,6 +42,7 @@
     "test:event-visitor:workflows:e2e": "tsx scripts/test-authenticated-event-visitor-workflows.ts",
     "test:public-app-url": "tsx scripts/test-public-app-url.ts",
     "test:registration:guard": "tsx scripts/test-registration-guard-without-public-origin.ts",
+    "test:cron-auth": "tsx scripts/test-cron-auth.ts",
     "test:media-delete": "tsx scripts/test-media-delete.ts",
     "test:member-audit-policy": "tsx scripts/test-member-audit-policy.ts",
     "test:staging:task03": "tsx scripts/test-staging-task03.ts"

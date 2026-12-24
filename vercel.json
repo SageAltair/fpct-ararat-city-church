@@ -2,24 +2,32 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
     "monthly-church-reports": {
-      "schedule": "0 5 1 * *",
       "path": "/api/cron/monthly-reports",
-      "requestMethod": "GET"
+      "requestMethod": "GET",
+      "schedule": "0 8 1 * *",
+      "timezone": "Africa/Dar_es_Salaam",
+      "jitter": 15
     },
     "analytics-retention-daily": {
-      "schedule": "15 5 * * *",
       "path": "/api/cron/analytics-retention",
-      "requestMethod": "GET"
+      "requestMethod": "GET",
+      "schedule": "15 8 * * *",
+      "timezone": "Africa/Dar_es_Salaam",
+      "jitter": 15
     },
     "visitor-follow-up-daily": {
-      "schedule": "0 5 * * *",
       "path": "/api/cron/visitor-follow-ups",
-      "requestMethod": "GET"
+      "requestMethod": "GET",
+      "schedule": "0 8 * * *",
+      "timezone": "Africa/Dar_es_Salaam",
+      "jitter": 15
     },
     "event-waitlist-hourly": {
-      "schedule": "0 * * * *",
       "path": "/api/cron/event-waitlist",
-      "requestMethod": "GET"
+      "requestMethod": "GET",
+      "schedule": "0 * * * *",
+      "timezone": "Africa/Dar_es_Salaam",
+      "jitter": 15
     }
   }
 }

@@ -9,5 +9,13 @@ CREATE TABLE IF NOT EXISTS app.automation_runs (
  CHECK((status='running' AND completed_at IS NULL) OR (status<>'running' AND completed_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS automation_runs_key_started_idx ON app.automation_runs(automation_key,started_at DESC);
-GRANT SELECT,INSERT,UPDATE ON app.automation_runs TO fpct_local_app;
+DO $fpct$
+BEGIN
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='fpct_local_app') THEN
+  EXECUTE 'GRANT SELECT,INSERT,UPDATE ON app.automation_runs TO fpct_local_app';
+ END IF;
+ IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='fpct_staging_runtime') THEN
+  EXECUTE 'GRANT SELECT,INSERT,UPDATE ON app.automation_runs TO fpct_staging_runtime';
+ END IF;
+END $fpct$;
 COMMENT ON TABLE app.automation_runs IS 'Operational execution history for scheduled church automations. Contains aggregate results only, not member or visitor personal data.';

@@ -51,7 +51,8 @@
     "test:auth-rate-limit": "tsx scripts/test-auth-rate-limit.ts",
     "test:migration-checksum": "tsx scripts/test-migration-checksum.ts",
     "test:security-headers": "tsx scripts/test-security-headers.ts",
-    "test:append-only-grants": "tsx scripts/test-append-only-grants.ts"
+    "test:append-only-grants": "tsx scripts/test-append-only-grants.ts",
+    "test:public-resource-rights": "node scripts/test-public-resource-rights.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

@@ -1,4 +1,4 @@
-# FPCT Ararat City Church — Release 1.0 implementation task plan
+# FPCT Ararat City Church â€” Release 1.0 implementation task plan
 
 **Planning basis:** *FPCT Ararat City Church platform audit*, 2026-12-24 (15 pages).
 **Scope:** one FPCT Ararat City Church installation; local and staging implementation only. Production remains explicitly out of scope until a separate release approval.
@@ -21,11 +21,11 @@
 - **Email/cron hardening:** isolated and pushed as commit 85eb8af on staging/email-cron-hardening. Local typecheck, lint, focused email/webhook/cron/waitlist tests and production build PASS. Its Vercel preview build is BLOCKED because that branch has no branch-scoped DATABASE_URL or BETTER_AUTH_SECRET; the existing 18 staging variables are scoped to the Task 03 branch. Resend API/webhook credentials are not configured. No migrations were applied. Production untouched.
 - **Staging database:** the operational notes record a 2026-12-23 schema reconciliation and a restorable application-scope backup with isolated restore validation. The audit report says staging is out of step. Reconfirm the live ledger, deployed commit and backup freshness before any further DDL. Do not assume either note supersedes live evidence.
 
-## P0 — release safety and legal blockers
+## P0 â€” release safety and legal blockers
 
 ### P0.1 Remove unlicensed public publications
 
-**Status - IN PROGRESS (2026-12-24):** the audited John MacArthur PDF has been removed from the current public tree and catalogue. A rights register is at docs/content/RESOURCE_RIGHTS_REGISTER.md; 10 remaining items are pending written-rights/authorship verification. P0.1 is not complete.
+**Status - IN PROGRESS (2026-12-24):** the audited John MacArthur PDF is withdrawn and the 10 remaining static files are quarantined outside the repository after SHA-256 preservation checks. The public static catalogue is empty and a regression test confirms none of the 10 files is publicly served. The separate database-backed media library still needs a rights audit; the 10 quarantined items also need written-rights/authorship verification before any republication. P0.1 is not complete.
 - Inventory every downloadable/publication file, catalogue entry, thumbnail and public link.
 - Immediately unpublish/remove the John MacArthur title identified by the audit unless written permission is produced. Check every other book for documented rights.
 - Preserve only materials authored by the church, public-domain works, or works with recorded permission.
@@ -55,14 +55,14 @@
 - **Hard gate:** no staging DDL until a fresh, complete, data-inclusive staging backup/PITR point is confirmed and a restore into an isolated database is verified. A schema-only or RLS-truncated dump is not sufficient.
 - **Done when:** ledger and live schema reconcile, policies/grants are verified, backup restore drill is recorded, and a fresh staging-only release check passes. Production is not part of this task.
 
-## P1 — required for Release 1.0
+## P1 â€” required for Release 1.0
 
 ### P1.1 Public language routing and encoding
 
 **Status - IN PROGRESS (2026-12-24):** Task 04 now provides stable `/sw` and `/en` routes for the public navigation pages, locale-aware public links and language switching, first-party locale persistence, and locale-prefixed login/register/password-setup entry points. Existing unprefixed URLs remain available. Local route smoke checks, rendered-language checks, targeted ESLint, TypeScript, Next.js production build and encoding scan PASS. Remaining: complete language-copy alignment, human Swahili review and staging verification.
 - Introduce one shared locale source and stable public routes: `/sw` as default and `/en` for English.
 - Preserve locale through navigation, reload, sign-in entry and internal links; do not mix Swahili and English in one content block.
-- Re-save affected files as UTF-8 and remove all mojibake such as `Â©` and `Â·`.
+- Re-save affected files as UTF-8 and remove all mojibake such as `Ã‚Â©` and `Ã‚Â·`.
 - Keep the complete Swahili and English versions aligned.
 - **Done when:** locale survives navigation and reload on every public route; automated scan finds no known mojibake; human Swahili review is signed off.
 
@@ -70,7 +70,7 @@
 
 **Status - IN PROGRESS (2026-12-24):** local Task 05 adds a public skip link/main-content target, keyboard-operable locale-aware navigation (Escape closes and restores focus), 44px+ controls, stronger visible focus, responsive nav collapse at 1100px, tablet/mobile grid reflow, text wrapping, readable public body copy, reduced-motion support and selected light/dark WCAG AA contrast checks. TypeScript, production build, changed-file ESLint and source-level responsive/locale/encoding tests PASS. Browser viewport checks cover the required sizes plus a 640px CSS viewport as a 200%-zoom-equivalent reflow check. Remaining: complete browser result, exhaustive contrast review, real 200% browser zoom and assistive-technology/manual review.
 - Fix the verified 768px tablet overflow across all public pages; collapse navigation below 1100px.
-- Enforce body text 17–18px where practical and never below 14px; secondary text must remain legible.
+- Enforce body text 17â€“18px where practical and never below 14px; secondary text must remain legible.
 - Make controls at least 44px; add skip link, keyboard-operable menu, visible focus, semantic landmarks and 200% zoom support.
 - Meet WCAG 2.2 AA contrast and interaction expectations.
 - **Done when:** no horizontal overflow at 320, 375, 430, 768, 1024, 1280 and desktop widths; keyboard, zoom and contrast checks pass.
@@ -124,20 +124,20 @@
 - Verify all four scheduled jobs with correct bearer secret, schedule, timezone, concurrency lock and observable outcomes. Do not trigger bulk notifications during QA.
 - **Done when:** each journey has recipient-approved delivery or database evidence, correct audit records, retry/idempotency evidence and clean fixture cleanup.
 
-## P2 — usability, performance and operational quality
+## P2 â€” usability, performance and operational quality
 
 ### P2.1 Dashboard navigation and task-first home
 - Replace totals-first landing with role-specific tasks due today: follow-ups, approvals, attendance and drafts.
-- Use the proposed activity navigation: **Today · People · Gatherings · Care · Publish · Money · Reports · Settings**.
+- Use the proposed activity navigation: **Today Â· People Â· Gatherings Â· Care Â· Publish Â· Money Â· Reports Â· Settings**.
 - Merge pastoral care, prayer and requests into Care; merge analytics into Reports; move Automations under Settings; merge content and communication into Publish.
 - Hide deferred modules rather than deleting working code. Keep finance visible only to trained/authorized roles. Remove website statistics from roles that do not manage the website.
-- Dashboard role starts: Pastor → Care/follow-ups; Secretary → Visitors/attendance; Ministry leader → own ministry; Finance officer → approvals/month close; Media editor → drafts; Member → next gathering/notices.
+- Dashboard role starts: Pastor â†’ Care/follow-ups; Secretary â†’ Visitors/attendance; Ministry leader â†’ own ministry; Finance officer â†’ approvals/month close; Media editor â†’ drafts; Member â†’ next gathering/notices.
 - **Done when:** staff can complete common daily tasks unaided in short usability sessions; each role sees only its own work.
 
 ### P2.2 Design system and readable interface
 - Replace decorative orbits, grain, side labels, numbering and excessive ornaments with a calm, consistent church identity.
 - Adopt audit token direction as a proposal: Ink `#17201B`, White `#FFFFFF`, Mist `#F3F5F2`, Church green `#1C6B38`, FPCT yellow `#FFD400` reserved for the This Sunday block, Slate `#4F5A53`.
-- Typography proposal: Literata for headings/scripture and Source Sans 3 for interface/body; body 17–18px; minimum 14px.
+- Typography proposal: Literata for headings/scripture and Source Sans 3 for interface/body; body 17â€“18px; minimum 14px.
 - Use one token-based stylesheet, remove duplicate/forced overrides gradually, one primary action per screen, and cards only for comparable items.
 - Keep public, sign-in, member and admin brand consistent. Motion only in response to user action.
 - **Done when:** WCAG 2.2 AA checks pass and all key screens have consistent type, spacing, contrast and interaction patterns.
@@ -155,7 +155,7 @@
 - A failing required test must block deployment.
 - **Done when:** CI runs typecheck, lint, focused unit/integration tests and browser smoke tests; deliberate failing test blocks preview promotion; alerts are demonstrated safely.
 
-## P3 — later, owner-dependent improvements
+## P3 â€” later, owner-dependent improvements
 
 - Gradually align modules with the documented domain/application/infrastructure/presentation layering when those modules are next changed. Do not rewrite the whole system.
 - Format compressed source files as they are touched; do not run a risky mass reformat during release work.
@@ -179,7 +179,7 @@
 
 1. Task 03 preview deployment is READY, but Vercel SSO intercepts unauthenticated requests with its own Login HTML. Obtain an approved staging access path and run real app/API/database/storage checks; the local staging integration test is also blocked by the missing .env.staging.local file.
 2. Email/cron/webhook work is isolated and pushed on staging/email-cron-hardening; resolve branch-scoped staging variables and missing Resend credentials before end-to-end deployment verification.
-3. Continue P0.1 rights verification using the register; only the identified all-rights-reserved publication has been withdrawn so far. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
+3. Continue P0.1 by auditing the separate database-backed public media library and collecting rights evidence for the 10 quarantined files. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
 4. Execute P0.3 framework patch.
 5. Reconfirm staging migration ledger, current deployment commit and recoverable backup; only then plan any staging DDL (P0.4).
 6. Finish P1.1 with human Swahili review and staging verification; then implement P1.2 responsive/accessibility fixes in small local-first slices.
@@ -261,3 +261,14 @@
 - Added migration 0041 to revoke UPDATE from append-only visitor follow-up history, confidential pastoral case notes and anonymous engagement events. Runtime grant synchronization and database/grant-runtime.sql repeat these revokes after broad default privileges.
 - `pnpm run test:append-only-grants`: PASS against an isolated schema and the actual local runtime role. SELECT/INSERT still work; UPDATE is rejected for all three tables. TypeScript, targeted ESLint and diff checks PASS.
 - Migration 0040/0041 not applied to normal local database; staging and production untouched. Recover original 0024/0037 SQL and verify exact schema parity before migration execution.
+
+## Evidence added 2026-12-24 - Task 10 public resource rights quarantine
+
+- Created isolated branch `staging/task-10-resource-rights-quarantine` from the clean Task 09 branch.
+- Cross-checked all 10 remaining static public resource files against `src/modules/content/presentation/resource-catalog.ts` and `public/Resources/`.
+- Because no item had documented authorship, public-domain status or written online-distribution permission, all 10 were copied to the local quarantine directory outside the repository (`C:\Dev\Builder\02-Projects\client\fpct-ararat-city-church-resource-quarantine-20261224`). SHA-256 hashes were verified byte-for-byte before the public copies were removed. No original bytes were deleted.
+- Removed the 10 entries from the public catalogue and left it intentionally empty pending rights approval. The public `public/Resources/` directory now contains no files. No history rewrite was performed; older Git commits may still contain prior versions.
+- Added `pnpm run test:public-resource-rights`, which checks that all 10 filenames are absent from the public directory and catalogue and remain recorded as quarantined in the rights register.
+- The separate database-backed `PublicMediaLibrary` remains a distinct publication path and is not certified by this static-file task; its published records and storage URLs require a separate rights audit.
+- No staging, Vercel, database, storage service or production resources were accessed or modified.
+- P0.1 static publication inventory: **PASS for removal from current public tree**. Overall P0.1 remains **IN PROGRESS** until each item has documented rights approval and the database-backed media library is audited.

@@ -17,7 +17,7 @@
 
 ## Current work carried forward
 
-- **Task 03 — Media deletion and member audit consistency:** implementation committed and pushed as `fa5116f` on `staging/task-03-media-audit`. Local typecheck, focused policy tests and the staging integration test passed. The first Vercel preview build failed because branch-scoped environment variables were absent. Staging-only variables were copied to the Task 03 branch and a new preview build was triggered. Deployment readiness and browser smoke tests are still pending. Production untouched.
+- **Task 03 - Media deletion and member audit consistency:** implementation commit fa5116f and audit-plan documentation commit cc106fd are pushed on staging/task-03-media-audit. The follow-up rights-removal commit 140b083 is also pushed. Vercel deployment dpl_815mfEUe2dbxJnfBXVSfvS9G69uz for commit 140b083 is READY. The preview is SSO-protected: HTTP 200 responses were Vercel Login HTML, not the FPCT application. Browser/API smoke tests and staging integration remain BLOCKED until authenticated preview access and the staging DB/storage test prerequisites are available. Local media deletion and member-audit policy tests PASS. Production untouched.
 - **Email/cron hardening:** isolated and pushed as commit 85eb8af on staging/email-cron-hardening. Local typecheck, lint, focused email/webhook/cron/waitlist tests and production build PASS. Its Vercel preview build is BLOCKED because that branch has no branch-scoped DATABASE_URL or BETTER_AUTH_SECRET; the existing 18 staging variables are scoped to the Task 03 branch. Resend API/webhook credentials are not configured. No migrations were applied. Production untouched.
 - **Staging database:** the operational notes record a 2026-12-23 schema reconciliation and a restorable application-scope backup with isolated restore validation. The audit report says staging is out of step. Reconfirm the live ledger, deployed commit and backup freshness before any further DDL. Do not assume either note supersedes live evidence.
 
@@ -25,7 +25,7 @@
 
 ### P0.1 Remove unlicensed public publications
 
-**Status ? IN PROGRESS (2026-12-24):** the audited John MacArthur PDF has been removed from the current public tree and catalogue. A rights register is at docs/content/RESOURCE_RIGHTS_REGISTER.md; 10 remaining items are pending written-rights/authorship verification. P0.1 is not complete.
+**Status - IN PROGRESS (2026-12-24):** the audited John MacArthur PDF has been removed from the current public tree and catalogue. A rights register is at docs/content/RESOURCE_RIGHTS_REGISTER.md; 10 remaining items are pending written-rights/authorship verification. P0.1 is not complete.
 - Inventory every downloadable/publication file, catalogue entry, thumbnail and public link.
 - Immediately unpublish/remove the John MacArthur title identified by the audit unless written permission is produced. Check every other book for documented rights.
 - Preserve only materials authored by the church, public-domain works, or works with recorded permission.
@@ -165,7 +165,7 @@
 
 ## Immediate next execution sequence
 
-1. Task 03 Vercel preview is READY and public route smoke checks pass; complete the staging DB/storage integration test when the branch-scoped staging connection can be safely used.
+1. Task 03 preview deployment is READY, but Vercel SSO intercepts unauthenticated requests with its own Login HTML. Obtain an approved staging access path and run real app/API/database/storage checks; the local staging integration test is also blocked by the missing .env.staging.local file.
 2. Email/cron/webhook work is isolated and pushed on staging/email-cron-hardening; resolve branch-scoped staging variables and missing Resend credentials before end-to-end deployment verification.
 3. Continue P0.1 rights verification using the register; only the identified all-rights-reserved publication has been withdrawn so far. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
 4. Execute P0.3 framework patch.

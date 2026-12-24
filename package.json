@@ -62,7 +62,12 @@
     "test:public-api-abuse-policy": "node scripts/test-public-api-abuse-policy.mjs",
     "test:public-api-body-limit": "tsx scripts/test-public-api-body-limit.ts",
     "test:public-api-rate-limit-retention": "tsx scripts/test-public-api-rate-limit-retention.ts",
-    "test:expense-separation": "tsx scripts/test-expense-separation.ts"
+    "test:expense-separation": "tsx scripts/test-expense-separation.ts",
+    "test:cron-auth": "tsx scripts/test-cron-auth.ts",
+    "test:cron-config": "node scripts/test-cron-config.mjs",
+    "test:cron-lock": "tsx scripts/test-cron-lock.ts",
+    "test:cron-observability": "tsx scripts/test-cron-observability.ts",
+    "test:cron-idempotency": "node scripts/test-cron-idempotency.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

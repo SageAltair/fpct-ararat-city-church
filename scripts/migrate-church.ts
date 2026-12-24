@@ -122,6 +122,7 @@ async function syncRuntimeGrants(client: PoolClient) {
     "GRANT SELECT, INSERT, UPDATE ON app.church_events, app.event_registrations, app.sermons TO fpct_local_app",
     "GRANT SELECT, INSERT, UPDATE ON app.giving_funds, app.giving_records, app.expense_categories, app.expenses TO fpct_local_app",
     "GRANT SELECT, INSERT, UPDATE ON app.finance_period_closings TO fpct_local_app",
+    "GRANT SELECT, INSERT, UPDATE ON app.automation_runs TO fpct_local_app",
     "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA app TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT SELECT, INSERT, UPDATE ON TABLES TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app",

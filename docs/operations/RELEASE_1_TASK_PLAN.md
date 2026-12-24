@@ -118,6 +118,7 @@
 - **Done when:** automated abuse attempts are rejected, permitted registration works, and role tests prove scope.
 
 ### P1.8 Finance, reports and communications
+**Status - IN PROGRESS (2026-12-24):** Local cron authentication, schedule mapping, idempotency, transaction-scoped concurrency locks and automation-run observability now pass. Hosted secrets, staging grants, actual scheduled runs, finance role sessions and email delivery remain blocked on staging/Vercel access.
 - Verify giving reversal for finance officers under the approved compensating-entry model; preserve immutable financial history.
 - Verify expense submit/approve/pay and period close with real staging role sessions.
 - Verify report totals against source records, exports and month-close snapshots.
@@ -368,3 +369,20 @@
 - Existing expense code already enforces submitter != approver and payer != submitter/approver. Migration 0043 adds database checks for payer separation and refuses migration if conflicting historical rows exist. It has not been applied to the normal local database.
 - `pnpm run test:authorization`: PASS (role matrix and scoped route assertions). `pnpm run test:expense-separation`: PASS on isolated PostgreSQL schemas, including valid three-person flow, both prohibited actor collisions, and migration preflight refusal.
 - Staging role verification, ministry-to-event schema design and three-person staffing confirmation remain open. Task 16 TypeScript, targeted ESLint, Next.js production build and diff checks PASS. No staging or production changes. See `docs/security/ROLE_SCOPE_AND_SEPARATION_AUDIT.md`.
+
+
+## Evidence added 2026-12-24 - Task 17 cron and scheduled-job safety
+
+- `vercel.json` defines four Vercel Schedules with explicit GET request methods: monthly reports, visitor follow-ups, analytics retention and hourly waitlist. Schedule expressions are UTC; local Dar es Salaam run times are 08:00, 08:00, 08:15 and hourly respectively. Vercel Schedules are currently Beta and default to POST/UTC unless configured; all four paths explicitly use GET.
+- All four routes now acquire independent transaction-scoped PostgreSQL advisory locks after bearer authentication. Concurrent same-job invocations return 409 with Retry-After; lock/database setup errors fail closed with 503. Failed transaction cleanup destroys the pooled connection.
+- Automation run start/completion logging is mandatory. Migration 0044 and the staging runtime grant script provide the required automation_runs privileges; neither has been applied.
+- Local tests: cron auth, config mapping, independent-connection lock contention/release, run-history failure propagation and job idempotency all PASS. No cron endpoint was invoked and no email/reminder was sent.
+- Staging CRON_SECRET, staging DB grants, hosted schedule history and recipient isolation remain BLOCKED. Do not deploy/activate these schedules until Vercel confirms the Preview/Production target. No staging or production changes. See `docs/security/CRON_SAFETY_AUDIT.md`.
+
+
+## Task 17 follow-up verification - 2026-12-24
+
+- Lock tests now cover the wrapper lifecycle, 409 overlap response, Retry-After, lock release after success/failure, auto-release on lost database session, fail-closed pool outage, cross-role lock visibility and discarding a connection after uncertain transaction cleanup.
+- Automation observability test now verifies the actual local runtime role can insert and complete `app.automation_runs` inside a transaction, then rolls the transaction back and confirms no test row remains.
+- Implementation uses transaction-scoped advisory locks on a dedicated PostgreSQL client, held in an explicit transaction for the job duration. This supports transaction poolers; job duration and the one-connection-per-running-job pool cost must be monitored.
+- Cron auth/config/lock/observability/idempotency tests, TypeScript, targeted ESLint and production build PASS. No cron endpoint or scheduled job was invoked. Migration 0044 remains unapplied; staging and production remain untouched.

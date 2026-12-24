@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-16-role-scope-audit
+Branch inspected: staging/task-17-cron-safety-audit
 
 ## How to read this register
 
@@ -10,11 +10,11 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 43 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 44 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-16-role-scope-audit (Task 16 role-scope containment and expense separation hardening; isolated PostgreSQL tests only, migrations 0042/0043 not applied to the normal local database, no staging or production resources touched).
+- Current work branch: staging/task-17-cron-safety-audit (Task 17 scheduled-job auth, concurrency and observability hardening; local/isolated tests only, migration 0044 not applied to the normal local database, no staging or production resources touched).
 
 ## Feature inventory
 
@@ -230,3 +230,26 @@ The plan now tracks:
 - Church administrators no longer have confidential pastoral-case permissions or appear in pastoral case staff assignments. Pastors and super-admins retain access. Prayer requests remain a separate policy question.
 - Migration 0043 adds database-level payer/submitter/approver separation with a preflight guard. It is pending and has not been applied to the normal local database.
 - `pnpm run test:authorization` and `pnpm run test:expense-separation` PASS. Task 16 TypeScript, changed-file ESLint, Next.js production build and diff checks PASS. No staging or production resources were touched.
+
+
+- Further backup recovery found eight independent local PostgreSQL dumps containing the exact 0024 ledger entry: checksum `b150078e2789e620e8699fb78c596fefee41493877fd7ee4abf7eb98f576d1cd`, applied 2026-12-18 21:29:33 +03, execution 207 ms. The earliest 18 Dec finance-controls dump predates 0024; the subsequent 18/19 Dec dumps contain the row. This confirms the original applied checksum and timing, but not the SQL text.
+- The 24 Dec giving-normalization dump passes TOC and schema-only extraction and includes 0037's analytics objects. Its schema_migrations data entry fails extraction with an archive EOF error, so it cannot independently confirm the 0037 checksum. The live ledger remains the evidence for that checksum.
+- VS Code local history and local Claude project files were searched for the original SQL identifiers; no copy was found. Google Drive My Drive search found no additional FPCT database artifacts. No backup was restored or modified.
+- Recovery result: 0024 checksum/timestamp **RECOVERED**; 0024 original SQL **NOT RECOVERED**; 0037 original SQL **NOT RECOVERED**. Migration gate remains blocked; do not rewrite historical files or ledger rows.
+
+
+## Evidence added 2026-12-24 - Task 17 cron and scheduled-job safety
+
+- All four Vercel Schedules map to authenticated GET routes and independent PostgreSQL advisory locks. Overlapping same-job invocations are rejected; job start/completion logging is mandatory and fails closed.
+- Migration 0044 and the staging grant script cover runtime access to `app.automation_runs`; neither has been applied.
+- Cron auth, config, lock contention/release, observability and idempotency tests PASS. No cron endpoint was invoked, no notification/email was sent, and no Vercel secret or deployment was changed.
+- Hosted `CRON_SECRET`, staging grants, Preview/Production schedule target and actual run history remain BLOCKED. Vercel documentation warns first deployment may use Production even from a non-production branch; deployment is withheld until project state is confirmed.
+
+
+## Task 17 additional verification - 2026-12-24
+
+- Expanded `test:cron-lock` to exercise the full `withCronLock` wrapper: same-job overlap returns 409/Retry-After, different jobs remain independent, runtime/migration roles share locks, successful and failed work both release locks, a lost database session releases its transaction lock, pool connection failure returns 503, and uncertain transaction cleanup destroys rather than reuses the connection.
+- Expanded `test:cron-observability` with a real local runtime-role transaction: insert an automation run, mark it succeeded, verify the result, roll back, and confirm no test row persists. PASS.
+- Lock implementation uses **transaction-scoped** advisory locks acquired with `pg_try_advisory_xact_lock` inside an explicit transaction. This remains pinned to one backend under transaction pooling; the transaction is held open for the bounded job duration and consumes one pool connection.
+- PASS: cron auth, schedule mapping, advisory-lock integration, observability, idempotency, TypeScript, targeted ESLint and Next.js production build (102 routes). No cron endpoint was invoked; no email, reminder or waitlist offer was sent.
+- Migration 0044 and the staging runtime grant script remain unapplied. The normal local migration runner remains blocked by 0024/0037 checksum drift. Staging and production were not accessed or changed.

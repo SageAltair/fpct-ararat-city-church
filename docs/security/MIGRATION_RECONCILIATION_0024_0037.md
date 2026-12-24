@@ -78,3 +78,42 @@ The catalog evidence supports that the migrations' main effects exist. It does n
 - **FAIL:** migration status gate, because 0024 and 0037 checksums differ.
 - **INCOMPLETE:** original applied SQL recovery and complete historical equivalence proof.
 - **BLOCKED:** applying migration 0042 or any later migration to the normal local database; staging verification remains blocked.
+
+
+## Additional verified backup evidence - 2026-12-24
+
+A second recovery pass inspected the actual local PostgreSQL custom-format backup files under `backups/`. Ten dumps were found. Each passed archive TOC listing and schema-only extraction using PostgreSQL 18.6 `pg_restore`.
+
+### 0024 original ledger evidence recovered
+
+The following independent backups contain the same migration-ledger row for 0024:
+
+- `backups/local-ministry-attendance/fpct-local-before-ministry-attendance-20261218-223735.dump`
+- `backups/local-ministry-reports/fpct-local-before-ministry-reports-20261218-225916.dump`
+- `backups/local-ministry-announcements/fpct-local-before-ministry-announcements-20261219.dump`
+- `backups/local-notification-preferences/fpct-local-before-notification-preferences-20261219.dump`
+- `backups/local-notification-delivery/fpct-local-before-notification-delivery-20261219-110557.dump`
+- `backups/local-church-updates/fpct-local-before-church-updates-20261219-111036.dump`
+- `backups/local-prayer-followup/fpct-local-before-prayer-followup-20261219.dump`
+- `backups/local-member-corrections/fpct-local-before-member-corrections-20261219-113622.dump`
+
+All contain:
+- Name: `0024_financial_period_controls.sql`
+- Applied checksum: `b150078e2789e620e8699fb78c596fefee41493877fd7ee4abf7eb98f576d1cd`
+- Applied at: `2026-12-18 21:29:33.647893+03`
+- Execution: 207 ms
+- Applied by: `fpct_local_migrator`
+
+The earlier 18 December finance-controls backup predates 0024 and contains ledger rows only through 0023. The 0024 row appears in the next backup taken after its recorded application. This independently corroborates the application timestamp and checksum.
+
+### 0037 backup limitation
+
+The 24 December giving-normalization dump (`fpct-local-before-giving-normalization-20261224.dump`, 221,480 bytes, SHA-256 `DBE619CACE39B87F9C42C3C0C5C77DE8184D9425D0AACCBEB6440ACBA8F7190B`) has a readable TOC and passes schema-only extraction. Its TOC includes `app.web_engagement_events`, its sequence, indexes and related schema objects. However, extracting its `app.schema_migrations` data entry fails with `pg_restore: could not read from input file: end of file`; therefore it cannot independently corroborate the 0037 ledger row. The live local ledger query remains the source for the 0037 applied checksum.
+
+### Recovery conclusion
+
+- **0024 checksum and application timestamp:** recovered from eight independently named backups.
+- **0024 original SQL text:** NOT recovered. The file's first tracked Git version was committed after the recorded application time, and its hash differs from the recovered ledger checksum.
+- **0037 checksum:** confirmed by the live local migration ledger; the 24 December dump confirms related schema objects existed, but its migration-ledger data section is unreadable.
+- **0037 original SQL text:** NOT recovered.
+- No backup was restored. No database or migration ledger was modified.

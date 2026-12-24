@@ -116,3 +116,7 @@ The plan now tracks:
 - Public resource rights: the audit-identified all-rights-reserved John MacArthur PDF was removed from the current public tree and catalogue on staging/task-03-media-audit. docs/content/RESOURCE_RIGHTS_REGISTER.md inventories the 10 remaining public files as PENDING until authorship, public-domain status or written online-distribution permission is recorded. P0.1 remains IN PROGRESS. Older Git history was not rewritten.
 - The audit task plan now records these verified states and preserves the rule that the GitHub Pages workflow must not be removed until the Vercel server path, including database connectivity, is proven.
 - Production remains untouched.
+
+
+- Framework security patch: official Next.js December 2026 security release (15 Dec 2026) specifies Next.js 16.5.2 as the patched Active LTS release for 16.5. The application now pins next and eslint-config-next to 16.5.2 and updates pnpm-lock.yaml. Local typecheck, source lint, media-deletion test, member-audit policy test and production build PASS. Vercel preview deployment dpl_4svKzLVmaFTBfZ1Qqa8SDt3NVh4u is READY; build log confirms Next.js 16.5.2. SSO still prevents real application route/API smoke tests.
+- Official reference: https://nextjs.org/blog/december-2026-security-release

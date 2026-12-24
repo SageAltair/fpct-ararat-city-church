@@ -17,7 +17,7 @@
 
 ## Current work carried forward
 
-- **Task 03 - Media deletion and member audit consistency:** implementation commit fa5116f and audit-plan documentation commit cc106fd are pushed on staging/task-03-media-audit. The follow-up rights-removal commit 140b083 is also pushed. Vercel deployment dpl_815mfEUe2dbxJnfBXVSfvS9G69uz for commit 140b083 is READY. The preview is SSO-protected: HTTP 200 responses were Vercel Login HTML, not the FPCT application. Browser/API smoke tests and staging integration remain BLOCKED until authenticated preview access and the staging DB/storage test prerequisites are available. Local media deletion and member-audit policy tests PASS. Production untouched.
+- **Task 03 - Media deletion and member audit consistency:** implementation commit fa5116f and audit-plan documentation commit cc106fd are pushed on staging/task-03-media-audit. Rights withdrawal commit 140b083 and framework patch commit 05cc877 are also pushed. Latest Vercel preview deployment dpl_4svKzLVmaFTBfZ1Qqa8SDt3NVh4u for commit 05cc877 is READY and its build log confirms Next.js 16.5.2. The preview is SSO-protected: unauthenticated HTTP 200 responses are Vercel Login HTML, not the FPCT application. Browser/API smoke tests and staging integration remain BLOCKED until authenticated preview access and staging DB/storage prerequisites are available. Local media deletion and member-audit policy tests PASS. Production untouched.
 - **Email/cron hardening:** isolated and pushed as commit 85eb8af on staging/email-cron-hardening. Local typecheck, lint, focused email/webhook/cron/waitlist tests and production build PASS. Its Vercel preview build is BLOCKED because that branch has no branch-scoped DATABASE_URL or BETTER_AUTH_SECRET; the existing 18 staging variables are scoped to the Task 03 branch. Resend API/webhook credentials are not configured. No migrations were applied. Production untouched.
 - **Staging database:** the operational notes record a 2026-12-23 schema reconciliation and a restorable application-scope backup with isolated restore validation. The audit report says staging is out of step. Reconfirm the live ledger, deployed commit and backup freshness before any further DDL. Do not assume either note supersedes live evidence.
 
@@ -39,6 +39,8 @@
 - **Done when:** one documented Vercel server deployment path is green; no static Pages workflow remains; a fresh branch deployment is reproducible.
 
 ### P0.3 Patch framework security version
+
+**Status - PASS (2026-12-24):** the official Next.js December 2026 security release identifies 16.5.2 as the patched Active LTS release for 16.5. Both next and eslint-config-next are upgraded from 16.5.1 to 16.5.2, with the lockfile updated. Local typecheck, source lint, media-deletion/member-audit tests and production build PASS. Vercel preview deployment dpl_4svKzLVmaFTBfZ1Qqa8SDt3NVh4u is READY and build logs confirm Next.js 16.5.2. Runtime application smoke remains separately BLOCKED by Vercel SSO.
 - Verify the advisory and supported patch release for the installed Next.js 16.5.1 and matching eslint-config-next.
 - Upgrade Next.js and matching framework tooling together to a verified patched version; update lockfile.
 - **Done when:** typecheck, source lint, focused tests and production build pass; deployed preview reports the expected version.

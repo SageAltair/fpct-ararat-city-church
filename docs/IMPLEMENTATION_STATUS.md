@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-05-responsive-accessibility
+Branch inspected: staging/task-06-visitor-journey
 
 ## How to read this register
 
@@ -14,13 +14,13 @@ This is a source-code inventory, not a declaration that every workflow is produc
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-05-responsive-accessibility (Task 05 public responsive/accessibility baseline; local browser verification in progress, no staging or production resources touched).
+- Current work branch: staging/task-06-visitor-journey (Task 06 public visitor journey; local-only implementation and verification, no staging or production resources touched).
 
 ## Feature inventory
 
 | Area | Repository evidence | Status | Remaining release evidence / work |
 |---|---|---|---|
-| Public website | Home, about, church-life, announcements, events, ministries, resources routes | Implemented | Current production-like visual, responsive, accessibility, SEO and bilingual content review |
+| Public website | Home, about, church-life, announcements, events, ministries, resources, visit and contact routes | Partially implemented | Visit/contact pages and homepage attendance CTA are implemented; verified gathering time/address must be supplied in church settings. Public contact/prayer forms, privacy page and complete visitor follow-up journey remain outstanding. |
 | Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Password setup, reset and email-verification links now require a public HTTPS custom domain. Hosted invitation QA is blocked until a custom domain is attached and verified outside Vercel SSO. |
 | Admin dashboard | `/admin` and role-aware dashboard client | Implemented | Confirm all role-specific summaries and links against current staging data |
 | Member management | Member list/create/detail, profile editing, account invite/link, role manager, repository and validation | Implemented | Complete admin-to-member portal lifecycle and duplicate/data-integrity review |
@@ -141,3 +141,15 @@ The plan now tracks:
 - Local verification so far: changed-file ESLint PASS; TypeScript PASS; Next.js 16.5.2 production build PASS; responsive, locale and encoding contract tests PASS. Real-browser acceptance PASS: 70/70 viewport checks across all five public routes, in light and dark themes, at 320, 375, 430, 640 (200%-zoom-equivalent CSS viewport), 768, 1024, 1100, 1101 and 1280 CSS-pixel widths. No horizontal overflow. Keyboard menu open/Escape close/focus restore PASS; 48px menu target and links, 44px language controls PASS; skip-link visibility PASS; desktop/mobile navigation breakpoint PASS.
 - Repo-wide `pnpm run lint:source` remains FAIL due six existing `@next/next/no-html-link-for-pages` errors in unrelated admin content/reports pages. No unrelated admin files were modified.
 - P1.2 remains IN PROGRESS pending full color/contrast audit, actual browser 200% zoom and assistive-technology review. No staging, database, storage, Vercel or production resources were changed.
+
+
+## Evidence added 2026-12-24 - Task 06 visitor journey (local only)
+
+- Created isolated branch `staging/task-06-visitor-journey` from Task 05.
+- Homepage primary action now directs visitors to `/visit`; the secondary action opens `/contact`. Both links preserve `/sw` and `/en`.
+- Added `/visit` and `/contact` pages, including locale-prefixed routes. Visit displays the configured gathering schedule and address only when present; if schedule/address is missing it explicitly tells visitors to contact the church rather than inventing a time or location. Directions are generated only from a configured street address.
+- Contact page uses the configured church contact names, telephone, WhatsApp and email. Footer now links to Visit and Contact on all public pages.
+- Deliberately did not add an unauthenticated visitor/prayer submission endpoint. Existing visitor and prayer APIs require authenticated, permission-checked sessions; there is no verified shared public rate-limit/bot-protection and consent/retention workflow for anonymous submissions yet. A public form without those controls would expose pastoral/visitor data to abuse.
+- Privacy page is deferred until P1.4 policy owners approve purpose, access, retention, rights and contact wording. No legal policy or retention promise was invented.
+- `pnpm run test:public-visitor`: PASS; locale, encoding and responsive contract tests PASS; TypeScript PASS; targeted ESLint PASS; Next.js 16.5.2 production build PASS; `git diff --check` PASS. Built production server smoke: HTTP 200 for `/visit`, `/contact`, `/sw/visit`, `/en/visit`, `/sw/contact`, `/en/contact`; rendered-language/content markers found.
+- No database, staging, storage, Vercel or production resources were used or changed. P1.3 remains IN PROGRESS pending approved Sunday schedule/address, anonymous form controls and responder/follow-up workflow, privacy notice, approved photography and end-to-end follow-up verification.

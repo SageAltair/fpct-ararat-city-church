@@ -45,7 +45,7 @@ export default function PublicPageContent({ page }: { page: Page }) {
       <div className="hero-content"><div className="overline"><span className="overline-rule" /> {t.location}</div>
         <h1><span>{t.heroLine[0]}</span><span className="accent-line">{t.heroLine[1]}</span></h1>
         <p className="hero-description">{t.heroText}</p>
-        <div className="hero-actions"><Link className="button button-light" href={localizedPath("/about")}>{t.discover}</Link><Link className="text-link" href={localizedPath("/ministries")}>{t.explore}</Link></div>
+        <div className="hero-actions"><Link className="button button-light" href={localizedPath("/visit")}>{language==="sw"?"Panga ziara yako":"Plan your visit"}</Link><Link className="text-link" href={localizedPath("/contact")}>{language==="sw"?"Wasiliana nasi":"Contact us"}</Link></div>
         <div className="hero-foot"><span className="hero-foot-line" /><span>MATTHEW 28:19–20</span><span className="hero-foot-spacer" /><span>EST. IN CHRIST · ROOTED IN THE WORD</span></div>
       </div>
       <div className="hero-art"><Image src="/1.jpeg" alt="FPCT Ararat City Church" fill priority unoptimized sizes="(max-width: 680px) 100vw, 46vw" className="hero-photo" /><div className="hero-photo-shade" /><div className="hero-photo-caption"><span>FPCT ARARAT CITY CHURCH</span><span>SINGIDA · TANZANIA</span></div></div>

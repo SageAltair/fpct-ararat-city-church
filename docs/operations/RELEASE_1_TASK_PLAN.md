@@ -74,6 +74,8 @@
 - **Done when:** no horizontal overflow at 320, 375, 430, 768, 1024, 1280 and desktop widths; keyboard, zoom and contrast checks pass.
 
 ### P1.3 Public website purpose and visitor journey
+
+**Status - IN PROGRESS (2026-12-24):** Task 06 adds localized Visit and Contact pages, makes Visit the homepage primary action, displays configured schedule/address only (with explicit missing-data fallback), generates directions only from a configured address, and adds shared footer links. Local route/build/type/lint/contract checks PASS. Public forms and Privacy page are intentionally deferred until P1.4 provides approved privacy/consent policy and shared abuse protection; the existing visitor/prayer APIs are authenticated and must not be exposed anonymously. No service time or street address was invented.
 - Make the first job of the site helping a visitor attend a gathering.
 - Add verified Sunday gathering time, address and directions to the homepage. Resolve missing service times with church leadership; never invent fallback times.
 - Add a short visitor/contact/prayer request form with a named responder, explicit consent, safe validation, abuse protection and audit trail. Keep WhatsApp available.
@@ -221,3 +223,12 @@
 - `pnpm run test:public-responsive:browser`: PASS, 70/70 route/viewport checks across the five public routes in light and dark themes. Tested widths: 320, 375, 430, 640, 768, 1024, 1100, 1101 and 1280 CSS px. No horizontal overflow. 640 CSS px is the reflow-equivalent of a 1280 CSS px desktop viewport at 200% zoom, not a substitute for manual browser zoom testing.
 - Keyboard behavior: menu opens, Escape closes it and returns focus to the toggle. Menu button 48x48, nav links 48px high, language controls 44x44. Skip link becomes visible on focus. At 1100px the menu toggle is shown; at 1101px desktop navigation is shown. PASS.
 - Local browser only. Staging and production remain untouched. P1.2 remains IN PROGRESS pending actual browser zoom, full WCAG contrast audit and assistive-technology review.
+
+
+## Evidence added 2026-12-24 - Task 06 visitor journey
+
+- Isolated branch `staging/task-06-visitor-journey` created from the Task 05 baseline. Homepage primary CTA now opens Visit; secondary CTA opens Contact. Added localized `/sw/visit`, `/en/visit`, `/sw/contact`, `/en/contact` and retained unprefixed `/visit` and `/contact`.
+- Visit page displays church-configured gathering schedule and address; missing values produce explicit contact-before-travel guidance. Maps directions are shown only when a street address is configured. Contact page displays configured responder/contact channels. Footer includes Visit and Contact links.
+- Public anonymous contact/prayer forms are not implemented: existing APIs require authenticated permissions and no shared anonymous rate limiter/bot protection and approved consent/retention workflow has been verified. Do not bypass this boundary. Privacy page is deferred until P1.4 policy approval.
+- `pnpm run test:public-visitor`, `test:public-locale`, `test:public-encoding`, `test:public-responsive`, TypeScript, changed-file ESLint, Next.js 16.5.2 production build and `git diff --check`: PASS. Built production-server smoke: HTTP 200 on all six unprefixed/localized Visit/Contact routes with expected language/content markers.
+- Staging, database, storage, Vercel and production untouched. P1.3 remains IN PROGRESS; verified schedule/address, public safe form and follow-up, Privacy page, approved consent-cleared photography and complete visitor follow-up workflow remain.

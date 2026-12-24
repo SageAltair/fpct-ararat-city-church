@@ -181,3 +181,13 @@
 12. Keep P3 deferred until after Release 1.0 unless a new risk makes an item mandatory.
 
 **Release decision:** no launch approval until every P0 and P1 item is PASS, the cross-cutting acceptance matrix is evidenced, and church leadership approves public content and policy decisions.
+
+
+## Evidence added 2026-12-24 - Task 04 public encoding slice
+
+- Created isolated branch `staging/task-04-public-encoding` from the verified Task 03 branch.
+- Corrected UTF-8 mojibake in `src/app/components/PublicSiteChrome.tsx`: brand separator and footer copyright/tagline. Existing WhatsApp separators were already valid and were left unchanged.
+- Added `pnpm run test:public-encoding` to prevent recurrence of the known `C2 B7`, `C2 A9` double-encoded sequences and the Unicode replacement character in public chrome.
+- Local verification: `test:public-encoding` PASS; TypeScript PASS; source ESLint PASS; Next.js 16.5.2 production build PASS; `git diff --check` PASS.
+- No staging credentials, remote services, database, storage, or production resources were used or changed.
+- This is a narrow encoding subtask only. `/sw` and `/en` stable routes, locale persistence across reload/navigation, whole-public-surface scan and human language review remain NOT STARTED. P1.1 is not complete.

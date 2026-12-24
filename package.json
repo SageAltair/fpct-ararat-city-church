@@ -42,7 +42,8 @@
     "test:registration:guard": "tsx scripts/test-registration-guard-without-public-origin.ts",
     "test:media-delete": "tsx scripts/test-media-delete.ts",
     "test:member-audit-policy": "tsx scripts/test-member-audit-policy.ts",
-    "test:staging:task03": "tsx scripts/test-staging-task03.ts"
+    "test:staging:task03": "tsx scripts/test-staging-task03.ts",
+    "test:public-encoding": "node scripts/test-public-encoding.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-03-media-audit
+Branch inspected: staging/task-04-public-encoding
 
 ## How to read this register
 
@@ -14,7 +14,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current committed HEAD inspected for this update: 15efcc1 on chore/phase-00-preservation (worktree contains uncommitted changes).
+- Current work branch: staging/task-04-public-encoding (local encoding slice in progress; not yet committed).
 
 ## Feature inventory
 

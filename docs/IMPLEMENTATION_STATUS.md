@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-04-public-encoding
+Branch inspected: staging/task-05-responsive-accessibility
 
 ## How to read this register
 
@@ -14,7 +14,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-04-public-encoding (Task 04 encoding and locale-routing implementation; local verification complete, awaiting human language review and staging access).
+- Current work branch: staging/task-05-responsive-accessibility (Task 05 public responsive/accessibility baseline; local browser verification in progress, no staging or production resources touched).
 
 ## Feature inventory
 
@@ -130,3 +130,14 @@ The plan now tracks:
 - Verification: locale contract test PASS; public encoding scan PASS; targeted ESLint for all changed TS/TSX files PASS; TypeScript PASS; Next.js 16.5.2 production build PASS; `git diff --check` PASS. A local production server on port 3102 returned HTTP 200 for 16 `/sw` and `/en` public/auth routes. Rendered-content checks confirmed distinct Swahili and English homepage/about copy and locale-prefixed navigation/auth links.
 - No staging credentials or remote services were used. No database, storage, Vercel, deployment, or production resources were changed.
 - P1.1 remains IN PROGRESS: full language-copy alignment, route-by-route human Swahili review and authenticated staging verification remain outstanding.
+
+
+## Evidence added 2026-12-24 - Task 05 responsive/accessibility baseline
+
+- Public navigation now collapses at and below 1100 CSS pixels. The menu button exposes `aria-controls`, `aria-expanded` and a localized accessible name; Escape closes the menu and returns focus to the toggle. Navigation links close the menu on activation.
+- Added a bilingual skip link to the main content landmark and a focusable `#main-content` target. Language selection is exposed as an accessible group. Public interactive controls have minimum 44px targets; mobile menu links are 48px high. Focus indicators are visible and use stronger contrast. Reduced-motion preferences are respected.
+- Public body copy and secondary content typography were raised to a readable minimum of 15px where practical. Selected light/dark text and focus color pairs are checked against WCAG AA 4.5:1 contrast in the responsive contract test.
+- Added `pnpm run test:public-responsive` for source-level responsive/accessibility and contrast contracts, and `pnpm run test:public-responsive:browser` for real-browser viewport, theme and keyboard checks through Chrome DevTools Protocol.
+- Local verification so far: changed-file ESLint PASS; TypeScript PASS; Next.js 16.5.2 production build PASS; responsive, locale and encoding contract tests PASS. Real-browser acceptance PASS: 70/70 viewport checks across all five public routes, in light and dark themes, at 320, 375, 430, 640 (200%-zoom-equivalent CSS viewport), 768, 1024, 1100, 1101 and 1280 CSS-pixel widths. No horizontal overflow. Keyboard menu open/Escape close/focus restore PASS; 48px menu target and links, 44px language controls PASS; skip-link visibility PASS; desktop/mobile navigation breakpoint PASS.
+- Repo-wide `pnpm run lint:source` remains FAIL due six existing `@next/next/no-html-link-for-pages` errors in unrelated admin content/reports pages. No unrelated admin files were modified.
+- P1.2 remains IN PROGRESS pending full color/contrast audit, actual browser 200% zoom and assistive-technology review. No staging, database, storage, Vercel or production resources were changed.

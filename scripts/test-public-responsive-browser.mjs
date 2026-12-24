@@ -1,0 +1,76 @@
+﻿import assert from "node:assert/strict";
+
+const baseUrl = process.env.FPCT_BASE_URL ?? "http://localhost:3104";
+const cdpEndpoint = process.env.FPCT_CDP_ENDPOINT ?? "http://127.0.0.1:9222";
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const response = await fetch(`${cdpEndpoint}/json/new?${baseUrl}/sw`, { method: "PUT" });
+assert.ok(response.ok, `Chrome DevTools endpoint unavailable at ${cdpEndpoint}`);
+const target = await response.json();
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+let sequence = 0;
+const pending = new Map();
+ws.onmessage = event => {
+  const message = JSON.parse(event.data);
+  if (!message.id || !pending.has(message.id)) return;
+  const entry = pending.get(message.id);
+  pending.delete(message.id);
+  if (message.error) entry.reject(new Error(message.error.message));
+  else entry.resolve(message.result);
+};
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const id = ++sequence;
+  pending.set(id, { resolve, reject });
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const evaluate = async expression => {
+  const result = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  if (result.result.subtype === "error" || result.exceptionDetails) throw new Error(result.result.description ?? result.exceptionDetails.text);
+  return result.result.value;
+};
+await send("Page.enable");
+await send("Runtime.enable");
+await send("Page.navigate", { url: `${baseUrl}/sw` });
+await delay(1000);
+const startingTheme = await evaluate('document.documentElement.dataset.theme');
+if (startingTheme === "dark") { await evaluate('document.querySelector(".fpct-theme-toggle").click()'); await delay(800); }
+assert.equal(await evaluate('document.documentElement.dataset.theme'), "light", "Could not establish light-theme baseline");
+const paths = ["/sw", "/sw/about", "/sw/ministries", "/sw/church-life", "/sw/resources"];
+const lightWidths = [320, 375, 430, 640, 768, 1024, 1100, 1101, 1280];
+const darkWidths = [320, 640, 768, 1024, 1280];
+const failures = [];
+let viewportChecks = 0;
+async function checkViewport(width, path, theme) {
+  await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Page.navigate", { url: `${baseUrl}${path}` });
+  await delay(900);
+  const metrics = await evaluate('({width:innerWidth,client:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,body:document.body.scrollWidth,theme:document.documentElement.dataset.theme})');
+  viewportChecks++;
+  if (metrics.root > metrics.client + 1 || metrics.body > metrics.client + 1 || (theme === "dark" && metrics.theme !== "dark")) failures.push({ width, path, expectedTheme: theme, ...metrics });
+}
+for (const width of lightWidths) for (const path of paths) await checkViewport(width, path, "light");
+await evaluate('document.querySelector(".fpct-theme-toggle").click()');
+await delay(800);
+const themeState = await evaluate('document.documentElement.dataset.theme');
+assert.equal(themeState, "dark", "Theme toggle did not activate dark mode");
+for (const width of darkWidths) for (const path of paths) await checkViewport(width, path, "dark");
+await send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
+await send("Page.navigate", { url: `${baseUrl}/sw` });
+await delay(1000);
+await evaluate('document.getElementById("public-menu-toggle").click()');
+await delay(120);
+const opened = await evaluate('(()=>{const b=document.getElementById("public-menu-toggle"),n=document.getElementById("public-primary-navigation"),r=b.getBoundingClientRect();return {state:b.getAttribute("aria-expanded"),display:getComputedStyle(n).display,buttonWidth:r.width,buttonHeight:r.height,linkHeight:n.querySelector("a").getBoundingClientRect().height,languageBackground:getComputedStyle(n.querySelector(".nav-actions")).backgroundColor,activeLanguageColor:getComputedStyle(n.querySelector(".language-switch button.active")).color}})()');
+const languageTargets = await evaluate('(()=>[...document.querySelectorAll(".language-switch button")].map(e=>({width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height})))()');
+await evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+await delay(120);
+const closed = await evaluate('(()=>({state:document.getElementById("public-menu-toggle").getAttribute("aria-expanded"),focus:document.activeElement.id}))()');
+const menu = { opened: opened.state === "true" && opened.display === "flex", closed: closed.state === "false" && closed.focus === "public-menu-toggle", buttonWidth: opened.buttonWidth, buttonHeight: opened.buttonHeight, linkHeight: opened.linkHeight, languageBackground: opened.languageBackground, activeLanguageColor: opened.activeLanguageColor, languageTargets };
+if (!menu.opened || !menu.closed || menu.buttonWidth < 44 || menu.buttonHeight < 44 || menu.linkHeight < 44 || languageTargets.some(target => target.width < 44 || target.height < 44) || menu.languageBackground !== "rgb(26, 41, 34)" || menu.activeLanguageColor !== "rgb(231, 236, 230)") failures.push({ menu });
+const skip = await evaluate('(()=>{const a=document.querySelector(".skip-link");a.focus();const r=a.getBoundingClientRect();return {exists:!!a,visible:r.top>=0&&r.top<100,text:a.textContent.trim()}})()');
+if (!skip.exists || !skip.visible) failures.push({ skip });
+await send("Emulation.setDeviceMetricsOverride", { width: 1101, height: 900, deviceScaleFactor: 1, mobile: false });
+const desktop = await evaluate('(()=>({menuButton:getComputedStyle(document.getElementById("public-menu-toggle")).display,nav:getComputedStyle(document.getElementById("public-primary-navigation")).display}))()');
+if (desktop.menuButton !== "none" || desktop.nav !== "flex") failures.push({ desktop });
+console.log(JSON.stringify({ viewportChecks, failed: failures.length, failures, menu, skip, desktop, zoomEquivalentViewport: 640 }, null, 2));
+ws.close();
+assert.equal(failures.length, 0, "Public responsive browser acceptance failed");

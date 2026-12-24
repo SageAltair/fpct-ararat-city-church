@@ -44,7 +44,9 @@
     "test:member-audit-policy": "tsx scripts/test-member-audit-policy.ts",
     "test:staging:task03": "tsx scripts/test-staging-task03.ts",
     "test:public-encoding": "node scripts/test-public-encoding.mjs",
-    "test:public-locale": "node scripts/test-public-locale-routing.mjs"
+    "test:public-locale": "node scripts/test-public-locale-routing.mjs",
+    "test:public-responsive": "node scripts/test-public-responsive.mjs",
+    "test:public-responsive:browser": "node scripts/test-public-responsive-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

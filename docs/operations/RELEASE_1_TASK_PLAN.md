@@ -65,6 +65,8 @@
 - **Done when:** locale survives navigation and reload on every public route; automated scan finds no known mojibake; human Swahili review is signed off.
 
 ### P1.2 Public responsive/accessibility baseline
+
+**Status - IN PROGRESS (2026-12-24):** local Task 05 adds a public skip link/main-content target, keyboard-operable locale-aware navigation (Escape closes and restores focus), 44px+ controls, stronger visible focus, responsive nav collapse at 1100px, tablet/mobile grid reflow, text wrapping, readable public body copy, reduced-motion support and selected light/dark WCAG AA contrast checks. TypeScript, production build, changed-file ESLint and source-level responsive/locale/encoding tests PASS. Browser viewport checks cover the required sizes plus a 640px CSS viewport as a 200%-zoom-equivalent reflow check. Remaining: complete browser result, exhaustive contrast review, real 200% browser zoom and assistive-technology/manual review.
 - Fix the verified 768px tablet overflow across all public pages; collapse navigation below 1100px.
 - Enforce body text 17–18px where practical and never below 14px; secondary text must remain legible.
 - Make controls at least 44px; add skip link, keyboard-operable menu, visible focus, semantic landmarks and 200% zoom support.
@@ -202,3 +204,20 @@
 - Local production-server smoke test on port 3102: HTTP 200 for `/sw`, `/en`, all five public pages in both languages, `/sw/login`, `/en/login`, `/sw/register`, `/en/register`, `/sw/reset-password` and `/en/reset-password/test-token`. Server-rendered checks confirmed Swahili/English copy and localized navigation/auth links.
 - `pnpm run test:public-locale`: PASS. `pnpm run test:public-encoding`: PASS. Targeted ESLint on changed files: PASS. TypeScript: PASS. Next.js 16.5.2 production build: PASS. `git diff --check`: PASS.
 - No staging or production resources were accessed or modified. P1.1 remains IN PROGRESS pending full content alignment, human Swahili review and staging verification.
+
+
+## Evidence added 2026-12-24 - Task 05 responsive/accessibility baseline
+
+- Navigation is collapsed at widths <=1100px with an accessible menu toggle; Escape closes and restores focus. Added bilingual skip link and main-content focus target. Public language controls have a labelled group; menu links are 48px high and toggle/language/theme controls are >=44px.
+- Tablet and mobile layouts now reflow at 760px and 540px; long Swahili headings can wrap rather than forcing page overflow. Public body copy is >=15px where practical. Focus indicators and reduced-motion support are explicit.
+- Source contract test checks key interaction/semantic hooks and selected WCAG AA contrast pairs in both light and dark theme.
+- Browser acceptance uses real Chromium/Edge via DevTools Protocol across public routes and viewport widths 320, 375, 430, 640, 768, 1024, 1100, 1101 and 1280; 640 CSS px approximates a 1280px viewport at 200% zoom for reflow purposes.
+- `pnpm run lint:source` reports six existing Next.js anchor-navigation lint errors in unrelated admin pages. Targeted ESLint on changed files passes; unrelated admin code is left untouched.
+- P1.2 is not complete until browser acceptance, exhaustive contrast, actual browser zoom and assistive-technology review are signed off. Staging and production remain untouched.
+
+
+### Task 05 browser verification result
+
+- `pnpm run test:public-responsive:browser`: PASS, 70/70 route/viewport checks across the five public routes in light and dark themes. Tested widths: 320, 375, 430, 640, 768, 1024, 1100, 1101 and 1280 CSS px. No horizontal overflow. 640 CSS px is the reflow-equivalent of a 1280 CSS px desktop viewport at 200% zoom, not a substitute for manual browser zoom testing.
+- Keyboard behavior: menu opens, Escape closes it and returns focus to the toggle. Menu button 48x48, nav links 48px high, language controls 44x44. Skip link becomes visible on focus. At 1100px the menu toggle is shown; at 1101px desktop navigation is shown. PASS.
+- Local browser only. Staging and production remain untouched. P1.2 remains IN PROGRESS pending actual browser zoom, full WCAG contrast audit and assistive-technology review.

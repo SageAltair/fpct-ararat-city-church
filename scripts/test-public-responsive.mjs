@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const chrome = readFileSync("src/app/components/PublicSiteChrome.tsx", "utf8");
+const css = readFileSync("src/app/fpct-design-overrides.css", "utf8");
+const globalCss = readFileSync("src/app/globals.css", "utf8");
+assert.match(chrome, /className="skip-link" href="#main-content"/);
+assert.match(chrome, /id="main-content" tabIndex=\{-1\}/);
+assert.match(chrome, /aria-controls="public-primary-navigation"/);
+assert.match(chrome, /aria-expanded=\{menuOpen\}/);
+assert.ok(chrome.includes('event.key === "Escape"'));
+assert.match(css, /@media \(max-width: 1100px\)/);
+assert.match(css, /@media \(max-width: 760px\)/);
+assert.match(css, /@media \(max-width: 540px\)/);
+assert.match(css, /min-height: 48px/);
+assert.match(css, /outline: 3px solid #174d38/);
+assert.match(css, /prefers-reduced-motion: reduce/);
+assert.match(css, /html\[data-theme="dark"\] \.resource-language \{ color: #c1ccc3/);
+assert.match(css, /html\[data-theme="dark"\] \.nav-actions \{ background: #1a2922/);
+const luminance = hex => { const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4); return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2]; };
+const contrast = (a,b) => { const values=[luminance(a),luminance(b)].sort((x,y)=>y-x); return (values[0]+0.05)/(values[1]+0.05); };
+for (const [foreground,background] of [["#705421","#fbfbf8"],["#59665e","#ffffff"],["#d2b77f","#173d30"],["#d2b77f","#111b17"],["#c1ccc3","#1a2922"],["#e7ece6","#1a2922"],["#aebbb1","#1a2922"],["#174d38","#ffffff"]]) assert.ok(contrast(foreground,background)>=4.5, `${foreground} on ${background} fails WCAG AA normal-text contrast`);
+assert.match(globalCss, /prefers-reduced-motion: reduce/);
+console.log("PASS public responsive/accessibility contract");

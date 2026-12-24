@@ -1,0 +1,179 @@
+# FPCT Ararat City Church — Release 1.0 implementation task plan
+
+**Planning basis:** *FPCT Ararat City Church platform audit*, 2026-12-24 (15 pages).
+**Scope:** one FPCT Ararat City Church installation; local and staging implementation only. Production remains explicitly out of scope until a separate release approval.
+**Rule:** audit findings are planning inputs, not proof of current branch behaviour. Re-check each finding against the current code and staging before changing it. Preserve working functionality; hide/defer unused modules rather than deleting their code.
+
+## Delivery rules
+
+1. Work in small, independently reviewable tasks. Finish one task before starting a dependent task.
+2. Prefer low-risk, reversible fixes first. Do not begin long integration tests while prerequisites such as a reachable staging deployment, migration parity, or backup access are unresolved.
+3. Add focused regression checks with each change. Run the full coordinated browser/staging acceptance suite only after the implementation batch is stable.
+4. Use synthetic staging fixtures only. Record cleanup and verify zero test residue.
+5. No production deployment, production migration, production credentials, or production data access is authorized by this plan.
+6. Keep the current single-church modular monolith. Do not introduce multi-tenancy or rewrite the application.
+7. Treat sensitive religious, pastoral, prayer, visitor and member data as high-confidentiality data. Do not expose it in logs, analytics, exports, or broad admin roles.
+8. Track each item as **NOT STARTED / IN PROGRESS / PASS / FAIL / BLOCKED / DEFERRED** with evidence and date. A code implementation is not a workflow PASS.
+
+## Current work carried forward
+
+- **Task 03 — Media deletion and member audit consistency:** implementation committed and pushed as `fa5116f` on `staging/task-03-media-audit`. Local typecheck, focused policy tests and the staging integration test passed. The first Vercel preview build failed because branch-scoped environment variables were absent. Staging-only variables were copied to the Task 03 branch and a new preview build was triggered. Deployment readiness and browser smoke tests are still pending. Production untouched.
+- **Parallel uncommitted work:** email campaign tracking, Resend webhook, cron auth/concurrency and migrations `0040`–`0041` remain uncommitted in the working tree. Preserve these changes; do not mix them into unrelated task commits. They must be reviewed and reconciled with this roadmap before merging.
+- **Staging database:** the operational notes record a 2026-12-23 schema reconciliation and a restorable application-scope backup with isolated restore validation. The audit report says staging is out of step. Reconfirm the live ledger, deployed commit and backup freshness before any further DDL. Do not assume either note supersedes live evidence.
+
+## P0 — release safety and legal blockers
+
+### P0.1 Remove unlicensed public publications
+- Inventory every downloadable/publication file, catalogue entry, thumbnail and public link.
+- Immediately unpublish/remove the John MacArthur title identified by the audit unless written permission is produced. Check every other book for documented rights.
+- Preserve only materials authored by the church, public-domain works, or works with recorded permission.
+- **Done when:** every public library item has a rights record; unlicensed items are no longer publicly retrievable; links and catalogue are consistent.
+
+### P0.2 Establish one valid server deployment path
+- Confirm the Vercel server deployment for the current reviewed branch builds, serves dynamic routes and uses staging-only services.
+- Verify health route, auth page, database connectivity, storage and protected-route behaviour on the preview.
+- Only after that path is proven, remove the GitHub Pages workflow that builds/uploads `./out`, and remove stale Pages-specific configuration/documentation. Do not leave the project without a working deployment path.
+- Correct the workflow's pnpm version mismatch if any remaining workflow uses a version other than the package manager pinned in `package.json` (currently 12.10.0).
+- **Done when:** one documented Vercel server deployment path is green; no static Pages workflow remains; a fresh branch deployment is reproducible.
+
+### P0.3 Patch framework security version
+- Verify the advisory and supported patch release for the installed Next.js 16.5.1 and matching eslint-config-next.
+- Upgrade Next.js and matching framework tooling together to a verified patched version; update lockfile.
+- **Done when:** typecheck, source lint, focused tests and production build pass; deployed preview reports the expected version.
+
+### P0.4 Database hardening and migration parity
+- Re-read the current staging migration ledger and live schema with authorized read-only access; compare against every numbered migration and staging-only hardening record.
+- Separate local-only role migrations from staging-specific RLS/grants. Keep `fpct_staging_runtime`; never copy local role names blindly.
+- Reconfirm RLS, policies and least-privilege grants for all current tables, including newly added email/cron tables.
+- Prepare a reviewed, idempotent, staging-specific reconciliation only for verified drift.
+- **Hard gate:** no staging DDL until a fresh, complete, data-inclusive staging backup/PITR point is confirmed and a restore into an isolated database is verified. A schema-only or RLS-truncated dump is not sufficient.
+- **Done when:** ledger and live schema reconcile, policies/grants are verified, backup restore drill is recorded, and a fresh staging-only release check passes. Production is not part of this task.
+
+## P1 — required for Release 1.0
+
+### P1.1 Public language routing and encoding
+- Introduce one shared locale source and stable public routes: `/sw` as default and `/en` for English.
+- Preserve locale through navigation, reload, sign-in entry and internal links; do not mix Swahili and English in one content block.
+- Re-save affected files as UTF-8 and remove all mojibake such as `Â©` and `Â·`.
+- Keep the complete Swahili and English versions aligned.
+- **Done when:** locale survives navigation and reload on every public route; automated scan finds no known mojibake; human Swahili review is signed off.
+
+### P1.2 Public responsive/accessibility baseline
+- Fix the verified 768px tablet overflow across all public pages; collapse navigation below 1100px.
+- Enforce body text 17–18px where practical and never below 14px; secondary text must remain legible.
+- Make controls at least 44px; add skip link, keyboard-operable menu, visible focus, semantic landmarks and 200% zoom support.
+- Meet WCAG 2.2 AA contrast and interaction expectations.
+- **Done when:** no horizontal overflow at 320, 375, 430, 768, 1024, 1280 and desktop widths; keyboard, zoom and contrast checks pass.
+
+### P1.3 Public website purpose and visitor journey
+- Make the first job of the site helping a visitor attend a gathering.
+- Add verified Sunday gathering time, address and directions to the homepage. Resolve missing service times with church leadership; never invent fallback times.
+- Add a short visitor/contact/prayer request form with a named responder, explicit consent, safe validation, abuse protection and audit trail. Keep WhatsApp available.
+- Add Visit, Contact and Privacy pages; unify the public header/footer across announcements, events and sign-in entry points.
+- Use approved, captioned church photography with consent, with extra safeguards for children. Do not place text over faces.
+- **Done when:** a visitor can understand when/where to gather, submit a contact request, receive a safe confirmation and be followed up by an authorized person.
+
+### P1.4 Privacy, consent and security controls
+- Publish a reviewed privacy notice explaining purposes, access, retention, contact and data-subject rights. Obtain local legal review for Tanzania data protection requirements, sensitive religious/pastoral data and any registration obligations.
+- Define retention periods for member, visitor, pastoral, prayer, audit and analytics data; implement only after policy approval.
+- Add security headers: content security policy, frame protection, transport security and appropriate content/referrer policies; test compatibility.
+- Replace process-memory-only rate limiting with a shared store for sign-in, public registration, contact, event registration and waitlist endpoints. Add per-address/per-event limits and bot protection where appropriate.
+- Add staff two-factor authentication for administrators, finance officers and pastors. Select email or authenticator after threat/recovery review; define recovery procedure.
+- Audit unused library admin endpoints (delete, set-password, impersonation); disable unneeded routes or require explicit permission and audit records.
+- **Done when:** abuse tests demonstrate throttling, staff MFA is enforced, security headers are verified on staging, consent/retention policy is documented, and sensitive-data access is least-privilege.
+
+### P1.5 Role scope and separation of duties
+- Restrict ministry leaders to their own ministry's events, team and roster exports.
+- Review church-administrator access to pastoral cases and pastoral-visibility notes. Default confidential case access to pastors unless leadership explicitly approves a narrower alternative.
+- Resolve the expense three-person rule with the treasurer: submitter, approver and payer must differ, but the current role design may leave only two people able to approve/pay. Do not weaken the control silently; document an approved delegation/backup role or a written alternative.
+- Add role-based regression coverage for every revised rule.
+- **Done when:** unauthorized cross-ministry and pastoral reads/edits/exports are denied; one expense completes end-to-end under the approved separation-of-duties policy.
+
+### P1.6 Invitations and member account lifecycle
+- Configure a publicly reachable HTTPS custom domain for staging; Vercel preview aliases protected by SSO are not valid password-setup destinations.
+- Configure canonical auth URL and trusted origins for that domain.
+- Re-run invitation email receipt, set-password, first sign-in, email verification, password reset and role assignment using a synthetic account.
+- **Done when:** a recipient redeems a real staging invitation and signs in with the intended role; links never point to localhost or an SSO-blocked preview alias.
+
+### P1.7 Event registration abuse protection
+- Apply shared rate limits and bot protection to event registration and waitlist endpoints.
+- Enforce duplicate and per-event limits; protect roster access and export.
+- Restrict leader event editing to events in their assigned ministry/authority scope.
+- Verify waitlist email, cancellation and promotion notifications.
+- **Done when:** automated abuse attempts are rejected, permitted registration works, and role tests prove scope.
+
+### P1.8 Finance, reports and communications
+- Verify giving reversal for finance officers under the approved compensating-entry model; preserve immutable financial history.
+- Verify expense submit/approve/pay and period close with real staging role sessions.
+- Verify report totals against source records, exports and month-close snapshots.
+- Complete Resend/SMTP campaign delivery, webhook signature validation, event tracking, retry, idempotency, unsubscribe/preferences and failure reporting. Keep campaigns hidden/deferred until delivery and consent are proven.
+- Verify all four scheduled jobs with correct bearer secret, schedule, timezone, concurrency lock and observable outcomes. Do not trigger bulk notifications during QA.
+- **Done when:** each journey has recipient-approved delivery or database evidence, correct audit records, retry/idempotency evidence and clean fixture cleanup.
+
+## P2 — usability, performance and operational quality
+
+### P2.1 Dashboard navigation and task-first home
+- Replace totals-first landing with role-specific tasks due today: follow-ups, approvals, attendance and drafts.
+- Use the proposed activity navigation: **Today · People · Gatherings · Care · Publish · Money · Reports · Settings**.
+- Merge pastoral care, prayer and requests into Care; merge analytics into Reports; move Automations under Settings; merge content and communication into Publish.
+- Hide deferred modules rather than deleting working code. Keep finance visible only to trained/authorized roles. Remove website statistics from roles that do not manage the website.
+- Dashboard role starts: Pastor → Care/follow-ups; Secretary → Visitors/attendance; Ministry leader → own ministry; Finance officer → approvals/month close; Media editor → drafts; Member → next gathering/notices.
+- **Done when:** staff can complete common daily tasks unaided in short usability sessions; each role sees only its own work.
+
+### P2.2 Design system and readable interface
+- Replace decorative orbits, grain, side labels, numbering and excessive ornaments with a calm, consistent church identity.
+- Adopt audit token direction as a proposal: Ink `#17201B`, White `#FFFFFF`, Mist `#F3F5F2`, Church green `#1C6B38`, FPCT yellow `#FFD400` reserved for the This Sunday block, Slate `#4F5A53`.
+- Typography proposal: Literata for headings/scripture and Source Sans 3 for interface/body; body 17–18px; minimum 14px.
+- Use one token-based stylesheet, remove duplicate/forced overrides gradually, one primary action per screen, and cards only for comparable items.
+- Keep public, sign-in, member and admin brand consistent. Motion only in response to user action.
+- **Done when:** WCAG 2.2 AA checks pass and all key screens have consistent type, spacing, contrast and interaction patterns.
+
+### P2.3 Data scale and page states
+- Add server-side pagination, search and useful filters to members, visitors, giving, expenses and other capped/unpaged lists.
+- Ensure records beyond former caps (for example 250 visitors or 300 finance rows) remain reachable.
+- On phones, render tables as labelled rows with search and three useful filters.
+- Standardize loading, empty, success, failure and not-found/error states. Add custom not-found and error pages.
+- **Done when:** deep-page records are reachable; phone workflows are usable; each state has a clear recovery path.
+
+### P2.4 Monitoring and unified quality gate
+- Add application error monitoring and alerts for failed scheduled jobs, email/webhook failures, database connectivity and storage errors without leaking personal data.
+- Create one maintained test command and CI gate. Add browser tests for core visitor, member, attendance, finance and publishing journeys.
+- A failing required test must block deployment.
+- **Done when:** CI runs typecheck, lint, focused unit/integration tests and browser smoke tests; deliberate failing test blocks preview promotion; alerts are demonstrated safely.
+
+## P3 — later, owner-dependent improvements
+
+- Gradually align modules with the documented domain/application/infrastructure/presentation layering when those modules are next changed. Do not rewrite the whole system.
+- Format compressed source files as they are touched; do not run a risky mass reformat during release work.
+- Enable discipleship paths and other deferred modules only when a named leader agrees to own and use them.
+- Reconsider additional campaigns/engagement features only after delivery, consent and operational ownership are proven.
+
+## Cross-cutting acceptance matrix
+
+| Area | Minimum evidence before Release 1.0 |
+|---|---|
+| Public visitor journey | Swahili/English route persistence, verified schedule/location, mobile/keyboard/zoom checks, contact/prayer request received and followed up |
+| Auth and roles | Invitation redemption, staff MFA, session and role checks, denial tests for cross-ministry and confidential pastoral data |
+| People and care | Member lifecycle, visitor consent/follow-up/conversion, pastoral privacy |
+| Gatherings | Event creation, abuse-resistant registration, waitlist, attendance and QR check-in |
+| Money | Giving/reversal, expense three-person control, receipt access, period close and report reconciliation |
+| Publish and communications | Rights-cleared library, content lifecycle, campaign consent/delivery/webhook/retry/unsubscribe |
+| Operations | Migration parity, least privilege, complete backup and isolated restore, cron outcomes, monitoring/alerts |
+| Deployment | Reproducible server build, preview smoke test, documented rollback, no Pages/static export path |
+
+## Immediate next execution sequence
+
+1. Finish Task 03 preview build and smoke test; diagnose the current preview only.
+2. Review and isolate the already-uncommitted email/cron/webhook work; do not mix it with Task 03.
+3. Execute P0.1 rights inventory/removal and P0.2 deployment-path correction (after Vercel preview is proven).
+4. Execute P0.3 framework patch.
+5. Reconfirm staging migration ledger, current deployment commit and recoverable backup; only then plan any staging DDL (P0.4).
+6. Complete low-risk P1.1 encoding/locale and P1.2 responsive fixes.
+7. Implement P1.3 visitor journey and P1.4 privacy/security foundations.
+8. Resolve policy decisions and implement P1.5/P1.6/P1.7.
+9. Finish P1.8 finance, reports, email and cron end-to-end workflows.
+10. Deliver P2 dashboard/design/data/monitoring work in small batches.
+11. Run one coordinated staging browser acceptance week across all critical church workflows, collect staff feedback, clean fixtures and issue a Release 1.0 decision.
+12. Keep P3 deferred until after Release 1.0 unless a new risk makes an item mandatory.
+
+**Release decision:** no launch approval until every P0 and P1 item is PASS, the cross-cutting acceptance matrix is evidenced, and church leadership approves public content and policy decisions.

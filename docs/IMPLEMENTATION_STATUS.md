@@ -91,3 +91,16 @@ This register was created from repository routes, module directories, migration 
 - Public account-link URL policy: PASS. `pnpm run test:public-app-url` confirms only a public HTTPS origin is accepted; localhost, private IPs and Vercel preview aliases are rejected, and password-reset/email-verification paths preserve their tokens when canonicalized. TypeScript, targeted ESLint, package JSON parse and `git diff --check` passed after adding this regression test.
 - Staging invitation/password-setup E2E: BLOCKED before any staging mutation or email send. `.env.staging.local` has no `FPCT_PUBLIC_APP_URL`; its `NEXT_PUBLIC_APP_URL` is a protected `*.vercel.app` preview alias, and `BETTER_AUTH_URL` is localhost. The safe URL resolver correctly rejects all three as an email destination. The staging invitation script also requires `FPCT_STAGING_ADMIN_PASSWORD`, which is absent. Vercel project-domain API access returned 403 and no Vercel CLI is installed on the connected machine, so no custom domain could be verified or configured. Staging and production were not changed. Once a publicly reachable HTTPS custom domain is assigned to the staging app and `FPCT_PUBLIC_APP_URL` plus the authorized staging admin password are configured, rerun the invitation flow and redeem the link end-to-end.
 - Public registration fail-closed E2E: PASS, local only. With local SMTP configured but no safe public origin, the registration eligibility endpoint returned 503; a direct POST to Better Auth's sign-up endpoint (bypassing the UI preflight) was also blocked by the server-side create hook. PostgreSQL confirmed no portal user was created and the member remained unlinked. Temporary admin/member fixtures were removed and cleanup counts were zero. Available as `pnpm run test:registration:guard` (requires local app on port 3000 and a local DB with no public origin).
+
+
+## Updated Release 1.0 task plan (2026-12-24)
+
+The 2026-12-24 *FPCT Ararat City Church platform audit* has been incorporated into the sequenced implementation register at [docs/operations/RELEASE_1_TASK_PLAN.md](operations/RELEASE_1_TASK_PLAN.md). This plan preserves the single-church modular monolith, requires staging-only verification, and keeps production explicitly out of scope.
+
+The plan now tracks:
+- P0 legal/publication rights, server deployment path, patched Next.js version, migration parity, and verified backup/restore.
+- P1 locale persistence, encoding, tablet/mobile/accessibility, homepage visitor journey, privacy/consent, rate limiting, staff MFA, least-privilege role scope, invitations, event abuse controls, finance, communications and cron.
+- P2 role-specific task-first dashboard, simplified navigation, consistent design system, pagination, error states, CI/browser tests and monitoring.
+- P3 gradual architecture cleanup and owner-dependent deferred modules.
+
+**Execution guardrails:** revalidate audit findings against the current branch before editing; preserve unrelated uncommitted work; do not apply staging DDL before a fresh complete backup and verified isolated restore; do not remove the Pages workflow until the server deployment path is proven; do not enable deferred modules without an owner. Release 1.0 remains unapproved until all P0/P1 acceptance criteria and the coordinated staging workflow are PASS.

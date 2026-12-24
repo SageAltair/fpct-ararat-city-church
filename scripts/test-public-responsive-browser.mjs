@@ -12,6 +12,10 @@ let sequence = 0;
 const pending = new Map();
 ws.onmessage = event => {
   const message = JSON.parse(event.data);
+  if (message.method === "Fetch.requestPaused") {
+    ws.send(JSON.stringify({ id: ++sequence, method: "Fetch.failRequest", params: { requestId: message.params.requestId, errorReason: "Aborted" } }));
+    return;
+  }
   if (!message.id || !pending.has(message.id)) return;
   const entry = pending.get(message.id);
   pending.delete(message.id);
@@ -30,6 +34,8 @@ const evaluate = async expression => {
 };
 await send("Page.enable");
 await send("Runtime.enable");
+// Prevent analytics POSTs from writing test events into the local database.
+await send("Fetch.enable", { patterns: [{ urlPattern: "*://*/api/engagement*", requestStage: "Request" }] });
 await send("Page.navigate", { url: `${baseUrl}/sw` });
 await delay(1000);
 const startingTheme = await evaluate('document.documentElement.dataset.theme');
@@ -44,7 +50,7 @@ async function checkViewport(width, path, theme) {
   await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: `${baseUrl}${path}` });
   await delay(900);
-  const metrics = await evaluate('({width:innerWidth,client:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,body:document.body.scrollWidth,theme:document.documentElement.dataset.theme})');
+  const metrics = await evaluate('(()=>{const nodes=[...document.querySelectorAll("body *")].map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id,classes:typeof e.className==="string"?e.className.slice(0,100):"",left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),client:e.clientWidth,scroll:e.scrollWidth}}).filter(x=>x.right>innerWidth+1||x.left< -1||x.scroll>x.client+1).sort((a,b)=>b.right-a.right).slice(0,8);return {width:innerWidth,client:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,body:document.body.scrollWidth,theme:document.documentElement.dataset.theme,offenders:nodes}})()');
   viewportChecks++;
   if (metrics.root > metrics.client + 1 || metrics.body > metrics.client + 1 || (theme === "dark" && metrics.theme !== "dark")) failures.push({ width, path, expectedTheme: theme, ...metrics });
 }
@@ -71,6 +77,6 @@ if (!skip.exists || !skip.visible) failures.push({ skip });
 await send("Emulation.setDeviceMetricsOverride", { width: 1101, height: 900, deviceScaleFactor: 1, mobile: false });
 const desktop = await evaluate('(()=>({menuButton:getComputedStyle(document.getElementById("public-menu-toggle")).display,nav:getComputedStyle(document.getElementById("public-primary-navigation")).display}))()');
 if (desktop.menuButton !== "none" || desktop.nav !== "flex") failures.push({ desktop });
-console.log(JSON.stringify({ viewportChecks, failed: failures.length, failures, menu, skip, desktop, zoomEquivalentViewport: 640 }, null, 2));
+console.log(JSON.stringify({ viewportChecks, failed: failures.length, failures, menu, skip, desktop, analyticsRequestsBlocked: true, zoomEquivalentViewport: 640 }, null, 2));
 ws.close();
 assert.equal(failures.length, 0, "Public responsive browser acceptance failed");

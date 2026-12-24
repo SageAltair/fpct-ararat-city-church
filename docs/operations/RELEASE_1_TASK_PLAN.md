@@ -297,3 +297,12 @@
 - Local workflow consistency test, targeted ESLint and `git diff --check`: PASS. No application build was required for this workflow-only change.
 - No workflow was manually dispatched; no GitHub Pages or Vercel deployment was triggered. No staging or production resources were changed.
 - P0.2 remains IN PROGRESS until a reproducible Vercel server deployment and authenticated application smoke test are proven; only then may the static Pages workflow be removed.
+
+## Evidence added 2026-12-24 - Task 13 public tablet responsiveness verification
+
+- Created isolated branch `staging/task-13-tablet-responsive` from Task 12.
+- The audit report had measured public pages at 843 px wide on a 768 px viewport. The current local branch no longer reproduces that issue: the browser acceptance test completed 70 viewport checks across Home, About, Ministries, Church Life and Resources in light/dark themes at 320, 375, 430, 640, 768, 1024, 1100, 1101 and 1280 px (applicable subsets per theme). Result: 70 checks, 0 failures.
+- Verified responsive menu open/close at 1100 px, desktop navigation at 1101 px, Escape-key close and focus return, 44 px menu/language targets, and visible skip link.
+- Improved the browser test to report the widest overflowing elements on failure and block `/api/engagement` requests during visual testing. The local `app.web_engagement_events` count remained 349 after the run, confirming no test analytics were written.
+- No CSS change was necessary for the previously reported public tablet overflow; it is already resolved in the current code. This does not certify admin tables/forms, 200% zoom, real-device behaviour or all keyboard flows. P1.2 remains IN PROGRESS for those remaining surfaces.
+- Local-only test. No staging, Vercel, Supabase or production resources were changed.

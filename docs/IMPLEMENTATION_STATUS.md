@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-09-local-migration-reconciliation
+Branch inspected: staging/task-15-public-registration-abuse-audit
 
 ## How to read this register
 
@@ -10,25 +10,25 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 41 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 42 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-09-local-migration-reconciliation (Task 09 local migration-history investigation and append-only privilege hardening; isolated-schema tests only, no local production data changes, no staging or production resources touched).
+- Current work branch: staging/task-15-public-registration-abuse-audit (Task 15 local public-registration abuse controls and source audit; isolated PostgreSQL tests only, no migration applied to the normal local database, no staging or production resources touched).
 
 ## Feature inventory
 
 | Area | Repository evidence | Status | Remaining release evidence / work |
 |---|---|---|---|
 | Public website | Home, about, church-life, announcements, events, ministries, resources, visit and contact routes | Partially implemented | Visit/contact pages and homepage attendance CTA are implemented; verified gathering time/address must be supplied in church settings. Public contact/prayer forms, privacy page and complete visitor follow-up journey remain outstanding. |
-| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Better Auth counters now use shared PostgreSQL storage in code; migration 0040 is not applied because local migration history has two unresolved checksum mismatches. Public non-auth APIs still need shared abuse controls. Hosted invitation QA remains blocked until a public HTTPS custom domain is attached and verified. |
+| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Better Auth counters and public registration/event/waitlist abuse counters use shared PostgreSQL storage in code; migrations 0040 and 0042 remain unapplied because local migration history has two unresolved checksum mismatches. Local isolated-schema abuse tests pass; staging verification remains blocked. Hosted invitation QA remains blocked until a public HTTPS custom domain is attached and verified. |
 | Admin dashboard | `/admin` and role-aware dashboard client | Implemented | Confirm all role-specific summaries and links against current staging data |
 | Member management | Member list/create/detail, profile editing, account invite/link, role manager, repository and validation | Implemented | Complete admin-to-member portal lifecycle and duplicate/data-integrity review |
 | Member portal | Dashboard, attendance, discipleship, events, ministries, notifications, prayer, profile and requests | Implemented | End-to-end verification of each action and visibility boundary |
 | Attendance | Session creation/detail, check-in, QR, close session, reports, self-check-in APIs | Implemented | Complete event-day workflow, exports and duplicate check-in behavior |
 | Visitors | Registration, list/detail, follow-up, consent and conversion APIs/UI | Implemented | Verify full visitor-to-member lifecycle and consent handling |
 | Ministries | Ministry list/create/detail, activities, assignments, attendance and reports | Implemented | Verify leader permissions and complete activity/attendance/report workflow |
-| Events | Public/admin/member registration, roster, waitlist, confirmation and cron promotion | Implemented | Verify current hosted delivery/cron behavior and cancellation notifications; notification coverage remains a product gap to confirm |
+| Events | Public/admin/member registration, roster, waitlist, confirmation and cron promotion | Implemented | Shared public registration/waitlist abuse controls are implemented locally; verify migration 0042, deployed behavior, hosted delivery/cron and cancellation notifications on staging |
 | Pastoral care | Prayer requests, care cases/notes, discipleship paths/enrollments/check-ins | Implemented | Verify sensitive record access with real role sessions and complete pastoral workflows |
 | Finance | Giving entry/reversal, expenses, receipt handling, period controls, finance audit; giving verification workflow removed | Implemented | Authenticated staging receipt upload/download and complete expense approval/payment/reconciliation journey. New giving is recorded on entry; legacy verification metadata remains read-only for historical records. |
 | Content and publishing | Admin content workspace, event/sermon/media forms, edit/report/visibility controls | Implemented | Re-test publishing lifecycle and public rendering after current code changes |
@@ -181,3 +181,34 @@ The plan now tracks:
 - `pnpm run test:append-only-grants`: PASS. It creates an isolated local schema, applies migration 0041 there, connects using the actual runtime role, verifies SELECT/INSERT remain permitted, and proves UPDATE attempts fail with insufficient privilege. Temporary schema is dropped. TypeScript and targeted ESLint PASS.
 - Neither migration 0040 nor 0041 has been applied to the normal local database. Local migration status remains BLOCKED by 0024/0037 checksum drift. No data, local production-like tables, staging, storage, Vercel or production resources were changed.
 - Next safe step is to recover/compare the original 0024 and 0037 SQL from a verified local backup or repository history, reconcile their exact schema effects, then re-run read-only status before applying pending migrations. Do not edit ledger checksums or force a baseline.
+
+
+## Evidence added 2026-12-24 - Task 15 public registration abuse audit
+
+- Added `docs/security/PUBLIC_REGISTRATION_ABUSE_AUDIT.md` from direct source inspection of the public member-registration eligibility route, Better Auth sign-up guard/rate-limit configuration, anonymous event registration and waitlist routes, waitlist confirmation flow, and authenticated staff roster API.
+- Confirmed the public member sign-up path has a server-side active-member eligibility guard and Better Auth's 10 requests / 60 seconds limiter. Its production database storage still depends on migration 0040; local migration execution remains blocked by unresolved historical checksum mismatches 0024 and 0037.
+- Confirmed event registration and waitlist joins already use event-row locking, duplicate/capacity checks and audit writes. However, the anonymous registration, waitlist join, and waitlist confirmation paths have no application-level shared abuse limiter. Eligibility preflight is also unthrottled. Explicit request-body size limits were not found in these handlers.
+- Identified inline waitlist email delivery as an abuse-sensitive side effect that must occur only after rate-limit acceptance.
+- Recommended local-first sequence: limiter contract/unit tests; isolated PostgreSQL atomic implementation; per-source/per-event/confirmation buckets; bounded request bodies; abuse/concurrency tests; then staging-only verification after migration and backup prerequisites.
+- This task is an audit, not an implementation or runtime certification. No app behavior, database, migration, staging, Vercel, storage or production resources were changed. Task 15 findings: **PASS (source audit complete)**; abuse-control implementation: **NOT STARTED**.
+
+
+## Evidence added 2026-12-24 - Task 15 public registration abuse controls
+
+- Task 15 source audit identified missing shared throttles and body ceilings on eligibility, event registration, waitlist join and waitlist offer confirmation. The audit report is `docs/security/PUBLIC_REGISTRATION_ABUSE_AUDIT.md`.
+- Local implementation now includes migration 0042, HMAC-only PostgreSQL counters, Vercel edge-IP-only source identification, per-event/per-contact/per-token fixed-window limits, fail-closed 429/503 responses, and bounded JSON readers on the three anonymous request routes.
+- `pnpm run test:public-api-rate-limit`: PASS on an isolated local PostgreSQL schema, including 20 concurrent requests, shared counter behavior, cross-IP contact limit, window reset, no-IP/database failure handling and HMAC-only persistence. The isolated schema was dropped.
+- `pnpm run test:public-api-abuse-policy`: PASS. `pnpm run test:public-api-body-limit`, `test:public-api-abuse-policy`, `test:auth-rate-limit`, `test:event-waitlist`, TypeScript, changed-file ESLint, Next.js production build and `git diff --check`: PASS. Daily analytics-retention cron also removes expired limiter rows.
+- Migration 0042 has not been applied to the normal local database. Local migration history remains blocked by checksum mismatches 0024 and 0037. Staging and production remain untouched.
+
+
+## Task 15 follow-up verification - 2026-12-24
+
+- Hardened migration 0042 with row-level security enabled and explicit, idempotently-created policies for each existing runtime role (fpct_local_app and fpct_staging_runtime). The isolated integration test reapplies the migration and verifies RLS/policies before exercising the runtime role.
+- The daily analytics-retention cleanup now explicitly targets public.public_api_rate_limits; expiry remains 48 hours and cleanup runs through the existing authenticated retention cron.
+- Eligibility email throttling is cross-IP, matching the contact-level protection intent. Event registration, waitlist join and waitlist confirmation retain their per-source plus cross-source contact/token limits.
+- PASS: isolated PostgreSQL limiter concurrency/idempotency/RLS checks; bounded-body tests; abuse-policy assertions; TypeScript; changed-file ESLint; production build (102 routes); and git diff --check. The temporary integration schema was dropped.
+- Migration status was rechecked read-only and still stops at checksum mismatch 0024_financial_period_controls.sql; 0037_engagement_analytics.sql is also mismatched. Searches of local backup folders, tracked Git history and 44 unreachable Git blobs found no SQL copy matching either recorded checksum. No ledger edits or migration application were attempted.
+- Route-level HTTP/E2E abuse verification remains pending until migration reconciliation is complete. Staging remains blocked by migration/backup prerequisites. No staging or production changes were made.
+
+- Final Task 15 regression additions: route-order assertions prove IP/contact/token checks execute before request parsing or registration/waitlist/confirmation side effects; retention-helper unit test verifies only expired public counters are deleted and affected-row counts are reported. Both tests PASS.

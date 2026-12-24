@@ -87,11 +87,11 @@
 
 ### P1.4 Privacy, consent and security controls
 
-**Status - IN PROGRESS (2026-12-24):** Task 07 moves Better Auth authentication counters to shared PostgreSQL storage in production code and adds migration 0040 plus runtime DML grants. Task 08 adds global baseline security headers and production-only HSTS. CSP remains deferred pending a complete external-origin and inline-script inventory. An isolated local PostgreSQL integration test passed across two independent Better Auth instances. The normal local migration ledger is BLOCKED by two unresolved historical checksum mismatches (0024 and 0037), so migration 0040 has not been applied. This change covers Better Auth endpoints only; public contact, event-registration and waitlist APIs still need a shared limiter and abuse tests. No staging or production changes.
+**Status - IN PROGRESS (2026-12-24):** Task 07 moves Better Auth authentication counters to shared PostgreSQL storage in production code and adds migration 0040 plus runtime DML grants. Task 08 adds global baseline security headers and production-only HSTS. CSP remains deferred pending a complete external-origin and inline-script inventory. An isolated local PostgreSQL integration test passed across two independent Better Auth instances. The normal local migration ledger is BLOCKED by two unresolved historical checksum mismatches (0024 and 0037), so migration 0040 has not been applied. Task 15 now adds shared PostgreSQL abuse counters and bounded request bodies to registration eligibility, event registration, waitlist join and offer confirmation. Migration 0042 remains unapplied because local migration history is blocked by checksum mismatches 0024/0037; no staging or production changes.
 - Publish a reviewed privacy notice explaining purposes, access, retention, contact and data-subject rights. Obtain local legal review for Tanzania data protection requirements, sensitive religious/pastoral data and any registration obligations.
 - Define retention periods for member, visitor, pastoral, prayer, audit and analytics data; implement only after policy approval.
 - Add security headers: content security policy, frame protection, transport security and appropriate content/referrer policies; test compatibility.
-- Replace process-memory-only rate limiting with a shared store for sign-in, public registration, contact, event registration and waitlist endpoints. Add per-address/per-event limits and bot protection where appropriate.
+- Shared PostgreSQL rate limits now cover Better Auth sign-in/sign-up plus public eligibility, event registration, waitlist join and offer confirmation. Public contact/prayer submission endpoints remain intentionally absent; staff MFA, CSP, approved privacy/retention policy, bot-protection decision and staging verification remain.
 - Add staff two-factor authentication for administrators, finance officers and pastors. Select email or authenticator after threat/recovery review; define recovery procedure.
 - Audit unused library admin endpoints (delete, set-password, impersonation); disable unneeded routes or require explicit permission and audit records.
 - **Done when:** abuse tests demonstrate throttling, staff MFA is enforced, security headers are verified on staging, consent/retention policy is documented, and sensitive-data access is least-privilege.
@@ -110,8 +110,8 @@
 - **Done when:** a recipient redeems a real staging invitation and signs in with the intended role; links never point to localhost or an SSO-blocked preview alias.
 
 ### P1.7 Event registration abuse protection
-- Apply shared rate limits and bot protection to event registration and waitlist endpoints.
-- Enforce duplicate and per-event limits; protect roster access and export.
+- Shared per-event source limits and cross-IP contact/token limits plus bounded request bodies are implemented locally in Task 15; migration 0042 is pending and no staging verification has occurred.
+- Retain duplicate/capacity enforcement and protect roster access/export; add bot protection only after a provider and privacy impact are approved.
 - Restrict leader event editing to events in their assigned ministry/authority scope.
 - Verify waitlist email, cancellation and promotion notifications.
 - **Done when:** automated abuse attempts are rejected, permitted registration works, and role tests prove scope.
@@ -319,3 +319,42 @@
 - Targeted ESLint, TypeScript and full production build: PASS. No schema migration required.
 - Local only. No staging, Vercel, Supabase or production resources changed.
 - Scope note: this is a consent gate for first-party website analytics, not a complete privacy-policy, data-subject request or retention-compliance implementation. Existing records are not deleted by withdrawing consent.
+
+
+## Evidence added 2026-12-24 - Task 15 public registration abuse controls (local implementation)
+
+- Audit confirmed Better Auth sign-up already uses the shared PostgreSQL rate-limit store in production (10 requests / 60 seconds). Anonymous event registration and event waitlist join/offer-confirmation routes did not have equivalent shared abuse controls. Public contact/prayer submission APIs remain intentionally absent; authenticated visitor/prayer APIs were not exposed.
+- Added migration 0042 for shared public API counters. Counter identifiers are HMAC-SHA256 digests; raw IP addresses, email addresses and phone numbers are not persisted. The migration grants runtime DML only when the local/staging runtime roles exist.
+- Event registration and waitlist now enforce per-event IP limits (5 / 60 seconds) and cross-IP per-contact limits (3 / hour). Waitlist offer confirmation has a cross-IP per-token limit (5 / hour) plus the per-event IP limit. All checks fail closed if trusted client IP metadata or the database limiter is unavailable. HTTP 429 includes Retry-After; no contact data is included in rate-limit responses.
+- The migration has not been applied to the normal local database because migration reconciliation remains blocked by historical checksum mismatches 0024 and 0037. No staging or production changes. Isolated PostgreSQL integration, route-level abuse tests, and full build/lint verification remain pending.
+
+
+## Evidence added 2026-12-24 - Task 15 public registration abuse audit
+
+- Completed a local source audit and recorded route-by-route controls and gaps in `docs/security/PUBLIC_REGISTRATION_ABUSE_AUDIT.md`.
+- The next implementation slice is deliberately local-first: define/test the limiter contract, then implement and integration-test atomic shared PostgreSQL buckets in an isolated schema. Only after these checks pass should the anonymous eligibility, event registration, waitlist join and waitlist confirmation handlers be wired to it.
+- Do not apply migrations to the normal local database while checksums 0024/0037 remain unresolved. Do not run staging DDL without a fresh complete backup and verified isolated restore. Production remains out of scope.
+- Audit result: **PASS (inventory complete)**. Runtime abuse protection: **NOT STARTED**.
+
+
+## Evidence added 2026-12-24 - Task 15 public registration abuse implementation
+
+- Better Auth public sign-up retains its active-member database hook and 10 requests / 60 seconds shared rate limit. Eligibility preflight now adds 5 requests / minute per trusted source and 3 / hour per email across sources, with a 2 KiB streamed JSON ceiling.
+- Anonymous event registration adds 5 / minute per source/event and 3 / hour per contact/event across sources. Waitlist join adds 5 / minute per source/event and 3 / hour per email/event across sources. Waitlist offer confirmation adds 5 / minute per source/event and 5 / hour per token/event across sources. Event action JSON bodies are capped at 4 KiB.
+- Production source identity trusts only Vercel's edge-generated `x-vercel-forwarded-for`; spoofed `x-forwarded-for` and `x-real-ip` are ignored. Missing source identity fails closed in production. Local development uses a shared loopback bucket. Counters are HMAC-SHA256 digests; no raw IP/contact/token values are stored. HTTP 429 responses include Retry-After; database failure fails closed with 503.
+- Migration 0042 creates the shared counter table and grants runtime DML to the known local/staging runtime roles when present. Daily analytics-retention cron now also deletes expired public API counters. Neither migration 0042 nor any other migration was applied to the normal local database.
+- `pnpm run test:public-api-rate-limit`: PASS in an isolated PostgreSQL schema, including 20 concurrent requests (5 allowed, 15 blocked), event/source separation, cross-IP contact limit, window reset, Retry-After, spoofed/missing IP rejection in production, database failure behavior and HMAC-only persistence. Isolated schema cleaned up.
+- `pnpm run test:public-api-body-limit`: PASS for valid, declared-size, streamed-size, malformed and empty bodies. `pnpm run test:public-api-abuse-policy`: PASS. `pnpm run test:auth-rate-limit`: PASS across two independent Better Auth instances. `pnpm run test:event-waitlist`: PASS for FIFO promotion and 24-hour offer expiry. TypeScript, changed-file ESLint, Next.js production build and `git diff --check`: PASS.
+- Staging and production remain untouched. Staging verification is BLOCKED pending migration reconciliation, full backup/restore gate and approved staging access. P1.4/P1.7 remain IN PROGRESS.
+
+
+## Task 15 follow-up verification - 2026-12-24
+
+- Added RLS to migration 0042 and idempotent policies scoped to the local/staging runtime roles. Integration tests now rerun the migration in a temporary schema and assert RLS is active and each existing runtime role has its own policy.
+- Qualified the daily retention delete against public.public_api_rate_limits; the retention cron removes counters after their 48-hour expiry.
+- Eligibility email throttling uses a cross-IP HMAC bucket, preventing source-IP rotation from bypassing the per-email ceiling.
+- PASS: PostgreSQL concurrency and migration-idempotency/RLS integration, bounded JSON tests, abuse-policy test, TypeScript, targeted ESLint, production build (102 routes), and git diff --check. Temporary schema cleanup passed.
+- Migration history remains BLOCKED. Read-only status still reports checksum mismatch 0024; 0037 is also mismatched. No matching historical SQL was found in local backup folders, Git history, or 44 unreachable Git blobs. The migration ledger was not modified and migration 0042 remains unapplied.
+- Route-level HTTP/E2E and staging verification remain pending. No staging or production resources were changed.
+
+- Final Task 15 regression additions: route-order assertions prove IP/contact/token checks execute before request parsing or registration/waitlist/confirmation side effects; retention-helper unit test verifies only expired public counters are deleted and affected-row counts are reported. Both tests PASS.

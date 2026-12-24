@@ -57,7 +57,11 @@
     "test:workflow-toolchain": "node scripts/test-workflow-toolchain.mjs",
     "test:analytics-consent": "tsx scripts/test-analytics-consent.ts",
     "test:analytics-consent:api": "node scripts/test-analytics-consent-api.mjs",
-    "test:analytics-consent:browser": "node scripts/test-analytics-consent-browser.mjs"
+    "test:analytics-consent:browser": "node scripts/test-analytics-consent-browser.mjs",
+    "test:public-api-rate-limit": "tsx scripts/test-public-api-rate-limit.ts",
+    "test:public-api-abuse-policy": "node scripts/test-public-api-abuse-policy.mjs",
+    "test:public-api-body-limit": "tsx scripts/test-public-api-body-limit.ts",
+    "test:public-api-rate-limit-retention": "tsx scripts/test-public-api-rate-limit-retention.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

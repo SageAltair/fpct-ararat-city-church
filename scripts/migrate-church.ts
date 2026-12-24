@@ -102,6 +102,7 @@ async function syncRuntimeGrants(client: PoolClient) {
   const statements = [
     'GRANT USAGE ON SCHEMA public TO fpct_local_app',
     'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification, public."rateLimit" TO fpct_local_app',
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.public_api_rate_limits TO fpct_local_app",
     "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app",

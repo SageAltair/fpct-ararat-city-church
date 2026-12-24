@@ -1,19 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { emailDeliveryConfigured } from "@/lib/email/resend";
 import { resolvePublicAppUrl } from "@/lib/public-app-url";
+import { enforcePublicApiRateLimit } from "@/lib/security/public-api-rate-limit";
+import { readBoundedJson } from "@/lib/security/read-bounded-json";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  let body: unknown;
-  try { body = await request.json(); } catch {
-    return NextResponse.json({ eligible: false, error: "Enter a valid email address." }, { status: 400 });
-  }
-  const email = typeof body === "object" && body !== null && "email" in body
-    ? String((body as { email?: unknown }).email ?? "").trim().toLowerCase()
+  const ipLimit = await enforcePublicApiRateLimit(request, { scope: "registration-eligibility-ip", identifier: "preflight", maxRequests: 5, windowSeconds: 60 });
+  if (ipLimit) return ipLimit;
+
+  const parsed = await readBoundedJson(request, 2048);
+  if (!parsed.ok) return NextResponse.json({ eligible: false, error: parsed.status === 413 ? "Request body is too large." : "Enter a valid email address." }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
+  const email = typeof parsed.value === "object" && parsed.value !== null && "email" in parsed.value
+    ? String((parsed.value as { email?: unknown }).email ?? "").trim().toLowerCase()
     : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-    return NextResponse.json({ eligible: false, error: "Enter a valid email address." }, { status: 400 });
+    return NextResponse.json({ eligible: false, error: "Enter a valid email address." }, { status: 400, headers: { "Cache-Control": "no-store" } });
   }
+  const contactLimit = await enforcePublicApiRateLimit(request, { scope: "registration-eligibility-email", identifier: email, maxRequests: 3, windowSeconds: 3600, bindToIp: false });
+  if (contactLimit) return contactLimit;
 
   if (process.env.ALLOW_INITIAL_SIGNUP !== "true") {
     return NextResponse.json({

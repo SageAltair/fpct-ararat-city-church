@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-07-shared-rate-limiting
+Branch inspected: staging/task-08-security-headers
 
 ## How to read this register
 
@@ -14,7 +14,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-07-shared-rate-limiting (Task 07 shared Better Auth rate limits and migration checksum stability; local-only implementation and isolated-schema verification, no staging or production resources touched).
+- Current work branch: staging/task-08-security-headers (Task 08 baseline security headers; local-only implementation and HTTP verification, no staging or production resources touched).
 
 ## Feature inventory
 
@@ -163,3 +163,12 @@ The plan now tracks:
 - **Local migration status remains BLOCKED:** the read-only migration ledger contains 39 applied rows. After line-ending normalization, two genuine checksum mismatches remain: `0024_financial_period_controls.sql` and `0037_engagement_analytics.sql`. Their related tables/functions are present, but their original applied SQL has not been recovered or reconciled. Do not edit their ledger checksums, baseline, or run migrations until their historical SQL is reconciled.
 - The new migration 0040 has NOT been applied to the normal local database. The integration test used and removed an isolated schema. No staging, storage, Vercel or production resources were changed.
 - TypeScript and changed-file ESLint PASS. Public API/contact/event/waitlist rate limiting, bot protection, staff MFA, security headers, privacy policy and staging abuse verification remain outstanding; P1.4 is still IN PROGRESS.
+
+
+## Evidence added 2026-12-24 - Task 08 baseline security headers (local only)
+
+- Added global response headers for `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive camera/microphone/geolocation Permissions-Policy, and `X-Permitted-Cross-Domain-Policies: none`.
+- HSTS is emitted only when `VERCEL_ENV=production`, with `max-age=31536000`; it is intentionally absent in local and preview environments. No `includeSubDomains` or preload directive was added.
+- CSP is deliberately deferred until inline scripts, external media/font origins, auth redirects, storage and integrations are fully inventoried. Shipping a speculative policy risks breaking sign-in, media delivery or public content.
+- `pnpm run test:security-headers`: PASS for local/preview/production policy branches. Local dev HTTP smoke: PASS on `/`, `/visit`, `/contact`, `/admin` (expected login redirect), `/api/health` and `/api/auth/get-session`; every response carried all baseline headers and local HTTP carried no HSTS. TypeScript, targeted ESLint and Next.js 16.5.2 production build PASS.
+- No staging, Vercel or production resources changed. Actual Vercel production HSTS response, CSP, browser compatibility, and complete security-header review remain pending. P1.4 remains IN PROGRESS.

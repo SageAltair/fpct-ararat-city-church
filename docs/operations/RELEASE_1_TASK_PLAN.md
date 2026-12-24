@@ -85,7 +85,7 @@
 
 ### P1.4 Privacy, consent and security controls
 
-**Status - IN PROGRESS (2026-12-24):** Task 07 moves Better Auth authentication counters to shared PostgreSQL storage in code and adds migration 0040 plus runtime DML grants. An isolated local PostgreSQL integration test passed across two independent Better Auth instances. The normal local migration ledger is BLOCKED by two unresolved historical checksum mismatches (0024 and 0037), so migration 0040 has not been applied. This change covers Better Auth endpoints only; public contact, event-registration and waitlist APIs still need a shared limiter and abuse tests. No staging or production changes.
+**Status - IN PROGRESS (2026-12-24):** Task 07 moves Better Auth authentication counters to shared PostgreSQL storage in production code and adds migration 0040 plus runtime DML grants. Task 08 adds global baseline security headers and production-only HSTS. CSP remains deferred pending a complete external-origin and inline-script inventory. An isolated local PostgreSQL integration test passed across two independent Better Auth instances. The normal local migration ledger is BLOCKED by two unresolved historical checksum mismatches (0024 and 0037), so migration 0040 has not been applied. This change covers Better Auth endpoints only; public contact, event-registration and waitlist APIs still need a shared limiter and abuse tests. No staging or production changes.
 - Publish a reviewed privacy notice explaining purposes, access, retention, contact and data-subject rights. Obtain local legal review for Tanzania data protection requirements, sensitive religious/pastoral data and any registration obligations.
 - Define retention periods for member, visitor, pastoral, prayer, audit and analytics data; implement only after policy approval.
 - Add security headers: content security policy, frame protection, transport security and appropriate content/referrer policies; test compatibility.
@@ -243,3 +243,11 @@
 - `pnpm run test:migration-checksum`: PASS. Migration SQL hashes are now canonicalized to LF and BOM-free form, so Git Windows CRLF checkout no longer causes false mismatches.
 - Read-only local migration status is still BLOCKED by two genuine checksum mismatches in applied migrations 0024 and 0037. The corresponding database objects exist, but historical SQL has not been recovered. Do not edit the ledger or run migrations until these two are reconciled. Migration 0040 remains pending and was not applied to the normal local database.
 - No staging, storage, Vercel or production changes. Public API/event/waitlist rate limits, bot protection, staff MFA, security headers, policy-approved privacy notice and staging verification remain.
+
+
+## Evidence added 2026-12-24 - Task 08 baseline security headers
+
+- Next.js now sends nosniff, frame denial, strict-origin-when-cross-origin referrer policy, camera/microphone/geolocation restrictions and no cross-domain policy on all routes. HSTS is added only for `VERCEL_ENV=production` and does not include subdomains/preload.
+- `pnpm run test:security-headers`: PASS for local, preview and production policy selection. Local HTTP smoke PASS across homepage, Visit, Contact, protected admin redirect, health API and Better Auth session endpoint; all responses include baseline headers and local HTTP omits HSTS.
+- CSP intentionally deferred until scripts, image/media/font sources, auth callbacks, storage and integrations are inventoried. No unreviewed CSP shipped. Actual Vercel production header verification remains pending.
+- TypeScript, targeted ESLint, Next.js 16.5.2 production build and `git diff --check`: PASS. Staging, Vercel and production untouched.

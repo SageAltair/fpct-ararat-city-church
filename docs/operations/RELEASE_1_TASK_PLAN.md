@@ -18,12 +18,14 @@
 ## Current work carried forward
 
 - **Task 03 — Media deletion and member audit consistency:** implementation committed and pushed as `fa5116f` on `staging/task-03-media-audit`. Local typecheck, focused policy tests and the staging integration test passed. The first Vercel preview build failed because branch-scoped environment variables were absent. Staging-only variables were copied to the Task 03 branch and a new preview build was triggered. Deployment readiness and browser smoke tests are still pending. Production untouched.
-- **Parallel uncommitted work:** email campaign tracking, Resend webhook, cron auth/concurrency and migrations `0040`–`0041` remain uncommitted in the working tree. Preserve these changes; do not mix them into unrelated task commits. They must be reviewed and reconciled with this roadmap before merging.
+- **Email/cron hardening:** isolated and pushed as commit 85eb8af on staging/email-cron-hardening. Local typecheck, lint, focused email/webhook/cron/waitlist tests and production build PASS. Its Vercel preview build is BLOCKED because that branch has no branch-scoped DATABASE_URL or BETTER_AUTH_SECRET; the existing 18 staging variables are scoped to the Task 03 branch. Resend API/webhook credentials are not configured. No migrations were applied. Production untouched.
 - **Staging database:** the operational notes record a 2026-12-23 schema reconciliation and a restorable application-scope backup with isolated restore validation. The audit report says staging is out of step. Reconfirm the live ledger, deployed commit and backup freshness before any further DDL. Do not assume either note supersedes live evidence.
 
 ## P0 — release safety and legal blockers
 
 ### P0.1 Remove unlicensed public publications
+
+**Status ? IN PROGRESS (2026-12-24):** the audited John MacArthur PDF has been removed from the current public tree and catalogue. A rights register is at docs/content/RESOURCE_RIGHTS_REGISTER.md; 10 remaining items are pending written-rights/authorship verification. P0.1 is not complete.
 - Inventory every downloadable/publication file, catalogue entry, thumbnail and public link.
 - Immediately unpublish/remove the John MacArthur title identified by the audit unless written permission is produced. Check every other book for documented rights.
 - Preserve only materials authored by the church, public-domain works, or works with recorded permission.
@@ -163,9 +165,9 @@
 
 ## Immediate next execution sequence
 
-1. Finish Task 03 preview build and smoke test; diagnose the current preview only.
-2. Review and isolate the already-uncommitted email/cron/webhook work; do not mix it with Task 03.
-3. Execute P0.1 rights inventory/removal and P0.2 deployment-path correction (after Vercel preview is proven).
+1. Task 03 Vercel preview is READY and public route smoke checks pass; complete the staging DB/storage integration test when the branch-scoped staging connection can be safely used.
+2. Email/cron/webhook work is isolated and pushed on staging/email-cron-hardening; resolve branch-scoped staging variables and missing Resend credentials before end-to-end deployment verification.
+3. Continue P0.1 rights verification using the register; only the identified all-rights-reserved publication has been withdrawn so far. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
 4. Execute P0.3 framework patch.
 5. Reconfirm staging migration ledger, current deployment commit and recoverable backup; only then plan any staging DDL (P0.4).
 6. Complete low-risk P1.1 encoding/locale and P1.2 responsive fixes.

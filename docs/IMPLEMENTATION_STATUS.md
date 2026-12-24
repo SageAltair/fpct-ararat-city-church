@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
-Last source inventory: 2026-12-23
-Branch inspected: `chore/phase-00-preservation`
+Last source inventory: 2026-12-24
+Branch inspected: staging/task-03-media-audit
 
 ## How to read this register
 
@@ -104,3 +104,15 @@ The plan now tracks:
 - P3 gradual architecture cleanup and owner-dependent deferred modules.
 
 **Execution guardrails:** revalidate audit findings against the current branch before editing; preserve unrelated uncommitted work; do not apply staging DDL before a fresh complete backup and verified isolated restore; do not remove the Pages workflow until the server deployment path is proven; do not enable deferred modules without an owner. Release 1.0 remains unapproved until all P0/P1 acceptance criteria and the coordinated staging workflow are PASS.
+
+
+## Evidence added 2026-12-24
+
+- Task 03 media deletion and member audit: pnpm test:media-delete PASS; pnpm test:member-audit-policy PASS. The local deletion test confirmed the media database record and storage object were removed and one audit event was written. The policy test confirmed canonical member audit coverage, media audit resource, commit-safe deletion, transaction-scoped locking and audit-history visibility.
+- Task 03 staging integration test: BLOCKED before any staging mutation because .env.staging.local is absent on the connected workstation. The test guard refused to proceed because the expected staging project URL and staging database/storage credentials were not loaded. No bypass was attempted.
+- Task 03 Vercel preview deployment dpl_ANZ43EZfCAqBPY2aLb5H2S1tErbT on staging/task-03-media-audit: READY. GET requests to /, /sw, /en and /sign-in returned HTTP 200. This is a page smoke test, not proof of database or protected-route functionality.
+- Email/cron/webhook hardening is isolated in commit 85eb8af on staging/email-cron-hardening. Local pnpm typecheck, pnpm lint:source, pnpm build, pnpm test:email-provider, pnpm test:resend-webhook, pnpm test:cron-auth, pnpm test:campaign-delivery-policy and pnpm test:event-waitlist all PASS.
+- The email/cron Vercel preview build dpl_8H2NqU7GQoWcvmof6fEUbaJGnR7c FAILED during Next.js page-data collection because branch-scoped DATABASE_URL and BETTER_AUTH_SECRET are absent on staging/email-cron-hardening. The 18 staging variables currently belong to staging/task-03-media-audit; they were not copied. Resend-specific RESEND_API_KEY and RESEND_WEBHOOK_SECRET are also not configured. No production variables or deployment were changed.
+- Public resource rights: the audit-identified all-rights-reserved John MacArthur PDF was removed from the current public tree and catalogue on staging/task-03-media-audit. docs/content/RESOURCE_RIGHTS_REGISTER.md inventories the 10 remaining public files as PENDING until authorship, public-domain status or written online-distribution permission is recorded. P0.1 remains IN PROGRESS. Older Git history was not rewritten.
+- The audit task plan now records these verified states and preserves the rule that the GitHub Pages workflow must not be removed until the Vercel server path, including database connectivity, is proven.
+- Production remains untouched.

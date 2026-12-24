@@ -1,6 +1,31 @@
 import { databasePool } from "@/lib/auth";
-import { recordContentAudit } from "@/modules/content/infrastructure/audit";
+import type { PoolClient } from "pg";
 
+
+export async function recordMediaAudit(actor: string, action: string, resourceId: string, metadata: Record<string, unknown> = {}, client?: import("pg").PoolClient) {
+  const db = client ?? databasePool;
+  await db.query(
+    "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,$2,'media',$3,$4::jsonb)",
+    [actor, action, resourceId, JSON.stringify(metadata)],
+  );
+}
+
+/** Serialize storage mutations for one media row across the storage and database steps. */
+export async function withMediaMutationLock<T>(id: string, operation: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await databasePool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["fpct:media:" + id]);
+    const result = await operation(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 export async function listMedia(publicOnly = false) {
   const result = await databasePool.query(
     "SELECT * FROM app.media_assets WHERE ($1::boolean=false OR is_public=true) ORDER BY created_at DESC LIMIT 300",
@@ -24,7 +49,7 @@ export async function createMedia(values: Record<string, unknown>, actor: string
     ],
     );
     const asset = result.rows[0];
-    await recordContentAudit(actor, "media.created", asset.id, { title: values.title, category: values.category }, client);
+    await recordMediaAudit(actor, "media.created", asset.id, { title: values.title, category: values.category }, client);
     await client.query("COMMIT");
     return asset;
   } catch (error) {
@@ -35,8 +60,9 @@ export async function createMedia(values: Record<string, unknown>, actor: string
   }
 }
 
-export async function getMediaAssetById(id: string) {
-  const result = await databasePool.query(
+export async function getMediaAssetById(id: string, client?: PoolClient) {
+  const db = client ?? databasePool;
+  const result = await db.query(
     "SELECT id,title,file_url,is_public FROM app.media_assets WHERE id=$1",
     [id],
   );
@@ -59,10 +85,11 @@ export async function recordMediaQuarantineReconciliation(actor: string, filenam
   );
 }
 
-export async function deleteMedia(id: string, actor: string) {
-  const client = await databasePool.connect();
+export async function deleteMedia(id: string, actor: string, transactionClient?: PoolClient) {
+  const client = transactionClient ?? await databasePool.connect();
+  const ownsTransaction = !transactionClient;
   try {
-    await client.query("BEGIN");
+    if (ownsTransaction) await client.query("BEGIN");
     // Serialize brand-setting edits with media deletion. Lock church settings first.
     await client.query("SELECT id FROM app.church_settings WHERE id=1 FOR UPDATE");
     const current = await client.query(
@@ -70,7 +97,7 @@ export async function deleteMedia(id: string, actor: string) {
       [id],
     );
     if (!current.rowCount) {
-      await client.query("ROLLBACK");
+      if (ownsTransaction) await client.query("ROLLBACK");
       return null;
     }
     const settings = await client.query("SELECT logo_url,favicon_url FROM app.church_settings WHERE id=1");
@@ -82,17 +109,17 @@ export async function deleteMedia(id: string, actor: string) {
       [id],
     );
     if (!result.rows[0]) {
-      await client.query("ROLLBACK");
+      if (ownsTransaction) await client.query("ROLLBACK");
       return null;
     }
-    await recordContentAudit(actor, "media.deleted", id, { title: result.rows[0].title }, client);
-    await client.query("COMMIT");
+    await recordMediaAudit(actor, "media.deleted", id, { title: result.rows[0].title }, client);
+    if (ownsTransaction) await client.query("COMMIT");
     return result.rows[0];
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
+    if (ownsTransaction) await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   } finally {
-    client.release();
+    if (ownsTransaction) client.release();
   }
 }
 
@@ -104,14 +131,15 @@ export async function getMediaAsset(filename: string, publicOnly = false) {
   return result.rows[0] ?? null;
 }
 
-export async function updateMediaVisibility(id: string, isPublic: boolean, actor: string) {
-  const client = await databasePool.connect();
+export async function updateMediaVisibility(id: string, isPublic: boolean, actor: string, transactionClient?: PoolClient) {
+  const client = transactionClient ?? await databasePool.connect();
+  const ownsTransaction = !transactionClient;
   try {
-    await client.query("BEGIN");
+    if (ownsTransaction) await client.query("BEGIN");
     await client.query("SELECT id FROM app.church_settings WHERE id=1 FOR UPDATE");
     const current = await client.query("SELECT file_url FROM app.media_assets WHERE id=$1 FOR UPDATE", [id]);
     if (!current.rowCount) {
-      await client.query("ROLLBACK");
+      if (ownsTransaction) await client.query("ROLLBACK");
       return null;
     }
     if (!isPublic) {
@@ -124,23 +152,23 @@ export async function updateMediaVisibility(id: string, isPublic: boolean, actor
       }
     }
     const result = await client.query(
-    `UPDATE app.media_assets SET is_public=$2,
-      file_url=regexp_replace(file_url,'^/api/(public/)?media/files/',
-        CASE WHEN $2 THEN '/api/public/media/files/' ELSE '/api/media/files/' END)
-     WHERE id=$1 RETURNING *`,
-    [id, isPublic],
+      `UPDATE app.media_assets SET is_public=$2,
+        file_url=regexp_replace(file_url,'^/api/(public/)?media/files/',
+          CASE WHEN $2 THEN '/api/public/media/files/' ELSE '/api/media/files/' END)
+       WHERE id=$1 RETURNING *`,
+      [id, isPublic],
     );
     if (!result.rowCount) {
-      await client.query("ROLLBACK");
+      if (ownsTransaction) await client.query("ROLLBACK");
       return null;
     }
-    await recordContentAudit(actor, "media.visibility_updated", id, { is_public: isPublic }, client);
-    await client.query("COMMIT");
+    await recordMediaAudit(actor, "media.visibility_updated", id, { is_public: isPublic }, client);
+    if (ownsTransaction) await client.query("COMMIT");
     return result.rows[0];
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
+    if (ownsTransaction) await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   } finally {
-    client.release();
+    if (ownsTransaction) client.release();
   }
 }

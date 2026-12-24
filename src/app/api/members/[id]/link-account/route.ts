@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 
 export const runtime = "nodejs";
 const userTable = 'public."user"';
@@ -49,10 +50,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     }
     await client.query("UPDATE " + userTable + " SET role='member' WHERE id=$1", [account.id]);
     await client.query("UPDATE app.members SET auth_user_id=$2, updated_by=$3, updated_at=now() WHERE id=$1", [id, account.id, session.user.id]);
-    await client.query(
-      "INSERT INTO app.audit_log (actor_user_id, action, resource, resource_id, metadata) VALUES ($1,'member.account_linked','member',$2,$3::jsonb)",
-      [session.user.id, id, JSON.stringify({ user_id: account.id, member_number: member.member_number })],
-    );
+    await recordMemberAudit(client, session.user.id, "member.account_linked", id, { user_id: account.id, member_number: member.member_number });
     await client.query("COMMIT");
     return NextResponse.json({ success: true, message: "Member portal account linked." });
   } catch {

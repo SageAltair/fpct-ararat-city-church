@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
-import { auth, databasePool } from "@/lib/auth";
+import { auth } from "@/lib/auth";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 import { hasPermission } from "@/lib/auth/guards";
 import { validateMemberPatch } from "@/modules/members/application/types";
 import { archiveMember, getMember, updateMember } from "@/modules/members/infrastructure/repository";
@@ -11,7 +12,7 @@ export async function GET(_request: NextRequest, context: Context) {
  const user=await currentUser();if(!user)return NextResponse.json({error:"Authentication required."},{status:401});const {id}=await context.params;
  if(!(await hasPermission(user.id,"members",["read"])))return NextResponse.json({error:"You do not have permission to view this member."},{status:403});
  try{const canReadNotes=["super_admin","church_admin","pastor"].includes(user.role??"");const member=await getMember(id,canReadNotes);if(!member)return NextResponse.json({error:"Member not found."},{status:404});
- await databasePool.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.profile_viewed','member',$2,$3::jsonb)",[user.id,id,JSON.stringify({included_private_notes:canReadNotes})]);
+ await recordMemberAudit(null, user.id, "member.profile_viewed", id, { included_private_notes: canReadNotes, source: "member_api" });
  return NextResponse.json({member});}catch{return NextResponse.json({error:"Member profile is unavailable."},{status:503});}
 }
 export async function PATCH(request: NextRequest, context: Context) {

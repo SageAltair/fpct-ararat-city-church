@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 export const runtime = "nodejs";
 async function context() {
   const requestHeaders = await headers();
@@ -33,7 +34,8 @@ export async function DELETE(request: NextRequest) {
     if (!target) return NextResponse.json({ error: "Session not found." }, { status: 404 });
     await auth.api.revokeSession({ headers: ctx.requestHeaders, body: { token: target.token } });
     try {
-      await databasePool.query("INSERT INTO app.audit_log (actor_user_id, action, resource, resource_id, metadata) VALUES ($1, 'member.session_revoked', 'auth_session', $2, $3::jsonb)", [ctx.session.user.id, target.id, JSON.stringify({ current_session: false })]);
+      const member = await databasePool.query("SELECT id FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1", [ctx.session.user.id]);
+      await recordMemberAudit(null, ctx.session.user.id, "member.session_revoked", member.rows[0]?.id ?? null, { session_id: target.id, current_session: false });
     } catch (auditError) { console.error("Failed to audit member session revocation", auditError); }
     return NextResponse.json({ success: true });
   } catch { return NextResponse.json({ error: "Session could not be revoked." }, { status: 503 }); }

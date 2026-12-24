@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth,databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 import { csvCell as csv } from "@/lib/csv";
 export const runtime="nodejs";
 
@@ -18,7 +19,7 @@ export async function GET(request:Request){
    FROM app.members WHERE deleted_at IS NULL AND ($1='all' OR membership_status=$1)
    ORDER BY created_at DESC,id DESC LIMIT 20001`,[status]);
   if(result.rows.length>20000)return NextResponse.json({error:"This directory is larger than the 20,000-row export limit. Narrow the status filter or use a date-bounded report export."},{status:413});
-  await databasePool.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.directory_exported','member',NULL,$2::jsonb)",[session.user.id,JSON.stringify({records_exported:result.rows.length,status_filter:status,format:"csv"})]);
+  await recordMemberAudit(null, session.user.id, "member.directory_exported", null, { records_exported: result.rows.length, status_filter: status, format: "csv" });
   const keys=["member_number","first_name","middle_name","last_name","email","phone_number","alternate_phone","date_of_birth","gender","marital_status","address_line","ward","district","region","preferred_locale","membership_status","membership_date","baptism_status","baptism_date","ministry_interests"];
   const output=[keys,...result.rows.map(row=>keys.map(key=>row[key]))].map(row=>row.map(csv).join(",")).join("\r\n");
   return new NextResponse("\uFEFF"+output,{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="fpct-members-'+status+'.csv"',"Cache-Control":"no-store"}});

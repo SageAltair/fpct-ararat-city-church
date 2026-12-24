@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 
 export const runtime = "nodejs";
 
@@ -84,11 +85,7 @@ export async function PATCH(request: NextRequest) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "No member record is linked to this account." }, { status: 404 });
     }
-    await client.query(
-      "INSERT INTO app.audit_log (actor_user_id, action, resource, resource_id, metadata) " +
-      "VALUES ($1, 'member.self_profile_updated', 'member', $2, $3::jsonb)",
-      [session.user.id, result.rows[0].id, JSON.stringify({ member_number: result.rows[0].member_number, fields: Object.keys(data), ...(consent === undefined ? {} : { email_communications_consent: consent }) })],
-    );
+    await recordMemberAudit(client, session.user.id, "member.self_profile_updated", result.rows[0].id, { member_number: result.rows[0].member_number, fields: Object.keys(data), ...(consent === undefined ? {} : { email_communications_consent: consent }) });
     await client.query("COMMIT");
     return NextResponse.json({ member: result.rows[0] });
   } catch (error) {

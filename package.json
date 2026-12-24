@@ -39,7 +39,10 @@
     "test:directory:imports:e2e": "tsx scripts/test-authenticated-directory-imports.ts",
     "test:event-visitor:workflows:e2e": "tsx scripts/test-authenticated-event-visitor-workflows.ts",
     "test:public-app-url": "tsx scripts/test-public-app-url.ts",
-    "test:registration:guard": "tsx scripts/test-registration-guard-without-public-origin.ts"
+    "test:registration:guard": "tsx scripts/test-registration-guard-without-public-origin.ts",
+    "test:media-delete": "tsx scripts/test-media-delete.ts",
+    "test:member-audit-policy": "tsx scripts/test-member-audit-policy.ts",
+    "test:staging:task03": "tsx scripts/test-staging-task03.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

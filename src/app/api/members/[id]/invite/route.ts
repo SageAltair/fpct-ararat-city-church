@@ -5,6 +5,7 @@ import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import { emailDeliveryConfigured } from "@/lib/email/resend";
 import { resolvePublicAppUrl } from "@/lib/public-app-url";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 
 export const runtime = "nodejs";
 
@@ -116,10 +117,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         [id, userId, session.user.id],
       );
       if (!linked.rowCount) throw new Error("Member record changed while the invitation was being prepared.");
-      await client.query(
-        "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_prepared','member',$2,$3::jsonb)",
-        [session.user.id, id, JSON.stringify({ member_number: member.member_number, user_id: userId, email_verified_by_admin: false, email_verification_deferred_until_password_setup: true })],
-      );
+      await recordMemberAudit(client, session.user.id, "member.portal_invitation_prepared", id, { member_number: member.member_number, user_id: userId, email_verified_by_admin: false, email_verification_deferred_until_password_setup: true });
     }
     memberNumber = member.member_number;
     await client.query("COMMIT");
@@ -129,10 +127,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     let orphanAuditRecorded = false;
     if (newlyCreatedUserId) {
       try {
-        await databasePool.query(
-          "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_orphaned','member',$2,$3::jsonb)",
-          [session.user.id, id, JSON.stringify({ user_id: newlyCreatedUserId, cleanup_required: true, reason: "invitation_preparation_failed" })],
-        );
+        await recordMemberAudit(null, session.user.id, "member.portal_invitation_orphaned", id, { user_id: newlyCreatedUserId, cleanup_required: true, reason: "invitation_preparation_failed" });
         orphanAuditRecorded = true;
       } catch (auditError) {
         console.error("Could not record orphaned portal account for administrator review:", auditError);
@@ -161,20 +156,14 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     });
   } catch (error) {
     console.error("Member portal invitation email failed:", error);
-    await databasePool.query(
-      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_failed','member',$2,$3::jsonb)",
-      [session.user.id, id, JSON.stringify({ member_number: memberNumber, user_id: userId, reason: "email_delivery_failed" })],
-    ).catch(auditError => console.error("Failed invitation audit entry could not be recorded:", auditError));
+    await recordMemberAudit(null, session.user.id, "member.portal_invitation_failed", id, { member_number: memberNumber, user_id: userId, reason: "email_delivery_failed" });
     return NextResponse.json({
       error: "The account is linked, but the password-setup email could not be sent. Retry from this member record to send a fresh link.",
     }, { status: 502 });
   }
 
   try {
-    await databasePool.query(
-      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_invitation_sent','member',$2,$3::jsonb)",
-      [session.user.id, id, JSON.stringify({ member_number: memberNumber, user_id: userId, invitation_resent: wasAlreadyLinked })],
-    );
+    await recordMemberAudit(null, session.user.id, "member.portal_invitation_sent", id, { member_number: memberNumber, user_id: userId, invitation_resent: wasAlreadyLinked });
   } catch (error) {
     // Email delivery has already succeeded. Do not report a send failure here:
     // that would encourage a retry and send the member another setup link.

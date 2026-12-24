@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
-import { databasePool } from "@/lib/auth";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 import { getMember, getMemberPortalRole, getMemberPortalStatus } from "@/modules/members/infrastructure/repository";
 import { MemberForm } from "@/modules/members/presentation/MemberForm";
 import { LinkMemberAccountButton } from "@/modules/members/presentation/LinkMemberAccountButton";
@@ -39,10 +39,7 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
   }
   if (!member) notFound();
 
-  await databasePool.query(
-    "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.profile_viewed','member',$2,$3::jsonb)",
-    [session.user.id, id, JSON.stringify({ included_private_notes: ["super_admin", "church_admin", "pastor"].includes(session.user.role ?? ""), source: "admin_profile_page" })],
-  );
+  await recordMemberAudit(null, session.user.id, "member.profile_viewed", id, { included_private_notes: ["super_admin", "church_admin", "pastor"].includes(session.user.role ?? ""), source: "admin_profile_page" });
 
   const [linkedRole,portalStatus] = await Promise.all([
     member.auth_user_id && session.user.role === "super_admin" ? getMemberPortalRole(id) : Promise.resolve("member"),

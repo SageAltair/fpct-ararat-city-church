@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { databasePool } from "@/lib/auth";
 import type { MemberInput, MemberRecord } from "../application/types";
+import { recordMemberAudit } from "./audit";
 
 const columns = "id, member_number, auth_user_id, first_name, middle_name, last_name, preferred_name, email, phone_number, alternate_phone, date_of_birth, gender, marital_status, address_line, ward, district, region, country, preferred_locale, membership_status, membership_date, baptism_status, baptism_date, ministry_interests, created_at, updated_at";
 const privateColumns = columns + ", emergency_contact_name, emergency_contact_phone";
@@ -89,14 +90,12 @@ export async function getMember(id: string, includePrivate = false) {
   return result.rows[0] ? normalizeMember(result.rows[0]) : null;
 }
 
-async function auditMember(client: import("pg").PoolClient, actorId: string, action: string, memberId: string, metadata: Record<string, unknown> = {}) {
- await client.query("INSERT INTO app.audit_log (actor_user_id, action, resource, resource_id, metadata) VALUES ($1,$2,'member',$3,$4::jsonb)",[actorId,action,memberId,JSON.stringify(metadata)]);
-}
+
 export async function createMember(input: MemberInput, actorId: string) {
  const client=await databasePool.connect();
  try { await client.query("BEGIN");
  const result=await client.query<MemberRecord>("INSERT INTO app.members (member_number,first_name,middle_name,last_name,preferred_name,email,phone_number,alternate_phone,date_of_birth,gender,marital_status,address_line,ward,district,region,preferred_locale,membership_status,membership_date,baptism_status,baptism_date,ministry_interests,emergency_contact_name,emergency_contact_phone,notes,created_by,updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$25) RETURNING "+columns,[memberNumber(),input.firstName,input.middleName??null,input.lastName,input.preferredName??null,input.email??null,input.phoneNumber??null,input.alternatePhone??null,input.dateOfBirth??null,input.gender??null,input.maritalStatus??null,input.addressLine??null,input.ward??null,input.district??null,input.region??"Singida",input.preferredLocale??"sw",input.membershipStatus??"active",input.membershipDate??null,input.baptismStatus??"unknown",input.baptismDate??null,input.ministryInterests??[],input.emergencyContactName??null,input.emergencyContactPhone??null,input.notes??null,actorId]);
- const member=normalizeMember(result.rows[0]);await auditMember(client,actorId,"member.created",member.id,{member_number:member.member_number});await client.query("COMMIT");return member;
+ const member=normalizeMember(result.rows[0]);await recordMemberAudit(client,actorId,"member.created",member.id,{member_number:member.member_number});await client.query("COMMIT");return member;
  } catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;} finally{client.release();}
 }
 export async function updateMember(id: string, input: Partial<MemberInput>, actorId: string, canUpdatePrivate = false) {
@@ -137,7 +136,7 @@ export async function updateMember(id: string, input: Partial<MemberInput>, acto
     values,
    );
    const member = normalizeMember(result.rows[0]);
-   await auditMember(client, actorId, "member.updated", id, { fields: updatedFields });
+   await recordMemberAudit(client, actorId, "member.updated", id, { fields: updatedFields });
    if (linkedUserId && previousStatus === "active" && input.membershipStatus !== undefined && input.membershipStatus !== "active") {
     const account = await client.query<{ role: string | null }>('SELECT role FROM public."user" WHERE id=$1 FOR UPDATE', [linkedUserId]);
     const previousRole = account.rows[0]?.role ?? null;
@@ -145,7 +144,7 @@ export async function updateMember(id: string, input: Partial<MemberInput>, acto
      await client.query(`UPDATE public."user" SET role='member' WHERE id=$1`, [linkedUserId]);
     }
     const revoked = await client.query('DELETE FROM public."session" WHERE "userId"=$1', [linkedUserId]);
-    await auditMember(client, actorId, "member.portal_access_suspended", id, { target_user_id: linkedUserId, previous_role: previousRole, membership_status: input.membershipStatus, previous_membership_status: previousStatus, revoked_sessions: revoked.rowCount ?? 0 });
+    await recordMemberAudit(client, actorId, "member.portal_access_suspended", id, { target_user_id: linkedUserId, previous_role: previousRole, membership_status: input.membershipStatus, previous_membership_status: previousStatus, revoked_sessions: revoked.rowCount ?? 0 });
    }
    await client.query("COMMIT");
    return member;
@@ -172,9 +171,9 @@ export async function archiveMember(id:string,actorId:string){
    await client.query(`UPDATE public."user" SET role='member' WHERE id=$1`, [linkedUserId]);
   }
   const revoked = await client.query('DELETE FROM public."session" WHERE "userId"=$1', [linkedUserId]);
-  await auditMember(client,actorId,"member.portal_access_suspended",id,{target_user_id:linkedUserId,previous_role:previousRole,reason:"member_archived",revoked_sessions:revoked.rowCount ?? 0});
+  await recordMemberAudit(client,actorId,"member.portal_access_suspended",id,{target_user_id:linkedUserId,previous_role:previousRole,reason:"member_archived",revoked_sessions:revoked.rowCount ?? 0});
  }
- await auditMember(client,actorId,"member.archived",id,{member_number:result.rows[0].member_number});await client.query("COMMIT");return true;
+ await recordMemberAudit(client,actorId,"member.archived",id,{member_number:result.rows[0].member_number});await client.query("COMMIT");return true;
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error;}finally{client.release();}
 }
 
@@ -196,9 +195,9 @@ export async function bulkCreateMembers(inputs: MemberInput[], actorId: string) 
     [memberNumber(),input.firstName,input.middleName??null,input.lastName,input.preferredName??null,input.email??null,input.phoneNumber??null,input.alternatePhone??null,input.dateOfBirth??null,input.gender??null,input.maritalStatus??null,input.addressLine??null,input.ward??null,input.district??null,input.region??"Singida",input.preferredLocale??"sw",input.membershipStatus??"active",input.membershipDate??null,input.baptismStatus??"unknown",input.baptismDate??null,input.ministryInterests??[],input.emergencyContactName??null,input.emergencyContactPhone??null,input.notes??null,actorId]
    );
    const member=normalizeMember(result.rows[0]);created.push(member);
-   await auditMember(client,actorId,"member.created",member.id,{member_number:member.member_number,source:"csv_import"});
+   await recordMemberAudit(client,actorId,"member.created",member.id,{member_number:member.member_number,source:"csv_import"});
   }
-  await client.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.bulk_imported','member',NULL,$2::jsonb)",[actorId,JSON.stringify({imported_count:created.length,source:"csv"})]);
+  await recordMemberAudit(client,actorId,"member.bulk_imported",null,{imported_count:created.length,source:"csv"});
   await client.query("COMMIT");
   return {count:created.length,memberNumbers:created.map(x=>x.member_number)};
  }catch(error){await client.query("ROLLBACK").catch(()=>undefined);throw error}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const requestHeaders = await headers();
@@ -20,7 +21,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: code === "INVALID_PASSWORD" || code === "INVALID_CURRENT_PASSWORD" ? "Current password is incorrect." : "Password could not be changed." }, { status: 400 });
   }
   try {
-    await databasePool.query("INSERT INTO app.audit_log (actor_user_id, action, resource, resource_id, metadata) VALUES ($1, 'member.password_changed', 'user_account', $1, $2::jsonb)", [session.user.id, JSON.stringify({ other_sessions_revoked: true })]);
+    const member = await databasePool.query("SELECT id FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1", [session.user.id]);
+    await recordMemberAudit(null, session.user.id, "member.password_changed", member.rows[0]?.id ?? null, { other_sessions_revoked: true });
   } catch (auditError) { console.error("Failed to audit member password change", auditError); }
   return NextResponse.json({ success: true });
 }

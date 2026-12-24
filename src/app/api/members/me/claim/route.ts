@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 
 export const runtime = "nodejs";
 
@@ -57,10 +58,7 @@ export async function POST() {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "This church record was linked by another account. Contact the church office." }, { status: 409 });
     }
-    await client.query(
-      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.self_account_linked','member',$2,$3::jsonb)",
-      [account.id, member.id, JSON.stringify({ member_number: member.member_number, email_verified: true })],
-    );
+    await recordMemberAudit(client, account.id, "member.self_account_linked", member.id, { member_number: member.member_number, email_verified: true });
     await client.query("COMMIT");
     return NextResponse.json({ success: true, memberNumber: member.member_number });
   } catch {

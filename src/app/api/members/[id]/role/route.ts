@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 
 export const runtime = "nodejs";
 const allowedRoles = ["member", "pastor", "secretary", "church_admin", "ministry_leader", "finance_officer", "media_editor", "super_admin"] as const;
@@ -73,10 +74,7 @@ export async function POST(request: NextRequest, context: Context) {
     }
 
     await client.query('UPDATE public."user" SET role=$1 WHERE id=$2', [role, targetUserId]);
-    await client.query(
-      "INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.portal_role_changed','member',$2,$3::jsonb)",
-      [session.user.id, id, JSON.stringify({ target_user_id: targetUserId, previous_role: target.rows[0].role, new_role: role })],
-    );
+    await recordMemberAudit(client, session.user.id, "member.portal_role_changed", id, { target_user_id: targetUserId, previous_role: target.rows[0].role, new_role: role });
     await client.query("COMMIT");
     return NextResponse.json({ success: true, role });
   } catch (error) {

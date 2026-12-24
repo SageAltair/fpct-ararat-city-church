@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -35,10 +36,7 @@ export async function POST(_request: NextRequest, context: Context) {
       "INSERT INTO app.audit_log (actor_user_id,action,resource,resource_id,metadata) VALUES ($1,'visitor.converted','visitor',$2,$3::jsonb)",
       [session.user.id,id,JSON.stringify({ member_id:member.rows[0].id, member_number:member.rows[0].member_number })],
     );
-    await client.query(
-      "INSERT INTO app.audit_log (actor_user_id,action,resource,resource_id,metadata) VALUES ($1,'member.created_from_visitor','member',$2,$3::jsonb)",
-      [session.user.id,member.rows[0].id,JSON.stringify({ visitor_id:id })],
-    );
+    await recordMemberAudit(client, session.user.id, "member.created_from_visitor", member.rows[0].id, { visitor_id: id, member_number: member.rows[0].member_number });
     await client.query("COMMIT");
     return NextResponse.json({ success:true, member:member.rows[0] }, { status:201 });
   } catch (error) {

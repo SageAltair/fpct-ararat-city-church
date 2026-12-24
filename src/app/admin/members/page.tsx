@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
-import { databasePool } from "@/lib/auth";
+import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
 import { countMembers, listMembers } from "@/modules/members/infrastructure/repository";
 import AdminText from "../AdminText";
 import AdminRoleText from "../AdminRoleText";
@@ -34,7 +34,7 @@ export default async function MembersPage({ searchParams }: Props) {
     const totalPagesForQuery = Math.max(1, Math.ceil(totalMembers / pageSize));
     displayPage = Math.min(currentPage, totalPagesForQuery);
     members = await listMembers(query, status, pageSize, (displayPage - 1) * pageSize);
-    await databasePool.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'member.directory_viewed','member',NULL,$2::jsonb)", [session.user.id, JSON.stringify({ records_returned: members.length, total_records: totalMembers, page: displayPage, search_applied: Boolean(query.trim()), status_filter: status })]);
+    await recordMemberAudit(null, session.user.id, "member.directory_viewed", null, { records_returned: members.length, total_records: totalMembers, page: displayPage, search_applied: Boolean(query.trim()), status_filter: status });
   } catch { unavailable = true; }
   const totalPages = Math.max(1, Math.ceil(totalMembers / pageSize));
   const firstRecord = totalMembers === 0 ? 0 : (displayPage - 1) * pageSize + 1;

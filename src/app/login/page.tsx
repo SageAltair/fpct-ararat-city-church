@@ -2,15 +2,23 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import ForgotPasswordForm from "./ForgotPasswordForm";
 import ResendVerificationForm from "./ResendVerificationForm";
 
 export default function LoginPage() {
-  const [language, setLanguage] = useState<"sw" | "en">("sw");
+  const pathname=usePathname();
+  const localeMatch=pathname.match(/^\/(sw|en)(?=\/|$)/);
+  const localeHref=(href:string)=>localeMatch?`/${localeMatch[1]}${href}`:href;
+  const [language, setLanguage] = useState<"sw" | "en">((localeMatch?.[1] as "sw"|"en"|undefined)??"sw");
   const t = (sw: string, en: string) => language === "sw" ? sw : en;
   const router = useRouter();
+  function chooseLanguage(next:"sw"|"en") {
+    setLanguage(next);
+    const path=localeMatch?pathname.replace(/^\/(sw|en)(?=\/|$)/,""):pathname;
+    router.push(`/${next}${path}`);
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -45,7 +53,7 @@ export default function LoginPage() {
         <div className="w-full overflow-hidden rounded-[28px] border border-[#e5e9e2] bg-white shadow-[0_24px_80px_rgba(24,61,50,.09)]">
           <section className="flex min-h-[600px] items-center justify-center bg-white px-6 py-12 sm:px-12 lg:px-16">
             <div className="w-full max-w-[390px]">
-              <div className="mb-5 flex justify-end gap-2" aria-label={t("Chagua lugha", "Choose language")}><button type="button" aria-pressed={language==="sw"} onClick={()=>{setLanguage("sw");document.documentElement.lang="sw"}} className="border px-3 py-1 text-xs">SW</button><button type="button" aria-pressed={language==="en"} onClick={()=>{setLanguage("en");document.documentElement.lang="en"}} className="border px-3 py-1 text-xs">EN</button></div>
+              <div className="mb-5 flex justify-end gap-2" aria-label={t("Chagua lugha", "Choose language")}><button type="button" aria-pressed={language==="sw"} onClick={()=>chooseLanguage("sw")} className="border px-3 py-1 text-xs">SW</button><button type="button" aria-pressed={language==="en"} onClick={()=>chooseLanguage("en")} className="border px-3 py-1 text-xs">EN</button></div>
               <div className="mb-9">
                 <p className="text-xs font-medium text-[#8a927f]">{t("Huduma za kanisa", "Church administration")}</p>
                 <h2 className="mt-2 font-serif text-4xl tracking-[-.04em] text-[#203b30]">{t("Ingia", "Sign in")}</h2>
@@ -68,7 +76,7 @@ export default function LoginPage() {
               </form>
               {needsVerification ? <div className="mt-4"><ResendVerificationForm language={language} /></div> : null}
               <div className="mt-6 border-t border-[#edf0ea] pt-5"><ForgotPasswordForm language={language} /></div>
-              <p className="mt-6 text-center text-sm text-[#788178]">{t("Huna akaunti?", "No account yet?")} <Link href="/register" className="font-semibold text-[#315b46] underline underline-offset-4">{t("Jisajili", "Register")}</Link></p>
+              <p className="mt-6 text-center text-sm text-[#788178]">{t("Huna akaunti?", "No account yet?")} <Link href={localeHref("/register")} className="font-semibold text-[#315b46] underline underline-offset-4">{t("Jisajili", "Register")}</Link></p>
               <p className="mt-8 text-center text-[11px] text-[#9aa198]">{t("Ufikiaji wa mshirika unahitaji barua pepe iliyothibitishwa inayolingana na rekodi hai ya kanisa.", "Member access requires a verified email matching an active church record.")}</p>
             </div>
           </section>

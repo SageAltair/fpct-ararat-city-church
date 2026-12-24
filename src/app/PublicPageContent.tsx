@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { content, type Language } from "./site-copy";
 import ChurchLifeSection from "./components/ChurchLifeSection";
 import PublicMediaLibrary from "./components/PublicMediaLibrary";
@@ -14,7 +15,10 @@ type EventItem = { id:string; title:string; description:string|null; event_type:
 type SermonItem = { id:string; title:string; title_sw:string|null; preacher:string; scripture_reference:string|null; summary:string|null; content:string|null; content_type:string; audio_url:string|null; video_url:string|null; sermon_date:string; language:string };
 
 export default function PublicPageContent({ page }: { page: Page }) {
-  const [language,setLanguage] = useState<Language>("sw");
+  const pathname=usePathname();
+  const localeMatch=pathname.match(/^\/(sw|en)(?=\/|$)/);
+  const localizedPath=(href:string)=>localeMatch?`/${localeMatch[1]}${href==="/"?"":href}`:href;
+  const [language,setLanguage] = useState<Language>((pathname.match(/^\/(sw|en)(?=\/|$)/)?.[1] as Language|undefined)??"sw");
   const [events,setEvents] = useState<EventItem[]>([]);
   const [sermons,setSermons] = useState<SermonItem[]>([]);
   const [churchSettings,setChurchSettings] = useState<PublicSettings|null>(null);
@@ -41,7 +45,7 @@ export default function PublicPageContent({ page }: { page: Page }) {
       <div className="hero-content"><div className="overline"><span className="overline-rule" /> {t.location}</div>
         <h1><span>{t.heroLine[0]}</span><span className="accent-line">{t.heroLine[1]}</span></h1>
         <p className="hero-description">{t.heroText}</p>
-        <div className="hero-actions"><Link className="button button-light" href="/about">{t.discover}</Link><Link className="text-link" href="/ministries">{t.explore}</Link></div>
+        <div className="hero-actions"><Link className="button button-light" href={localizedPath("/about")}>{t.discover}</Link><Link className="text-link" href={localizedPath("/ministries")}>{t.explore}</Link></div>
         <div className="hero-foot"><span className="hero-foot-line" /><span>MATTHEW 28:19–20</span><span className="hero-foot-spacer" /><span>EST. IN CHRIST · ROOTED IN THE WORD</span></div>
       </div>
       <div className="hero-art"><Image src="/1.jpeg" alt="FPCT Ararat City Church" fill priority unoptimized sizes="(max-width: 680px) 100vw, 46vw" className="hero-photo" /><div className="hero-photo-shade" /><div className="hero-photo-caption"><span>FPCT ARARAT CITY CHURCH</span><span>SINGIDA · TANZANIA</span></div></div>
@@ -49,9 +53,9 @@ export default function PublicPageContent({ page }: { page: Page }) {
     </section>
     <section className="section-wrap home-welcome"><div className="section-kicker"><span>01</span><span>{t.aboutLabel}</span></div><div className="intro-grid"><h2>{t.aboutTitle}</h2><div className="intro-copy"><p>{t.aboutText}</p><div className="identity-note"><span className="note-mark">“</span><div><small>{t.identityLabel}</small><p>{t.aboutNote}</p></div></div></div><div className="intro-image"><Image src="/2.jpeg" alt="FPCT Ararat City Church community" fill sizes="(max-width: 680px) 100vw, 30vw" /></div></div></section>
     <section className="home-pathways section-wrap"><div className="section-kicker"><span>02</span><span>{language==="sw"?"ENDELEA KUJIFAHAMISHA":"EXPLORE OUR CHURCH"}</span></div><div className="pathway-grid">
-      {[{href:"/about",title:language==="sw"?"Kuhusu kanisa":"Who we are",desc:language==="sw"?"Fahamu maono, dhamira na utambulisho wetu.":"Discover our vision, mission and identity."},{href:"/ministries",title:language==="sw"?"Huduma zetu":"Our ministries",desc:language==="sw"?"Jifunze namna tunavyowafikia, kuwajenga na kuwawezesha watu.":"See how we reach, build and empower people."},{href:"/church-life",title:language==="sw"?"Maisha ya kanisa":"Church life",desc:language==="sw"?"Matukio, mikutano na mafundisho ya kanisa.":"Events, gatherings and teaching from our church."}].map((item,i)=><Link className="pathway-card" href={item.href} key={item.href}><span>0{i+1}</span><h2>{item.title}</h2><p>{item.desc}</p><b>{language==="sw"?"GUNDUA ZAIDI":"EXPLORE"} ↗</b></Link>)}
+      {[{href:"/about",title:language==="sw"?"Kuhusu kanisa":"Who we are",desc:language==="sw"?"Fahamu maono, dhamira na utambulisho wetu.":"Discover our vision, mission and identity."},{href:"/ministries",title:language==="sw"?"Huduma zetu":"Our ministries",desc:language==="sw"?"Jifunze namna tunavyowafikia, kuwajenga na kuwawezesha watu.":"See how we reach, build and empower people."},{href:"/church-life",title:language==="sw"?"Maisha ya kanisa":"Church life",desc:language==="sw"?"Matukio, mikutano na mafundisho ya kanisa.":"Events, gatherings and teaching from our church."}].map((item,i)=><Link className="pathway-card" href={localizedPath(item.href)} key={item.href}><span>0{i+1}</span><h2>{item.title}</h2><p>{item.desc}</p><b>{language==="sw"?"GUNDUA ZAIDI":"EXPLORE"} ↗</b></Link>)}
     </div></section>
-    <section className="home-callout"><div className="section-wrap"><p>{t.conclusionLabel}</p><h2>{t.conclusionTitle}</h2><Link className="button button-gold" href="/about">{t.connect}</Link></div></section>
+    <section className="home-callout"><div className="section-wrap"><p>{t.conclusionLabel}</p><h2>{t.conclusionTitle}</h2><Link className="button button-gold" href={localizedPath("/about")}>{t.connect}</Link></div></section>
   </main>;
 
   if(page==="about") return <main className="public-page">

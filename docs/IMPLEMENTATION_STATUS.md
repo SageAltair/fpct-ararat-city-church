@@ -14,7 +14,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-04-public-encoding (local encoding slice in progress; not yet committed).
+- Current work branch: staging/task-04-public-encoding (Task 04 encoding and locale-routing implementation; local verification complete, awaiting human language review and staging access).
 
 ## Feature inventory
 
@@ -120,3 +120,13 @@ The plan now tracks:
 
 - Framework security patch: official Next.js December 2026 security release (15 Dec 2026) specifies Next.js 16.5.2 as the patched Active LTS release for 16.5. The application now pins next and eslint-config-next to 16.5.2 and updates pnpm-lock.yaml. Local typecheck, source lint, media-deletion test, member-audit policy test and production build PASS. Vercel preview deployment dpl_4svKzLVmaFTBfZ1Qqa8SDt3NVh4u is READY; build log confirms Next.js 16.5.2. SSO still prevents real application route/API smoke tests.
 - Official reference: https://nextjs.org/blog/december-2026-security-release
+
+## Evidence added 2026-12-24 - Task 04 locale routing
+
+- Added stable locale-prefixed routes for the public homepage, about, ministries, church-life and resources pages: `/sw/...` and `/en/...`. Existing unprefixed public URLs remain available for backwards compatibility.
+- Public navigation, homepage pathways, footer home/sign-in links and the public language switch retain the active locale. The language switch stores the preference in a one-year first-party cookie and localStorage, and moves to the equivalent locale-prefixed page. Legacy unprefixed public pages restore the saved preference after church settings load.
+- Added locale-prefixed login, registration and password-setup routes. Auth-screen language switches upgrade legacy URLs to `/sw/...` or `/en/...`; login/register cross-links retain the locale.
+- Added `pnpm run test:public-locale` as a focused routing contract regression check. Existing public encoding scan remains in place.
+- Verification: locale contract test PASS; public encoding scan PASS; targeted ESLint for all changed TS/TSX files PASS; TypeScript PASS; Next.js 16.5.2 production build PASS; `git diff --check` PASS. A local production server on port 3102 returned HTTP 200 for 16 `/sw` and `/en` public/auth routes. Rendered-content checks confirmed distinct Swahili and English homepage/about copy and locale-prefixed navigation/auth links.
+- No staging credentials or remote services were used. No database, storage, Vercel, deployment, or production resources were changed.
+- P1.1 remains IN PROGRESS: full language-copy alignment, route-by-route human Swahili review and authenticated staging verification remain outstanding.

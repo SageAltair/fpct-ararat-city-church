@@ -56,6 +56,8 @@
 ## P1 — required for Release 1.0
 
 ### P1.1 Public language routing and encoding
+
+**Status - IN PROGRESS (2026-12-24):** Task 04 now provides stable `/sw` and `/en` routes for the public navigation pages, locale-aware public links and language switching, first-party locale persistence, and locale-prefixed login/register/password-setup entry points. Existing unprefixed URLs remain available. Local route smoke checks, rendered-language checks, targeted ESLint, TypeScript, Next.js production build and encoding scan PASS. Remaining: complete language-copy alignment, human Swahili review and staging verification.
 - Introduce one shared locale source and stable public routes: `/sw` as default and `/en` for English.
 - Preserve locale through navigation, reload, sign-in entry and internal links; do not mix Swahili and English in one content block.
 - Re-save affected files as UTF-8 and remove all mojibake such as `Â©` and `Â·`.
@@ -172,7 +174,7 @@
 3. Continue P0.1 rights verification using the register; only the identified all-rights-reserved publication has been withdrawn so far. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
 4. Execute P0.3 framework patch.
 5. Reconfirm staging migration ledger, current deployment commit and recoverable backup; only then plan any staging DDL (P0.4).
-6. Complete low-risk P1.1 encoding/locale and P1.2 responsive fixes.
+6. Finish P1.1 with human Swahili review and staging verification; then implement P1.2 responsive/accessibility fixes in small local-first slices.
 7. Implement P1.3 visitor journey and P1.4 privacy/security foundations.
 8. Resolve policy decisions and implement P1.5/P1.6/P1.7.
 9. Finish P1.8 finance, reports, email and cron end-to-end workflows.
@@ -191,3 +193,12 @@
 - Local verification: `test:public-encoding` PASS; TypeScript PASS; source ESLint PASS; Next.js 16.5.2 production build PASS; `git diff --check` PASS.
 - No staging credentials, remote services, database, storage, or production resources were used or changed.
 - This is a narrow encoding subtask only. `/sw` and `/en` stable routes, locale persistence across reload/navigation, whole-public-surface scan and human language review remain NOT STARTED. P1.1 is not complete.
+
+
+## Evidence added 2026-12-24 - Task 04 locale routing
+
+- Stable locale route aliases now serve `/sw`, `/en`, and their public navigation pages (`about`, `ministries`, `church-life`, `resources`). Existing unprefixed routes remain functional.
+- Locale-aware links and the EN/SW switch preserve the current public page. Locale preference is saved in a first-party cookie and localStorage for legacy unprefixed pages. Login, registration and password-setup entry routes also support locale prefixes and preserve locale across their internal links.
+- Local production-server smoke test on port 3102: HTTP 200 for `/sw`, `/en`, all five public pages in both languages, `/sw/login`, `/en/login`, `/sw/register`, `/en/register`, `/sw/reset-password` and `/en/reset-password/test-token`. Server-rendered checks confirmed Swahili/English copy and localized navigation/auth links.
+- `pnpm run test:public-locale`: PASS. `pnpm run test:public-encoding`: PASS. Targeted ESLint on changed files: PASS. TypeScript: PASS. Next.js 16.5.2 production build: PASS. `git diff --check`: PASS.
+- No staging or production resources were accessed or modified. P1.1 remains IN PROGRESS pending full content alignment, human Swahili review and staging verification.

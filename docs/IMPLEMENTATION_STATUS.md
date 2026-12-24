@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-15-public-registration-abuse-audit
+Branch inspected: staging/task-16-role-scope-audit
 
 ## How to read this register
 
@@ -10,11 +10,11 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 42 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 43 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-15-public-registration-abuse-audit (Task 15 local public-registration abuse controls and source audit; isolated PostgreSQL tests only, no migration applied to the normal local database, no staging or production resources touched).
+- Current work branch: staging/task-16-role-scope-audit (Task 16 role-scope containment and expense separation hardening; isolated PostgreSQL tests only, migrations 0042/0043 not applied to the normal local database, no staging or production resources touched).
 
 ## Feature inventory
 
@@ -212,3 +212,21 @@ The plan now tracks:
 - Route-level HTTP/E2E abuse verification remains pending until migration reconciliation is complete. Staging remains blocked by migration/backup prerequisites. No staging or production changes were made.
 
 - Final Task 15 regression additions: route-order assertions prove IP/contact/token checks execute before request parsing or registration/waitlist/confirmation side effects; retention-helper unit test verifies only expired public counters are deleted and affected-row counts are reported. Both tests PASS.
+
+
+## Read-only migration reconciliation - 2026-12-24
+
+- Added `docs/security/MIGRATION_RECONCILIATION_0024_0037.md` after direct read-only inspection of the local PostgreSQL catalog.
+- Both migration ledger checksums were retrieved directly. Current SQL checksums are `d5f877cac8f1dcb548c794601b48f075f60dd8dd733fa818dd50e5b853e9fd46` for 0024 and `6605916936824d99936268d5986d26a2161d8cf97ffe3fae9f17010368acc1c7` for 0037; the ledger values differ. The current files match the only tracked Git commit versions found for their paths, so tracked history does not recover the applied SQL.
+- Catalog inspection confirms the main 0024 financial-period table, constraints, foreign keys, functions, triggers, index, RLS and runtime policy are present. The main 0037 engagement table, constraints, four indexes, comment and sequence grant are present. This is evidence of schema presence, not proof of exact historical SQL equivalence.
+- Found a separate privilege discrepancy: `fpct_local_app` still has UPDATE on `app.web_engagement_events`, although intended append-only grant synchronization revokes it. Migration 0041 remains unapplied behind the checksum guard.
+- PASS: read-only database catalog and ledger inspection; source/Git checksum comparison. FAIL: migration status gate. INCOMPLETE: original SQL recovery and full historical equivalence. BLOCKED: normal local pending migrations and staging verification.
+- No schema, grant, ledger, data, staging, Vercel, storage or production resource was changed. Do not rewrite historical checksums or bypass the migrator. See the reconciliation report for the safe forward-only recovery sequence.
+
+
+## Evidence added 2026-12-24 - Task 16 role scope and separation
+
+- Ministry leaders no longer have church-wide event write/registration/export or generic attendance permissions. Their activity attendance routes enforce active leader/assistant assignment to the ministry and deny access to unrelated or church-wide attendance sessions.
+- Church administrators no longer have confidential pastoral-case permissions or appear in pastoral case staff assignments. Pastors and super-admins retain access. Prayer requests remain a separate policy question.
+- Migration 0043 adds database-level payer/submitter/approver separation with a preflight guard. It is pending and has not been applied to the normal local database.
+- `pnpm run test:authorization` and `pnpm run test:expense-separation` PASS. Task 16 TypeScript, changed-file ESLint, Next.js production build and diff checks PASS. No staging or production resources were touched.

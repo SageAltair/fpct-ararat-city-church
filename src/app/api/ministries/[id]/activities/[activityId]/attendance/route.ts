@@ -11,12 +11,12 @@ export async function POST(_request: Request, context: Context) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   const { id, activityId } = await context.params;
-  if (!(await hasPermission(session.user.id, "ministries", ["manage_teams"])) ||
-      !(await hasPermission(session.user.id, "attendance", ["update"]))) {
-    return NextResponse.json({ error: "You cannot create this attendance register." }, { status: 403 });
-  }
-  if (session.user.role === "ministry_leader" && !(await canManageMinistry(id, session.user.id))) {
-    return NextResponse.json({ error: "You can only manage a ministry where you are an assigned leader." }, { status: 403 });
+  const canManageTeams = await hasPermission(session.user.id, "ministries", ["manage_teams"]);
+  const canManageAttendance = session.user.role === "ministry_leader"
+    ? await canManageMinistry(id, session.user.id)
+    : await hasPermission(session.user.id, "attendance", ["update"]);
+  if (!canManageTeams || !canManageAttendance) {
+    return NextResponse.json({ error: "You cannot create this attendance register outside your assigned ministry." }, { status: 403 });
   }
   try {
     const attendance = await createActivityAttendanceSession(id, activityId, session.user.id);

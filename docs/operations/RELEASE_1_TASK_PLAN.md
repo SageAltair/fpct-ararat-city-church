@@ -97,11 +97,12 @@
 - **Done when:** abuse tests demonstrate throttling, staff MFA is enforced, security headers are verified on staging, consent/retention policy is documented, and sensitive-data access is least-privilege.
 
 ### P1.5 Role scope and separation of duties
-- Restrict ministry leaders to their own ministry's events, team and roster exports.
-- Review church-administrator access to pastoral cases and pastoral-visibility notes. Default confidential case access to pastors unless leadership explicitly approves a narrower alternative.
-- Resolve the expense three-person rule with the treasurer: submitter, approver and payer must differ, but the current role design may leave only two people able to approve/pay. Do not weaken the control silently; document an approved delegation/backup role or a written alternative.
+**Status - IN PROGRESS (2026-12-24):** Task 16 removes church-wide event write/roster permissions and generic attendance access from ministry leaders until event records can be scoped by ministry. Ministry leaders retain activity-based attendance only when they have an active leader/assistant assignment to that ministry. Pastoral case access is now restricted to pastor/super-admin. Migration 0043 adds database-level payer/submitter/approver separation with a preflight guard; isolated tests pass. Staging role checks and finance staffing approval remain outstanding.
+- Add a reviewed `ministry_id` relationship to church events before restoring ministry-leader event editing or roster exports.
+- Review prayer-request confidentiality separately; it is not the same permission as pastoral cases.
+- Confirm at least three distinct authorized people can perform submitter, approver and payer steps. Obtain a written treasurer/leadership backup or delegation decision if staffing is insufficient. Do not weaken the three-person rule silently.
 - Add role-based regression coverage for every revised rule.
-- **Done when:** unauthorized cross-ministry and pastoral reads/edits/exports are denied; one expense completes end-to-end under the approved separation-of-duties policy.
+- **Done when:** staging tests prove unauthorized cross-ministry and pastoral reads/edits/exports are denied, own-ministry attendance remains usable, and one expense completes end-to-end under the approved three-person policy.
 
 ### P1.6 Invitations and member account lifecycle
 - Configure a publicly reachable HTTPS custom domain for staging; Vercel preview aliases protected by SSO are not valid password-setup destinations.
@@ -112,7 +113,7 @@
 ### P1.7 Event registration abuse protection
 - Shared per-event source limits and cross-IP contact/token limits plus bounded request bodies are implemented locally in Task 15; migration 0042 is pending and no staging verification has occurred.
 - Retain duplicate/capacity enforcement and protect roster access/export; add bot protection only after a provider and privacy impact are approved.
-- Restrict leader event editing to events in their assigned ministry/authority scope.
+- Ministry leaders are temporarily read-only for church-wide events because `church_events` has no ministry key; do not restore write/roster access until a reviewed ministry relationship and scoped API/UI exist.
 - Verify waitlist email, cancellation and promotion notifications.
 - **Done when:** automated abuse attempts are rejected, permitted registration works, and role tests prove scope.
 
@@ -358,3 +359,12 @@
 - Route-level HTTP/E2E and staging verification remain pending. No staging or production resources were changed.
 
 - Final Task 15 regression additions: route-order assertions prove IP/contact/token checks execute before request parsing or registration/waitlist/confirmation side effects; retention-helper unit test verifies only expired public counters are deleted and affected-row counts are reported. Both tests PASS.
+
+
+## Evidence added 2026-12-24 - Task 16 role scope and separation
+
+- Source audit found that ministry leaders had global church-event registration/export and generic attendance permissions despite no `ministry_id` on `church_events` and no ministry check in generic attendance routes. Containment now removes those global permissions; ministry activity attendance remains available only through active assigned-ministry scope.
+- `church_admin` no longer has `pastoral_care` permissions and is no longer an assignable pastoral case worker. Only `pastor` and `super_admin` can read/manage confidential pastoral cases. Prayer-request permissions remain separate and require their own policy review.
+- Existing expense code already enforces submitter != approver and payer != submitter/approver. Migration 0043 adds database checks for payer separation and refuses migration if conflicting historical rows exist. It has not been applied to the normal local database.
+- `pnpm run test:authorization`: PASS (role matrix and scoped route assertions). `pnpm run test:expense-separation`: PASS on isolated PostgreSQL schemas, including valid three-person flow, both prohibited actor collisions, and migration preflight refusal.
+- Staging role verification, ministry-to-event schema design and three-person staffing confirmation remain open. Task 16 TypeScript, targeted ESLint, Next.js production build and diff checks PASS. No staging or production changes. See `docs/security/ROLE_SCOPE_AND_SEPARATION_AUDIT.md`.

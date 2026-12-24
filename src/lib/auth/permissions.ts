@@ -48,7 +48,7 @@ export const churchRoles = {
   user:["create"],dashboard:["read"],members:["read","create","update","export"],
   visitors:["read","create","update","convert","export"],attendance:["read","record","update","export"],ministries:["read","create","update","manage_teams","export"],
   events:["read","create","update","delete","manage_registrations","export"],sermons:["read","create","update","publish","export"],media:["read","read_private","upload","update","export"],
-  prayer_requests:["read","create","update","assign"],service_requests:["read","review","assign"],pastoral_care:["read","create","update","assign","close"],
+  prayer_requests:["read","create","update","assign"],service_requests:["read","review","assign"],
   discipleship:["read","create","update","manage_enrollments"],giving:["read","record","update","export"],expenses:["read","create","update","export"],
   reports:["read","export","manage_recipients"],finance_controls:["read","prepare","close"],announcements:["read","create","update","publish","archive"],email_campaigns:["read","create","update","queue"],notifications:["create","read_own","update_own"],settings:["read","update"],profile:["read_own","update_own"],
  }),
@@ -64,8 +64,11 @@ export const churchRoles = {
   service_requests:["read","review","assign"],reports:["read","export"],announcements:["read","create","update","publish"],notifications:["create","read_own","update_own"],profile:["read_own","update_own"],
  }),
  ministry_leader:accessControl.newRole({
-  dashboard:["read"],attendance:["read","record","update"],ministries:["read","update","manage_teams"],
-  events:["read","create","update","manage_registrations","export"],sermons:["read"],media:["read"],prayer_requests:["create"],
+  dashboard:["read"],ministries:["read","update","manage_teams"],
+  // Ministry activity and attendance routes enforce the assigned-ministry scope.
+  // Church-wide events and generic attendance endpoints have no ministry key,
+  // so leaders receive read-only access until those records can be scoped.
+  events:["read"],sermons:["read"],media:["read"],prayer_requests:["create"],
   service_requests:["read_assigned","review_assigned"],reports:["read"],announcements:["read","create"],notifications:["create","read_own","update_own"],profile:["read_own","update_own"],
  }),
  finance_officer:accessControl.newRole({

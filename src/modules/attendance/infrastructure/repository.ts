@@ -14,6 +14,19 @@ export async function getAttendanceSession(id:string){
  const result=await databasePool.query(`SELECT s.id,s.session_number,s.title,s.session_type,s.session_date,s.start_time,s.end_time,s.venue,s.notes,s.status,s.created_at,count(r.id)::int AS attendance_count,(s.status='open' AND s.session_date+COALESCE(s.start_time,TIME '00:00') <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam') AND (now() AT TIME ZONE 'Africa/Dar_es_Salaam') <= s.session_date+COALESCE(s.end_time,TIME '23:59:59')+CASE WHEN s.end_time IS NULL THEN INTERVAL '0' ELSE INTERVAL '2 hours' END) AS qr_checkin_available FROM app.attendance_sessions s LEFT JOIN app.attendance_records r ON r.session_id=s.id WHERE s.id=$1 GROUP BY s.id LIMIT 1`,[id]);
  return result.rows[0]?{...result.rows[0],session_date:dateOnly(result.rows[0].session_date)}:null;
 }
+
+export async function canManageAttendanceSession(id:string,userId:string){
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return false;
+ const result=await databasePool.query(`SELECT 1 FROM app.attendance_sessions s
+  JOIN app.ministry_activities activity ON activity.id=s.ministry_activity_id AND activity.status<>'cancelled'
+  JOIN app.ministries ministry ON ministry.id=activity.ministry_id AND ministry.status='active'
+  JOIN app.ministry_assignments assignment ON assignment.ministry_id=ministry.id AND assignment.status='active'
+    AND assignment.assignment_role IN ('leader','assistant_leader')
+  JOIN app.members member ON member.id=assignment.member_id AND member.auth_user_id=$2
+    AND member.membership_status='active' AND member.deleted_at IS NULL
+  WHERE s.id=$1 LIMIT 1`,[id,userId]);
+ return Boolean(result.rowCount);
+}
 export async function createAttendanceSession(input:{title:string;sessionType:string;sessionDate:string;startTime?:string;endTime?:string;venue?:string;notes?:string},actorId:string){
  const client=await databasePool.connect();try{await client.query("BEGIN");
  const result=await client.query(`INSERT INTO app.attendance_sessions(title,session_type,session_date,start_time,end_time,venue,notes,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING *`,[input.title.trim(),input.sessionType,input.sessionDate,input.startTime||null,input.endTime||null,input.venue?.trim()||"FPCT Ararat City Church, Singida",input.notes?.trim()||null,actorId]);

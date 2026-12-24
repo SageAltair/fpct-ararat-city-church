@@ -61,7 +61,8 @@
     "test:public-api-rate-limit": "tsx scripts/test-public-api-rate-limit.ts",
     "test:public-api-abuse-policy": "node scripts/test-public-api-abuse-policy.mjs",
     "test:public-api-body-limit": "tsx scripts/test-public-api-body-limit.ts",
-    "test:public-api-rate-limit-retention": "tsx scripts/test-public-api-rate-limit-retention.ts"
+    "test:public-api-rate-limit-retention": "tsx scripts/test-public-api-rate-limit-retention.ts",
+    "test:expense-separation": "tsx scripts/test-expense-separation.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

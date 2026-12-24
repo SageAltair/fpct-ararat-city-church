@@ -45,6 +45,7 @@ export const databasePool = globalForDatabase.fpctDatabasePool ?? new Pool({
 globalForDatabase.fpctDatabasePool = databasePool;
 
 const isProduction = process.env.NODE_ENV === "production";
+const useDatabaseRateLimitStorage = isProduction || process.env.FPCT_AUTH_RATE_LIMIT_STORAGE === "database";
 
 export const auth = betterAuth({
   appName: "FPCT Ararat City Church",
@@ -143,7 +144,7 @@ export const auth = betterAuth({
     enabled: true,
     // Shared PostgreSQL counters keep limits consistent across server instances.
     // The matching table is created by migration 0040_shared_auth_rate_limits.sql.
-    storage: "database",
+    storage: useDatabaseRateLimitStorage ? "database" : "memory",
     modelName: "rateLimit",
     window: 60,
     max: 10,

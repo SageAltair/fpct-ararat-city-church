@@ -52,6 +52,7 @@ async function main() {
     scopedRuntimeUrl.searchParams.set("options", "-csearch_path=" + schema + ",public");
     process.env.DATABASE_URL = scopedRuntimeUrl.toString();
     process.env.BETTER_AUTH_URL = "http://localhost:3000";
+    process.env.FPCT_AUTH_RATE_LIMIT_STORAGE = "database";
 
     // Import after setting the isolated schema search_path so the actual project
     // Better Auth instance uses the temporary table, not the local auth schema.

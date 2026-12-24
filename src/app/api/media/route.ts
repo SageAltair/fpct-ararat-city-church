@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/auth/guards";
 import { matchesFileSignature } from "@/lib/security/file-signature";
 import { createMedia, listMedia } from "@/modules/media/infrastructure/repository";
 import { deleteMediaObject, saveMediaFile } from "@/modules/media/infrastructure/storage";
+import { parseMediaRightsAttestationFromForm } from "@/modules/media/application/media-rights-policy";
 
 export const runtime = "nodejs";
 
@@ -53,10 +54,14 @@ export async function POST(request: NextRequest) {
   const description = String(form.get("description") || "").trim();
   const altText = String(form.get("alt") || "").trim();
   const isPublic = form.get("public") === "on";
+  const rightsAttestation = isPublic ? parseMediaRightsAttestationFromForm(form) : null;
   const file = form.get("file");
 
   if (title.length < 2 || title.length > 180 || !categories.includes(category) || !(file instanceof File)) {
     return NextResponse.json({ error: "Provide a title, category and file." }, { status: 422 });
+  }
+  if (isPublic && !rightsAttestation) {
+    return NextResponse.json({ error: "Complete the rights evidence and confirm public online distribution before publishing." }, { status: 422 });
   }
 
   const extension = accepted[file.type];
@@ -81,6 +86,7 @@ export async function POST(request: NextRequest) {
       description,
       altText,
       isPublic,
+      rightsAttestation,
       mediaType: file.type.startsWith("image/")
         ? "image"
         : file.type.startsWith("audio/")

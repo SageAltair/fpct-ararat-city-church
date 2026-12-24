@@ -25,7 +25,7 @@
 
 ### P0.1 Remove unlicensed public publications
 
-**Status - IN PROGRESS (2026-12-24):** the audited John MacArthur PDF is withdrawn and the 10 remaining static files are quarantined outside the repository after SHA-256 preservation checks. The public static catalogue is empty and a regression test confirms none of the 10 files is publicly served. The separate database-backed media library still needs a rights audit; the 10 quarantined items also need written-rights/authorship verification before any republication. P0.1 is not complete.
+**Status - IN PROGRESS (2026-12-24):** the audited John MacArthur PDF is withdrawn and 10 remaining static files are quarantined outside the repository with SHA-256 preservation checks. The public static catalogue is empty. A read-only local database audit found one public media record, the church logo, and no private records; staging inventory remains uninspected. New public uploads and visibility changes now require rights attestation recorded in the append-only audit log. The quarantined items still need evidence review and the logo's ownership should be confirmed. P0.1 is not complete.
 - Inventory every downloadable/publication file, catalogue entry, thumbnail and public link.
 - Immediately unpublish/remove the John MacArthur title identified by the audit unless written permission is produced. Check every other book for documented rights.
 - Preserve only materials authored by the church, public-domain works, or works with recorded permission.
@@ -179,7 +179,7 @@
 
 1. Task 03 preview deployment is READY, but Vercel SSO intercepts unauthenticated requests with its own Login HTML. Obtain an approved staging access path and run real app/API/database/storage checks; the local staging integration test is also blocked by the missing .env.staging.local file.
 2. Email/cron/webhook work is isolated and pushed on staging/email-cron-hardening; resolve branch-scoped staging variables and missing Resend credentials before end-to-end deployment verification.
-3. Continue P0.1 by auditing the separate database-backed public media library and collecting rights evidence for the 10 quarantined files. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
+3. Continue P0.1 by auditing staging's database-backed media inventory once authenticated staging access and backup prerequisites are available, and collect rights evidence for the 10 quarantined files. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
 4. Execute P0.3 framework patch.
 5. Reconfirm staging migration ledger, current deployment commit and recoverable backup; only then plan any staging DDL (P0.4).
 6. Finish P1.1 with human Swahili review and staging verification; then implement P1.2 responsive/accessibility fixes in small local-first slices.
@@ -272,3 +272,17 @@
 - The separate database-backed `PublicMediaLibrary` remains a distinct publication path and is not certified by this static-file task; its published records and storage URLs require a separate rights audit.
 - No staging, Vercel, database, storage service or production resources were accessed or modified.
 - P0.1 static publication inventory: **PASS for removal from current public tree**. Overall P0.1 remains **IN PROGRESS** until each item has documented rights approval and the database-backed media library is audited.
+
+
+## Evidence added 2026-12-24 - Task 11 local public media audit and rights gate
+
+- Created isolated branch `staging/task-11-public-media-rights-audit` from Task 10.
+- Read-only local database audit: `app.media_assets` contains 1 row (1 public, 0 private). The sole public record is the official FPCT church logo at `/assets/brand/fpct-logo.jpg`; the referenced local file exists. This is a church identity asset, not a publication. Its formal ownership approval should be confirmed by church leadership. Staging was not queried.
+- Found that the admin media upload form and visibility API previously allowed public publishing without rights evidence.
+- Added server-side validation for church-authored, public-domain and written-permission bases; rights holder/author; evidence reference; distribution scope that explicitly covers public online distribution; written-permission date when applicable; and an explicit publisher confirmation.
+- Public upload records and private-to-public visibility changes now write a `media.rights_attested` audit event in the same database transaction as the media change. The repository and application layer also reject public publishing without an attestation object. Private uploads and public-to-private changes remain available without public-rights evidence.
+- Updated the bilingual publishing studio forms to collect the evidence before a public upload or visibility change.
+- `pnpm run test:media-rights-policy`: PASS for accepted bases and rejection of missing, incomplete, future-dated and unsupported attestations. `pnpm run test:media-storage`: PASS. `pnpm run test:media-delete`: PASS with cleanup. Targeted ESLint and TypeScript: PASS.
+- The attestation is an auditable staff declaration, not automatic legal verification. Staff must inspect the referenced evidence; existing staging media records still require a separate inventory review.
+- No migrations, staging, Vercel, Supabase storage or production resources were changed.
+- P0.1 remains IN PROGRESS pending rights evidence review, leadership confirmation of the logo rights holder, and staging media inventory audit.

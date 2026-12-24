@@ -1,18 +1,18 @@
 # Public resource rights register
 
-**Scope:** Files previously catalogued in the public FPCT resource library.
+**Scope:** Static publications and the database-backed public media library for FPCT Ararat City Church.
 **Last reviewed:** 2026-12-24
 **Rule:** A file stays publicly downloadable only when the church can document authorship, public-domain status, or written permission covering online distribution. A filename, local copy, or attribution in the catalogue is not proof of distribution rights.
 
-## Immediate action
+## Withdrawn publication
 
 | File | Catalogue title / attribution | Status | Action |
 |---|---|---|---|
 | `Alone With God_ Rediscovering t - John MacArthur.pdf` | *Alone with God*, John MacArthur | **WITHDRAWN** | Removed from the public tree and catalogue because the audit identified an all-rights-reserved publication without recorded permission. |
 
-## Quarantined inventory
+## Quarantined static inventory
 
-All 10 remaining items have been removed from the public `public/Resources` directory and public catalogue until rights are verified. Original bytes are preserved in a local quarantine directory outside the Git repository: `C:\Dev\Builder\02-Projects\client\fpct-ararat-city-church-resource-quarantine-20261224`. SHA-256 hashes were compared before removing each public copy. The quarantine directory is not included in repository commits or public deployment artifacts.
+All 10 remaining static items have been removed from the public `public/Resources` directory and public catalogue until rights are verified. Original bytes are preserved outside the Git repository at `C:\Dev\Builder\02-Projects\client\fpct-ararat-city-church-resource-quarantine-20261224`. SHA-256 hashes were verified before removal and are recorded in that directory's `SHA256SUMS.txt`. The quarantine directory is not included in repository commits or deployment artifacts.
 
 | File | Catalogue title / attribution | Rights evidence | Status |
 |---|---|---|---|
@@ -27,14 +27,35 @@ All 10 remaining items have been removed from the public `public/Resources` dire
 | `UKOMBOZI RELOADED MARCH 2022.pdf` | Ukombozi Reloaded | Not yet recorded | **QUARANTINED** |
 | `Uongozi.txt` | Uongozi | Not yet recorded | **QUARANTINED** |
 
+## Database-backed media audit (local database only)
+
+A read-only transaction against the local database on 2026-12-24 found 1 `app.media_assets` row: 1 public and 0 private.
+
+| Title | File reference | Classification | Decision |
+|---|---|---|---|
+| Official FPCT Ararat City Church Logo | `/assets/brand/fpct-logo.jpg` | Church identity image, not a publication | Retained as the site's brand asset; file exists locally (SHA-256 `DB5DC94BA363D65EF1DA929BFC1F8F69CA553C7C042EC09CAD3C0EA3A001B359`). |
+
+This is a local database finding only. Staging was not queried. The logo's formal ownership approval is not recorded in the media row and should be confirmed by church leadership. Do not treat this one-row local result as proof of staging inventory.
+
+## Public media publishing control
+
+New public media uploads and private-to-public visibility changes now require a recorded rights attestation:
+- rights basis: church-authored, public domain, or written permission;
+- author or rights holder;
+- evidence reference (document name, internal record ID or source);
+- permission date when the basis is written permission;
+- distribution scope that explicitly covers public online distribution;
+- confirmation by the signed-in publisher that the evidence was reviewed.
+
+The application writes a `media.rights_attested` append-only audit event in the same database transaction as media creation or visibility change. The event identifies the acting account and records the supplied evidence metadata. This is an accountable staff attestation, not automated legal verification: the reviewer must inspect the referenced evidence and confirm its scope before publishing. Private uploads do not require public-distribution evidence.
+
 ## Required evidence before republication
 
-Record all of the following for each item:
-
+For each quarantined item, record:
 1. Actual author or rights holder.
 2. Whether the work is church-authored, public domain, or third-party.
-3. Written permission or licence that explicitly covers public online distribution, where required.
-4. Permission date, granting party, scope, and any expiry or attribution conditions.
+3. Written permission or licence explicitly covering public online distribution, where required.
+4. Permission date, granting party, scope, expiry and attribution conditions.
 5. Person who reviewed and approved publication.
 
-**Current result:** 1 item withdrawn and 10 items quarantined. The public catalogue is intentionally empty until at least one item has a complete approved rights record. The quarantined originals are preserved locally, outside the repository; they are not in the public branch or deployment tree. The withdrawn PDF may still exist in older Git history; no history rewrite was performed. This task does not itself prove rights for any item.
+**Current result:** 1 publication withdrawn, 10 static files quarantined, and the local database-backed library contains only the church logo. Public media publishing is now gated by a rights attestation and audit event. P0.1 remains **IN PROGRESS** until the quarantined items' evidence is reviewed, church leadership confirms the logo's ownership, and the staging media inventory is audited. The withdrawn PDF may still exist in older Git history; no history rewrite was performed.

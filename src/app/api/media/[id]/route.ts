@@ -7,6 +7,7 @@ import {
   changeMediaVisibility,
 } from "@/modules/media/application/update-media-visibility";
 import { deleteMediaFile, MediaNotFoundError, MediaInUseError } from "@/modules/media/application/delete-media-file";
+import { parseMediaRightsAttestation } from "@/modules/media/application/media-rights-policy";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -30,9 +31,13 @@ export async function PATCH(req: NextRequest, { params }: Context) {
   if (typeof body.isPublic !== "boolean") {
     return NextResponse.json({ error: "Visibility must be public or private." }, { status: 422 });
   }
+  const rightsAttestation = body.isPublic ? parseMediaRightsAttestation(body.rights) : null;
+  if (body.isPublic && !rightsAttestation) {
+    return NextResponse.json({ error: "Complete the rights evidence and confirm public online distribution before publishing." }, { status: 422 });
+  }
 
   try {
-    const asset = await changeMediaVisibility(id, body.isPublic, session.user.id);
+    const asset = await changeMediaVisibility(id, body.isPublic, session.user.id, rightsAttestation ?? undefined);
     return NextResponse.json({ asset });
   } catch (error) {
     if (error instanceof MediaVisibilityInUseError) return NextResponse.json({ error: error.message }, { status: 409 });

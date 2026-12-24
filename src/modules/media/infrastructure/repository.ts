@@ -35,6 +35,9 @@ export async function listMedia(publicOnly = false) {
 }
 
 export async function createMedia(values: Record<string, unknown>, actor: string) {
+  if (values.isPublic === true && (!values.rightsAttestation || typeof values.rightsAttestation !== "object")) {
+    throw new Error("Rights evidence is required before public publishing.");
+  }
   const client = await databasePool.connect();
   try {
     await client.query("BEGIN");
@@ -50,6 +53,9 @@ export async function createMedia(values: Record<string, unknown>, actor: string
     );
     const asset = result.rows[0];
     await recordMediaAudit(actor, "media.created", asset.id, { title: values.title, category: values.category }, client);
+    if (values.isPublic === true && values.rightsAttestation && typeof values.rightsAttestation === "object") {
+      await recordMediaAudit(actor, "media.rights_attested", asset.id, values.rightsAttestation as Record<string, unknown>, client);
+    }
     await client.query("COMMIT");
     return asset;
   } catch (error) {

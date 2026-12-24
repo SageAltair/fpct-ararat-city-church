@@ -53,7 +53,8 @@
     "test:security-headers": "tsx scripts/test-security-headers.ts",
     "test:append-only-grants": "tsx scripts/test-append-only-grants.ts",
     "test:public-resource-rights": "node scripts/test-public-resource-rights.mjs",
-    "test:media-rights-policy": "tsx scripts/test-media-rights-policy.ts"
+    "test:media-rights-policy": "tsx scripts/test-media-rights-policy.ts",
+    "test:workflow-toolchain": "node scripts/test-workflow-toolchain.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

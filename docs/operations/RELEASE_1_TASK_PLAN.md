@@ -286,3 +286,14 @@
 - The attestation is an auditable staff declaration, not automatic legal verification. Staff must inspect the referenced evidence; existing staging media records still require a separate inventory review.
 - No migrations, staging, Vercel, Supabase storage or production resources were changed.
 - P0.1 remains IN PROGRESS pending rights evidence review, leadership confirmation of the logo rights holder, and staging media inventory audit.
+
+
+## Evidence added 2026-12-24 - Task 12 workflow package-manager alignment
+
+- Created isolated branch `staging/task-12-workflow-pnpm-alignment` from Task 11.
+- Confirmed `package.json` pins pnpm 12.10.0 while the only GitHub Actions workflow used pnpm 12.9.1.
+- Updated `.github/workflows/deploy.yml` to pnpm 12.10.0. The GitHub Pages workflow is intentionally retained because a verified replacement Vercel deployment path is not yet available.
+- Added `pnpm run test:workflow-toolchain` to compare the workflow's pnpm version against the package-manager pin and prevent future drift.
+- Local workflow consistency test, targeted ESLint and `git diff --check`: PASS. No application build was required for this workflow-only change.
+- No workflow was manually dispatched; no GitHub Pages or Vercel deployment was triggered. No staging or production resources were changed.
+- P0.2 remains IN PROGRESS until a reproducible Vercel server deployment and authenticated application smoke test are proven; only then may the static Pages workflow be removed.

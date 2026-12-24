@@ -46,6 +46,8 @@
 - **Done when:** typecheck, source lint, focused tests and production build pass; deployed preview reports the expected version.
 
 ### P0.4 Database hardening and migration parity
+
+**Status - BLOCKED (2026-12-24):** local read-only migration status now ignores Windows CRLF/LF differences, but two genuine historical checksum mismatches remain in migrations 0024 and 0037. The related database objects exist; exact applied SQL has not been recovered. Task 09 also found UPDATE granted to three append-only history tables through broad default privileges; migration 0041 and grant synchronization now revoke it, verified in an isolated local schema. Neither 0040 nor 0041 has been applied to the normal local database. Do not change the ledger or run pending migrations until 0024/0037 are reconciled. Staging still requires the complete backup/restore gate.
 - Re-read the current staging migration ledger and live schema with authorized read-only access; compare against every numbered migration and staging-only hardening record.
 - Separate local-only role migrations from staging-specific RLS/grants. Keep `fpct_staging_runtime`; never copy local role names blindly.
 - Reconfirm RLS, policies and least-privilege grants for all current tables, including newly added email/cron tables.
@@ -251,3 +253,11 @@
 - `pnpm run test:security-headers`: PASS for local, preview and production policy selection. Local HTTP smoke PASS across homepage, Visit, Contact, protected admin redirect, health API and Better Auth session endpoint; all responses include baseline headers and local HTTP omits HSTS.
 - CSP intentionally deferred until scripts, image/media/font sources, auth callbacks, storage and integrations are inventoried. No unreviewed CSP shipped. Actual Vercel production header verification remains pending.
 - TypeScript, targeted ESLint, Next.js 16.5.2 production build and `git diff --check`: PASS. Staging, Vercel and production untouched.
+
+
+## Evidence added 2026-12-24 - Task 09 append-only grants and local migration drift
+
+- Local read-only migration ledger: 39 applied rows; LF-normalized checksum verification removes 36 false Windows line-ending mismatches. Two real mismatches remain (0024 and 0037). The corresponding finance-period and engagement-analytics schema objects are present, but the original applied SQL has not been recovered. Migration execution remains blocked.
+- Added migration 0041 to revoke UPDATE from append-only visitor follow-up history, confidential pastoral case notes and anonymous engagement events. Runtime grant synchronization and database/grant-runtime.sql repeat these revokes after broad default privileges.
+- `pnpm run test:append-only-grants`: PASS against an isolated schema and the actual local runtime role. SELECT/INSERT still work; UPDATE is rejected for all three tables. TypeScript, targeted ESLint and diff checks PASS.
+- Migration 0040/0041 not applied to normal local database; staging and production untouched. Recover original 0024/0037 SQL and verify exact schema parity before migration execution.

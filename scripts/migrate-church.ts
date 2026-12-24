@@ -123,7 +123,8 @@ async function syncRuntimeGrants(client: PoolClient) {
     "GRANT SELECT, INSERT, UPDATE ON app.finance_period_closings TO fpct_local_app",
     "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA app TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT SELECT, INSERT, UPDATE ON TABLES TO fpct_local_app",
-    "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app"
+    "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app",
+    "REVOKE UPDATE ON app.visitor_follow_ups, app.pastoral_case_notes, app.web_engagement_events FROM fpct_local_app"
   ];
   const settingsTable = await client.query("SELECT to_regclass('app.church_settings') IS NOT NULL AS exists");
   if (settingsTable.rows[0]?.exists) await client.query("GRANT SELECT, INSERT, UPDATE ON app.church_settings TO fpct_local_app");

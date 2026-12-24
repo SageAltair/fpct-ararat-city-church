@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-08-security-headers
+Branch inspected: staging/task-09-local-migration-reconciliation
 
 ## How to read this register
 
@@ -10,11 +10,11 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 40 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 41 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-08-security-headers (Task 08 baseline security headers; local-only implementation and HTTP verification, no staging or production resources touched).
+- Current work branch: staging/task-09-local-migration-reconciliation (Task 09 local migration-history investigation and append-only privilege hardening; isolated-schema tests only, no local production data changes, no staging or production resources touched).
 
 ## Feature inventory
 
@@ -172,3 +172,12 @@ The plan now tracks:
 - CSP is deliberately deferred until inline scripts, external media/font origins, auth redirects, storage and integrations are fully inventoried. Shipping a speculative policy risks breaking sign-in, media delivery or public content.
 - `pnpm run test:security-headers`: PASS for local/preview/production policy branches. Local dev HTTP smoke: PASS on `/`, `/visit`, `/contact`, `/admin` (expected login redirect), `/api/health` and `/api/auth/get-session`; every response carried all baseline headers and local HTTP carried no HSTS. TypeScript, targeted ESLint and Next.js 16.5.2 production build PASS.
 - No staging, Vercel or production resources changed. Actual Vercel production HSTS response, CSP, browser compatibility, and complete security-header review remain pending. P1.4 remains IN PROGRESS.
+
+
+## Evidence added 2026-12-24 - Task 09 append-only runtime grants and migration drift
+
+- Read-only inspection confirmed the local migration ledger has 39 applied rows. Line-ending canonicalization resolves the 36 CRLF/LF-only false mismatches; migration 0039 was restored to its exact applied, no-final-newline version. Two genuine historical checksum mismatches remain: 0024 and 0037. Their expected tables, functions, triggers, indexes and policy objects are present in the local schema, but the original applied SQL was not recovered and exact historical equivalence is not yet proven. The migration runner correctly refuses to proceed.
+- Runtime privilege inspection found the application role had UPDATE on three tables explicitly described/used as append-only histories: `visitor_follow_ups`, `pastoral_case_notes` and `web_engagement_events`. The update access came from broad default privileges, not from the intended write workflows. Added migration 0041 to revoke UPDATE, and updated runtime-grant synchronization and the manual grant script so the revoke survives later grant synchronization. SELECT/INSERT remain available; analytics DELETE remains available for retention.
+- `pnpm run test:append-only-grants`: PASS. It creates an isolated local schema, applies migration 0041 there, connects using the actual runtime role, verifies SELECT/INSERT remain permitted, and proves UPDATE attempts fail with insufficient privilege. Temporary schema is dropped. TypeScript and targeted ESLint PASS.
+- Neither migration 0040 nor 0041 has been applied to the normal local database. Local migration status remains BLOCKED by 0024/0037 checksum drift. No data, local production-like tables, staging, storage, Vercel or production resources were changed.
+- Next safe step is to recover/compare the original 0024 and 0037 SQL from a verified local backup or repository history, reconcile their exact schema effects, then re-run read-only status before applying pending migrations. Do not edit ledger checksums or force a baseline.

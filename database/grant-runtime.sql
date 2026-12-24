@@ -16,3 +16,4 @@ ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app
   GRANT SELECT, INSERT, UPDATE ON TABLES TO fpct_local_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA app
   GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app;
+REVOKE UPDATE ON app.visitor_follow_ups, app.pastoral_case_notes, app.web_engagement_events FROM fpct_local_app;

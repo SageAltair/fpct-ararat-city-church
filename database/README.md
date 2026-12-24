@@ -36,3 +36,6 @@ The database also prevents demotion or deletion of the final super administrator
 ## Shared authentication rate limits
 
 Better Auth stores request counters in public."rateLimit" (migration 0040_shared_auth_rate_limits.sql) instead of per-process memory. This keeps the configured 10 requests per 60 seconds limit consistent across application instances. The runtime role receives DML access only; DDL remains restricted to the migration role. The table contains transient rate-limit keys and timestamps, not user profile or message content. Do not apply this migration to staging or production without a verified backup and an approved deployment window.
+
+
+Runtime privilege hardening: the migration runner and grant script explicitly revoke UPDATE from visitor follow-up history, pastoral case notes and anonymous engagement events. These records are append-only; staff workflows add new entries rather than editing historical rows. Retention jobs may still delete eligible analytics rows through the separately granted DELETE privilege.

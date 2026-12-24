@@ -47,7 +47,9 @@
     "test:public-locale": "node scripts/test-public-locale-routing.mjs",
     "test:public-responsive": "node scripts/test-public-responsive.mjs",
     "test:public-responsive:browser": "node scripts/test-public-responsive-browser.mjs",
-    "test:public-visitor": "node scripts/test-public-visitor-journey.mjs"
+    "test:public-visitor": "node scripts/test-public-visitor-journey.mjs",
+    "test:auth-rate-limit": "tsx scripts/test-auth-rate-limit.ts",
+    "test:migration-checksum": "tsx scripts/test-migration-checksum.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

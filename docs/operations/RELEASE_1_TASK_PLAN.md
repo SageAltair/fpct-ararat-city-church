@@ -84,6 +84,8 @@
 - **Done when:** a visitor can understand when/where to gather, submit a contact request, receive a safe confirmation and be followed up by an authorized person.
 
 ### P1.4 Privacy, consent and security controls
+
+**Status - IN PROGRESS (2026-12-24):** Task 07 moves Better Auth authentication counters to shared PostgreSQL storage in code and adds migration 0040 plus runtime DML grants. An isolated local PostgreSQL integration test passed across two independent Better Auth instances. The normal local migration ledger is BLOCKED by two unresolved historical checksum mismatches (0024 and 0037), so migration 0040 has not been applied. This change covers Better Auth endpoints only; public contact, event-registration and waitlist APIs still need a shared limiter and abuse tests. No staging or production changes.
 - Publish a reviewed privacy notice explaining purposes, access, retention, contact and data-subject rights. Obtain local legal review for Tanzania data protection requirements, sensitive religious/pastoral data and any registration obligations.
 - Define retention periods for member, visitor, pastoral, prayer, audit and analytics data; implement only after policy approval.
 - Add security headers: content security policy, frame protection, transport security and appropriate content/referrer policies; test compatibility.
@@ -232,3 +234,12 @@
 - Public anonymous contact/prayer forms are not implemented: existing APIs require authenticated permissions and no shared anonymous rate limiter/bot protection and approved consent/retention workflow has been verified. Do not bypass this boundary. Privacy page is deferred until P1.4 policy approval.
 - `pnpm run test:public-visitor`, `test:public-locale`, `test:public-encoding`, `test:public-responsive`, TypeScript, changed-file ESLint, Next.js 16.5.2 production build and `git diff --check`: PASS. Built production-server smoke: HTTP 200 on all six unprefixed/localized Visit/Contact routes with expected language/content markers.
 - Staging, database, storage, Vercel and production untouched. P1.3 remains IN PROGRESS; verified schedule/address, public safe form and follow-up, Privacy page, approved consent-cleared photography and complete visitor follow-up workflow remain.
+
+
+## Evidence added 2026-12-24 - Task 07 shared authentication rate limits
+
+- Better Auth 1.7.30 is configured for database-backed rate-limit storage with the existing 10 requests / 60 seconds global rule. Migration 0040 creates public.rateLimit and an index on lastRequest; local runtime grants include DML access only.
+- `pnpm run test:auth-rate-limit`: PASS. Test provisions a temporary schema on local PostgreSQL, applies the migration, and verifies the actual project auth instance plus a second independent auth instance share a counter. A separate client IP remains independent. Temporary schema is removed in cleanup.
+- `pnpm run test:migration-checksum`: PASS. Migration SQL hashes are now canonicalized to LF and BOM-free form, so Git Windows CRLF checkout no longer causes false mismatches.
+- Read-only local migration status is still BLOCKED by two genuine checksum mismatches in applied migrations 0024 and 0037. The corresponding database objects exist, but historical SQL has not been recovered. Do not edit the ledger or run migrations until these two are reconciled. Migration 0040 remains pending and was not applied to the normal local database.
+- No staging, storage, Vercel or production changes. Public API/event/waitlist rate limits, bot protection, staff MFA, security headers, policy-approved privacy notice and staging verification remain.

@@ -31,3 +31,8 @@ Useful commands:
 The existing local database was baselined after a fresh custom-format backup and an isolated restore test. The Better Auth CLI is pinned to auth@1.7.30 to match better-auth@1.7.30 in the lockfile. Update both versions deliberately together.
 
 The database also prevents demotion or deletion of the final super administrator with a trigger and transaction-scoped advisory lock. This protects against concurrent changes and alternate Better Auth admin endpoints, not only the custom role-management screen.
+
+
+## Shared authentication rate limits
+
+Better Auth stores request counters in public."rateLimit" (migration 0040_shared_auth_rate_limits.sql) instead of per-process memory. This keeps the configured 10 requests per 60 seconds limit consistent across application instances. The runtime role receives DML access only; DDL remains restricted to the migration role. The table contains transient rate-limit keys and timestamps, not user profile or message content. Do not apply this migration to staging or production without a verified backup and an approved deployment window.

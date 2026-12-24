@@ -1,8 +1,8 @@
 import { config } from "dotenv";
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { migrationChecksum, normalizeMigrationSql } from "./migration-checksum";
 import { Pool, type PoolClient } from "pg";
 
 const selectedEnvFile = process.env.FPCT_ENV_FILE ?? ".env.local";
@@ -20,9 +20,9 @@ async function loadMigrations(directory: string): Promise<Migration[]> {
   for (const name of names) {
     if (!NAME_PATTERN.test(name)) throw new Error("Invalid migration filename: " + name);
     const rawSql = await readFile(path.join(directory, name), "utf8");
-    const sql = rawSql.replace(/^\uFEFF/, "");
+    const sql = normalizeMigrationSql(rawSql);
     if (!sql.trim()) throw new Error("Empty migration: " + name);
-    result.push({ name, sql, checksum: createHash("sha256").update(rawSql, "utf8").digest("hex") });
+    result.push({ name, sql, checksum: migrationChecksum(sql) });
   }
   const versions = result.map((item) => Number(item.name.slice(0, 4)));
   if (new Set(versions).size !== versions.length) throw new Error("Duplicate migration version.");
@@ -101,7 +101,7 @@ async function validateExistingSchema(client: PoolClient, migrations: Migration[
 async function syncRuntimeGrants(client: PoolClient) {
   const statements = [
     'GRANT USAGE ON SCHEMA public TO fpct_local_app',
-    'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification TO fpct_local_app',
+    'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification, public."rateLimit" TO fpct_local_app',
     "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO fpct_local_app",
     "ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO fpct_local_app",

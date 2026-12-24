@@ -1,7 +1,7 @@
 # FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
-Branch inspected: staging/task-06-visitor-journey
+Branch inspected: staging/task-07-shared-rate-limiting
 
 ## How to read this register
 
@@ -10,18 +10,18 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 39 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 40 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-06-visitor-journey (Task 06 public visitor journey; local-only implementation and verification, no staging or production resources touched).
+- Current work branch: staging/task-07-shared-rate-limiting (Task 07 shared Better Auth rate limits and migration checksum stability; local-only implementation and isolated-schema verification, no staging or production resources touched).
 
 ## Feature inventory
 
 | Area | Repository evidence | Status | Remaining release evidence / work |
 |---|---|---|---|
 | Public website | Home, about, church-life, announcements, events, ministries, resources, visit and contact routes | Partially implemented | Visit/contact pages and homepage attendance CTA are implemented; verified gathering time/address must be supplied in church settings. Public contact/prayer forms, privacy page and complete visitor follow-up journey remain outstanding. |
-| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Password setup, reset and email-verification links now require a public HTTPS custom domain. Hosted invitation QA is blocked until a custom domain is attached and verified outside Vercel SSO. |
+| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Better Auth counters now use shared PostgreSQL storage in code; migration 0040 is not applied because local migration history has two unresolved checksum mismatches. Public non-auth APIs still need shared abuse controls. Hosted invitation QA remains blocked until a public HTTPS custom domain is attached and verified. |
 | Admin dashboard | `/admin` and role-aware dashboard client | Implemented | Confirm all role-specific summaries and links against current staging data |
 | Member management | Member list/create/detail, profile editing, account invite/link, role manager, repository and validation | Implemented | Complete admin-to-member portal lifecycle and duplicate/data-integrity review |
 | Member portal | Dashboard, attendance, discipleship, events, ministries, notifications, prayer, profile and requests | Implemented | End-to-end verification of each action and visibility boundary |
@@ -153,3 +153,13 @@ The plan now tracks:
 - Privacy page is deferred until P1.4 policy owners approve purpose, access, retention, rights and contact wording. No legal policy or retention promise was invented.
 - `pnpm run test:public-visitor`: PASS; locale, encoding and responsive contract tests PASS; TypeScript PASS; targeted ESLint PASS; Next.js 16.5.2 production build PASS; `git diff --check` PASS. Built production server smoke: HTTP 200 for `/visit`, `/contact`, `/sw/visit`, `/en/visit`, `/sw/contact`, `/en/contact`; rendered-language/content markers found.
 - No database, staging, storage, Vercel or production resources were used or changed. P1.3 remains IN PROGRESS pending approved Sunday schedule/address, anonymous form controls and responder/follow-up workflow, privacy notice, approved photography and end-to-end follow-up verification.
+
+
+## Evidence added 2026-12-24 - Task 07 shared authentication rate limits (local only)
+
+- Created isolated branch `staging/task-07-shared-rate-limiting` from Task 06. Better Auth 1.7.30 now selects database-backed rate-limit storage, retaining the existing 10 requests per 60 seconds global rule. The new migration `0040_shared_auth_rate_limits.sql` defines the exact Better Auth `rateLimit` table and last-request index. The church migration runner and runtime grant script include DML grants for the application role.
+- Added an integration test that creates a temporary local PostgreSQL schema, applies the migration there, grants the runtime role, and runs the actual project Better Auth instance alongside a second independent instance. Both instances observe the same blocked client IP; a second IP receives an independent counter. Test cleanup drops the temporary schema. `pnpm run test:auth-rate-limit`: PASS.
+- Fixed migration checksum instability across Windows CRLF and LF checkouts by canonicalizing line endings before hashing. `pnpm run test:migration-checksum`: PASS. Restored the final-newline-only change in migration 0039 to the exact already-applied version.
+- **Local migration status remains BLOCKED:** the read-only migration ledger contains 39 applied rows. After line-ending normalization, two genuine checksum mismatches remain: `0024_financial_period_controls.sql` and `0037_engagement_analytics.sql`. Their related tables/functions are present, but their original applied SQL has not been recovered or reconciled. Do not edit their ledger checksums, baseline, or run migrations until their historical SQL is reconciled.
+- The new migration 0040 has NOT been applied to the normal local database. The integration test used and removed an isolated schema. No staging, storage, Vercel or production resources were changed.
+- TypeScript and changed-file ESLint PASS. Public API/contact/event/waitlist rate limiting, bot protection, staff MFA, security headers, privacy policy and staging abuse verification remain outstanding; P1.4 is still IN PROGRESS.

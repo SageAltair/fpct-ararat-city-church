@@ -1,6 +1,6 @@
--- Run as fpct_local_migrator after Better Auth migrations.
+-- Run as fpct_local_migrator after Better Auth and church migration 0040 are applied.
 GRANT USAGE ON SCHEMA public TO fpct_local_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification TO fpct_local_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."user", public.session, public.account, public.verification, public."rateLimit" TO fpct_local_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO fpct_local_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE fpct_local_migrator IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO fpct_local_app;

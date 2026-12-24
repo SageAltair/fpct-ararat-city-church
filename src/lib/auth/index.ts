@@ -141,6 +141,10 @@ export const auth = betterAuth({
   },
   rateLimit: {
     enabled: true,
+    // Shared PostgreSQL counters keep limits consistent across server instances.
+    // The matching table is created by migration 0040_shared_auth_rate_limits.sql.
+    storage: "database",
+    modelName: "rateLimit",
     window: 60,
     max: 10,
   },

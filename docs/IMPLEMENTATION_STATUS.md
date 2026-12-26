@@ -831,3 +831,10 @@ The plan now tracks:
 - Enrollment notes are now limited to 2,000 characters, matching the pathway description limit and preventing oversized free-text values from reaching persistence. Existing permission checks, mentor authorization, duplicate-enrollment handling and transactional repository flow remain unchanged.
 - Extended `test:public-api-body-limit` to cover both endpoints and enrollment-note validation. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate is not rerun because the immediately preceding full gate passed and this change is isolated to these two handlers plus the existing regression test.
 - No schema/migration, database fixture, staging, production or deployment activity.
+
+
+### P2.4 follow-up - complete pastoral-care mutation body limits (2026-12-26)
+- Applied the shared 8 KiB bounded JSON reader to the remaining pastoral-care mutation handlers: case status updates, pastoral notes, discipleship enrollment status changes and discipleship check-ins. Together with the previously hardened create/update handlers, all JSON mutation routes under `/api/care` now reject oversized, malformed, empty and non-object payloads before business logic.
+- Preserved the existing UUID checks, role/permission gates, pastoral-note visibility restrictions, case-team access checks, status validation, staff/mentor authorization and repository transaction behavior.
+- Expanded `test:public-api-body-limit` to assert bounded parsing across every pastoral-care and discipleship mutation endpoint. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate is not rerun for this isolated continuation; the immediately preceding full gate passed 38/38.
+- No schema/migration, database fixture, staging, production or deployment activity.

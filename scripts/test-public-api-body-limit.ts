@@ -43,7 +43,20 @@ async function main() {
   assert.match(enrollmentRoute, /b\.notes!==undefined&&\(typeof b\.notes!=="string"\|\|b\.notes\.length>2000\)/);
   assert.doesNotMatch(enrollmentRoute, /await r\.json\(\)/);
 
-  console.log("PASS bounded JSON parsing: valid, declared-size, streamed-size, malformed and empty bodies; pastoral case, discipleship path and enrollment POST integration");
+  const careMutationRoutes = [
+    "src/app/api/care/cases/[id]/route.ts",
+    "src/app/api/care/cases/[id]/notes/route.ts",
+    "src/app/api/care/discipleship/enrollments/[id]/route.ts",
+    "src/app/api/care/discipleship/enrollments/[id]/check-ins/route.ts",
+    "src/app/api/care/prayer/[id]/route.ts",
+  ];
+  for (const routePath of careMutationRoutes) {
+    const source = readFileSync(routePath, "utf8");
+    assert.match(source, /readBoundedJson\(/, `${routePath} must use bounded JSON parsing`);
+    assert.doesNotMatch(source, /await\s+(?:r|request)\.json\(\)/, `${routePath} must not parse unbounded JSON`);
+  }
+
+  console.log("PASS bounded JSON parsing: parser edge cases and all pastoral-care and discipleship mutation endpoints");
 }
 
 void main().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -922,3 +922,10 @@
 - Preserved the existing UUID checks, role/permission gates, pastoral-note visibility restrictions, case-team access checks, status validation, staff/mentor authorization and repository transaction behavior.
 - Expanded `test:public-api-body-limit` to assert bounded parsing across every pastoral-care and discipleship mutation endpoint. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate is not rerun for this isolated continuation; the immediately preceding full gate passed 38/38.
 - No schema/migration, database fixture, staging, production or deployment activity.
+
+
+### P2.4 follow-up - service-request mutation body limits (2026-12-26)
+- Member service-request submission and staff status/assignment updates now use the shared bounded JSON reader with a 16 KiB ceiling. Oversized bodies return HTTP 413; malformed, empty and non-object bodies are rejected before request validation or repository operations.
+- Existing authentication, create/cancel/review/assignment permissions, own-request cancellation rules, note limits, active-member requirement, status-transition checks and pastoral visibility restrictions are unchanged.
+- Extended `test:public-api-body-limit` to cover both service-request mutation endpoints. Focused regression test, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate not rerun for this isolated endpoint pair; most recent full gate passed 38/38 before these follow-up changes.
+- No schema/migration, database fixture, staging, production or deployment activity.

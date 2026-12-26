@@ -73,7 +73,7 @@ async function main() {
     let discarded = false;
     const fakeClient = {
       query: async (sql: string) => {
-        if (sql === "SELECT pg_try_advisory_xact_lock(hashtext('fpct-cron'), hashtext($1)) AS acquired") return { rows: [{ acquired: true }] };
+        if (sql === "SELECT pg_try_advisory_xact_lock(hashtext($1), hashtext($2)) AS locked") return { rows: [{ locked: true }] };
         if (sql === "COMMIT") throw new Error("simulated commit failure");
         if (sql === "ROLLBACK") throw new Error("simulated rollback failure");
         return { rows: [] };

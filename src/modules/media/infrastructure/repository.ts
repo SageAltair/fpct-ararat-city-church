@@ -178,3 +178,26 @@ export async function updateMediaVisibility(id: string, isPublic: boolean, actor
     if (ownsTransaction) client.release();
   }
 }
+
+
+export async function listMediaPage(requestedPage = 1, requestedPageSize = 24) {
+  const pageSize = Math.max(1, Math.min(100, Math.floor(requestedPageSize) || 24));
+  const counts = await databasePool.query(
+    "SELECT count(*)::int AS total, count(*) FILTER (WHERE is_public=true)::int AS public_total FROM app.media_assets",
+  );
+  const total = Number(counts.rows[0]?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
+  const result = await databasePool.query(
+    "SELECT * FROM app.media_assets ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+    [pageSize, (page - 1) * pageSize],
+  );
+  return {
+    media: result.rows,
+    total,
+    publicTotal: Number(counts.rows[0]?.public_total ?? 0),
+    page,
+    pageSize,
+    totalPages,
+  };
+}

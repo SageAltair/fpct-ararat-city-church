@@ -6,7 +6,7 @@ import EngagementAnalyticsClient from "./EngagementAnalyticsClient";
 import AdminText from "../AdminText";
 export const dynamic="force-dynamic";
 export default async function EngagementAnalyticsPage(){
- const session=await requireSession();if(!(await hasPermission(session.user.id,"reports",["read"])))redirect("/admin");const canExport=await hasPermission(session.user.id,"reports",["export"]);
+ const session=await requireSession();const role=String(session.user.role??"");if(!["super_admin","church_admin"].includes(role))redirect("/admin");const canExport=await hasPermission(session.user.id,"reports",["export"]);
  let analytics=null;try{analytics=await getEngagementAnalytics(30)}catch{/* migration pending */}
  return <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
   <div className="mb-7"><Link href="/admin" className="text-xs text-[#7b847c]">← <AdminText sw="Eneo la kazi" en="Workspace"/></Link>

@@ -16,7 +16,7 @@ export async function listVisitors(query = "", status = "all", followUp = "all")
     filters.push("(lower(first_name) LIKE " + p + " OR lower(last_name) LIKE " + p + " OR lower(coalesce(email,'')) LIKE " + p + " OR phone_number LIKE " + p + " OR lower(visitor_number) LIKE " + p + ")");
   }
   const result = await databasePool.query(
-    "SELECT id, visitor_number, first_name, last_name, phone_number, email, to_char(visit_date,'YYYY-MM-DD') AS visit_date, first_visit, source, status, preferred_locale, consent_to_contact, assigned_to, to_char(next_follow_up_at,'YYYY-MM-DD') AS next_follow_up_at, converted_member_id, created_at FROM app.visitors WHERE " + filters.join(" AND ") + " ORDER BY CASE WHEN next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived') THEN 0 ELSE 1 END, next_follow_up_at ASC NULLS LAST, visit_date DESC, created_at DESC LIMIT 250",
+    "SELECT id, visitor_number, first_name, last_name, phone_number, email, to_char(visit_date,'YYYY-MM-DD') AS visit_date, first_visit, source, status, preferred_locale, consent_to_contact, assigned_to, to_char(next_follow_up_at,'YYYY-MM-DD') AS next_follow_up_at, converted_member_id, created_at FROM app.visitors WHERE " + filters.join(" AND ") + " ORDER BY CASE WHEN next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived') THEN 0 ELSE 1 END, next_follow_up_at ASC NULLS LAST, visit_date DESC, created_at DESC, id ASC LIMIT 250",
     values,
   );
   return result.rows;
@@ -143,7 +143,63 @@ export async function getVisitorDashboardReport() {
       to_char(visit_date,'YYYY-MM-DD') AS visit_date, status, consent_to_contact,
       to_char(next_follow_up_at,'YYYY-MM-DD') AS next_follow_up_at
       FROM app.visitors WHERE archived_at IS NULL
-      ORDER BY visit_date DESC, created_at DESC LIMIT 5`),
+      ORDER BY visit_date DESC, created_at DESC, id ASC LIMIT 5`),
   ]);
   return { summary: summary.rows[0], recent: recent.rows };
+}
+
+
+export async function listVisitorsPage(
+  query = "",
+  status = "all",
+  followUp = "all",
+  requestedPage = 1,
+  requestedPageSize = 25,
+) {
+  const values: unknown[] = [];
+  const filters: string[] = [];
+  if (status === "archived") {
+    filters.push("archived_at IS NOT NULL AND status = 'archived'");
+  } else {
+    filters.push("archived_at IS NULL");
+    if (status !== "all") {
+      values.push(status);
+      filters.push("status = $" + values.length);
+    }
+  }
+  if (followUp === "due") {
+    filters.push("next_follow_up_at IS NOT NULL AND next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived')");
+  }
+  if (query.trim()) {
+    values.push("%" + query.trim().toLowerCase() + "%");
+    const parameter = "$" + values.length;
+    filters.push("(lower(first_name) LIKE " + parameter + " OR lower(last_name) LIKE " + parameter + " OR lower(coalesce(email,'')) LIKE " + parameter + " OR phone_number LIKE " + parameter + " OR lower(visitor_number) LIKE " + parameter + ")");
+  }
+
+  const where = filters.join(" AND ");
+  const counts = await databasePool.query(
+    "SELECT count(*)::int AS total, (SELECT count(*)::int FROM app.visitors WHERE archived_at IS NULL AND next_follow_up_at IS NOT NULL AND next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived')) AS due_total FROM app.visitors WHERE " + where,
+    values,
+  );
+  const total = Number(counts.rows[0]?.total ?? 0);
+  const pageSize = Math.max(1, Math.min(100, Math.floor(requestedPageSize) || 25));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
+  const pageValues = [...values, pageSize, (page - 1) * pageSize];
+  const limitParameter = pageValues.length - 1;
+  const offsetParameter = pageValues.length;
+
+  const result = await databasePool.query(
+    "SELECT id, visitor_number, first_name, last_name, phone_number, email, to_char(visit_date,'YYYY-MM-DD') AS visit_date, first_visit, source, status, preferred_locale, consent_to_contact, assigned_to, to_char(next_follow_up_at,'YYYY-MM-DD') AS next_follow_up_at, converted_member_id, created_at FROM app.visitors WHERE " + where + " ORDER BY CASE WHEN next_follow_up_at <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date AND status NOT IN ('converted','archived') THEN 0 ELSE 1 END, next_follow_up_at ASC NULLS LAST, visit_date DESC, created_at DESC, id ASC LIMIT $" + limitParameter + " OFFSET $" + offsetParameter,
+    pageValues,
+  );
+
+  return {
+    visitors: result.rows,
+    total,
+    dueTotal: Number(counts.rows[0]?.due_total ?? 0),
+    page,
+    pageSize,
+    totalPages,
+  };
 }

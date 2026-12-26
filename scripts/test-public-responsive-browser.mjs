@@ -32,15 +32,27 @@ const evaluate = async expression => {
   if (result.result.subtype === "error" || result.exceptionDetails) throw new Error(result.result.description ?? result.exceptionDetails.text);
   return result.result.value;
 };
+const waitForTheme = async expected => {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const current = await evaluate('document.documentElement?.dataset.theme ?? null');
+    if (current === expected) return current;
+    await delay(250);
+  }
+  return await evaluate('document.documentElement?.dataset.theme ?? null');
+};
 await send("Page.enable");
 await send("Runtime.enable");
 // Prevent analytics POSTs from writing test events into the local database.
 await send("Fetch.enable", { patterns: [{ urlPattern: "*://*/api/engagement*", requestStage: "Request" }] });
 await send("Page.navigate", { url: `${baseUrl}/sw` });
-await delay(1000);
-const startingTheme = await evaluate('document.documentElement.dataset.theme');
-if (startingTheme === "dark") { await evaluate('document.querySelector(".fpct-theme-toggle").click()'); await delay(800); }
-assert.equal(await evaluate('document.documentElement.dataset.theme'), "light", "Could not establish light-theme baseline");
+await delay(300);
+const persistedTheme = await evaluate('localStorage.getItem("fpct-theme") === "dark" ? "dark" : "light"');
+const startingTheme = await waitForTheme(persistedTheme);
+if (startingTheme === "dark") {
+  await evaluate('document.querySelector(".fpct-theme-toggle").click()');
+  await waitForTheme("light");
+}
+assert.equal(await evaluate('document.documentElement?.dataset.theme ?? null'), "light", "Could not establish light-theme baseline");
 const paths = ["/sw", "/sw/about", "/sw/ministries", "/sw/church-life", "/sw/resources"];
 const lightWidths = [320, 375, 430, 640, 768, 1024, 1100, 1101, 1280];
 const darkWidths = [320, 640, 768, 1024, 1280];
@@ -49,15 +61,18 @@ let viewportChecks = 0;
 async function checkViewport(width, path, theme) {
   await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: `${baseUrl}${path}` });
-  await delay(900);
-  const metrics = await evaluate('(()=>{const nodes=[...document.querySelectorAll("body *")].map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id,classes:typeof e.className==="string"?e.className.slice(0,100):"",left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),client:e.clientWidth,scroll:e.scrollWidth}}).filter(x=>x.right>innerWidth+1||x.left< -1||x.scroll>x.client+1).sort((a,b)=>b.right-a.right).slice(0,8);return {width:innerWidth,client:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,body:document.body.scrollWidth,theme:document.documentElement.dataset.theme,offenders:nodes}})()');
+  await waitForTheme(theme);
+  const metrics = await evaluate('(()=>{const nodes=[...document.querySelectorAll("body *")].map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id,classes:typeof e.className==="string"?e.className.slice(0,100):"",left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),client:e.clientWidth,scroll:e.scrollWidth}}).filter(x=>x.right>innerWidth+1||x.left< -1||x.scroll>x.client+1).sort((a,b)=>b.right-a.right).slice(0,8);return {width:innerWidth,client:document.documentElement.clientWidth,root:document.documentElement.scrollWidth,body:document.body.scrollWidth,theme:document.documentElement?.dataset.theme ?? null,offenders:nodes}})()');
   viewportChecks++;
   if (metrics.root > metrics.client + 1 || metrics.body > metrics.client + 1 || (theme === "dark" && metrics.theme !== "dark")) failures.push({ width, path, expectedTheme: theme, ...metrics });
 }
 for (const width of lightWidths) for (const path of paths) await checkViewport(width, path, "light");
+// Restore desktop width because the theme toggle is hidden inside the collapsed mobile navigation.
+await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+await delay(150);
 await evaluate('document.querySelector(".fpct-theme-toggle").click()');
-await delay(800);
-const themeState = await evaluate('document.documentElement.dataset.theme');
+await waitForTheme("dark");
+const themeState = await evaluate('document.documentElement?.dataset.theme ?? null');
 assert.equal(themeState, "dark", "Theme toggle did not activate dark mode");
 for (const width of darkWidths) for (const path of paths) await checkViewport(width, path, "dark");
 await send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });

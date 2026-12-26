@@ -15,7 +15,7 @@ assert.match(css, /@media \(max-width: 540px\)/);
 assert.match(css, /min-height: 48px/);
 assert.match(css, /outline: 3px solid #174d38/);
 assert.match(css, /prefers-reduced-motion: reduce/);
-assert.match(css, /html\[data-theme="dark"\] \.resource-language \{ color: #c1ccc3/);
+assert.match(css, /html\[data-theme="dark"\] \.resource-language \{ color: var\(--fpct-public-nav-text\)/);
 assert.match(css, /html\[data-theme="dark"\] \.nav-actions \{ background: #1a2922/);
 const luminance = hex => { const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4); return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2]; };
 const contrast = (a,b) => { const values=[luminance(a),luminance(b)].sort((x,y)=>y-x); return (values[0]+0.05)/(values[1]+0.05); };

@@ -31,7 +31,7 @@ Gmail SMTP is suitable for controlled development/testing, not bulk church campa
 4. Create an API key with permission to send email.
 5. Configure \`RESEND_API_KEY\` and an \`EMAIL_FROM\` address on that verified domain in the production secret manager.
 
-When both SMTP and Resend are configured, SMTP is preferred. Remove SMTP variables in production to use Resend.
+Set `EMAIL_PROVIDER=resend` when Resend webhooks and idempotent campaign delivery are required, especially if SMTP credentials are also present. Set `EMAIL_PROVIDER=smtp` to force SMTP. If unset, the application preserves the local SMTP-first fallback and otherwise selects Resend. Invalid provider values fail closed.
 
 ## 3. Invite a member
 
@@ -61,3 +61,14 @@ Invitations create member-role accounts only. The invitation endpoint is restric
 - Verify the sender domain and send a test invitation to a church-controlled mailbox.
 - Complete member password setup, email verification, login, account-linking and consent-withdrawal tests.
 - Start with a small, explicitly opted-in test audience before any larger campaign.
+
+
+## 6. Resend campaign event tracking (staging/production preparation)
+
+- Create a Resend webhook pointing to `https://<approved-church-domain>/api/webhooks/resend`.
+- Subscribe only to the supported email events: sent, delivered, delivery delayed, bounced, complained, opened, clicked, failed and suppressed.
+- Copy the webhook signing secret (`whsec_...`) into `RESEND_WEBHOOK_SECRET` in the hosting secret manager. Never expose it to the browser or commit it.
+- Keep `EMAIL_CAMPAIGNS_ENABLED=false`. Campaign sending must remain disabled until one-click unsubscribe, suppression handling, migration reconciliation and staging verification are complete.
+- The webhook stores provider event IDs and message IDs, deduplicates repeated event deliveries, and stores only the clicked link's hostname, not its full URL or query string. Complaint events revoke the matched member's email consent and create an audit entry.
+- Migration `0045_email_campaign_tracking.sql` is pending. Do not apply it while the local migration checksum gate is blocked by historical migrations 0024 and 0037.
+- The endpoint has not been registered or tested against a live Resend account. Do not enable campaigns based only on the local signature tests.

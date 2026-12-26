@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
-import { getMemberAttendanceHistory, getMemberLinkedToUser } from "@/modules/attendance/infrastructure/repository";
+import { getMemberAttendanceHistoryPage, getMemberLinkedToUser } from "@/modules/attendance/infrastructure/repository";
 
 export const runtime = "nodejs";
 
@@ -21,18 +21,21 @@ function formatDate(value: string, locale: "sw-TZ" | "en-TZ") {
   });
 }
 
-export default async function MemberAttendancePage() {
+export default async function MemberAttendancePage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const session = await requireSession();
   if (!(await hasPermission(session.user.id, "attendance", ["read_own"]))) redirect("/member");
 
   const member = await getMemberLinkedToUser(session.user.id);
   if (!member) redirect("/member/profile");
-  const history = await getMemberAttendanceHistory(member.id);
+  const params = await searchParams;
+  const requestedPage = Math.max(1, Math.min(100000, Number.parseInt(params.page ?? "1", 10) || 1));
+  const historyPage = await getMemberAttendanceHistoryPage(member.id, requestedPage);
+  const history = historyPage.items;
   const english = member.preferred_locale === "en";
   const locale = english ? "en-TZ" : "sw-TZ";
   const copy = english
-    ? { back: "Back to member dashboard", eyebrow: "MY CHURCH JOURNEY", title: "My attendance", intro: "A personal record of the services and gatherings you have attended.", total: "Attendances shown", latest: "Most recent attendance", list: "Attendance history", emptyTitle: "Your attendance history is empty", empty: "When your attendance is recorded at a church service or gathering, it will appear here.", recorded: "Recorded", noDate: "No attendance recorded yet." }
-    : { back: "Rudi kwenye dashibodi", eyebrow: "SAFARI YANGU YA USHIRIKA", title: "Mahudhurio yangu", intro: "Rekodi binafsi ya ibada na mikutano uliyoshiriki.", total: "Mahudhurio yanayoonyeshwa", latest: "Mahudhurio ya hivi karibuni", list: "Historia ya mahudhurio", emptyTitle: "Bado huna historia ya mahudhurio", empty: "Mahudhurio yako yakirekodiwa katika ibada au mkutano wa kanisa, yataonekana hapa.", recorded: "Imerekodiwa", noDate: "Bado hakuna mahudhurio yaliyorekodiwa." };
+    ? { back: "Back to member dashboard", eyebrow: "MY CHURCH JOURNEY", title: "My attendance", intro: "A personal record of the services and gatherings you have attended.", total: "Total attendances", latest: "Most recent attendance", list: "Attendance history", emptyTitle: "Your attendance history is empty", empty: "When your attendance is recorded at a church service or gathering, it will appear here.", recorded: "Recorded", noDate: "No attendance recorded yet.", previous: "Previous", next: "Next", page: "Page" }
+    : { back: "Rudi kwenye dashibodi", eyebrow: "SAFARI YANGU YA USHIRIKA", title: "Mahudhurio yangu", intro: "Rekodi binafsi ya ibada na mikutano uliyoshiriki.", total: "Jumla ya mahudhurio", latest: "Mahudhurio ya hivi karibuni", list: "Historia ya mahudhurio", emptyTitle: "Bado huna historia ya mahudhurio", empty: "Mahudhurio yako yakirekodiwa katika ibada au mkutano wa kanisa, yataonekana hapa.", recorded: "Imerekodiwa", noDate: "Bado hakuna mahudhurio yaliyorekodiwa.", previous: "Yaliyotangulia", next: "Yanayofuata", page: "Ukurasa" };
 
   return (
     <main className="min-h-screen bg-[#f6f6f2] px-5 py-10 text-[#263b30] sm:px-8">
@@ -48,11 +51,11 @@ export default async function MemberAttendancePage() {
         <section className="mt-7 grid gap-3 sm:grid-cols-2">
           <article className="border border-[#e1e3dc] bg-white p-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#858d83]">{copy.total}</p>
-            <p className="mt-2 font-serif text-4xl">{history.length}</p>
+            <p className="mt-2 font-serif text-4xl">{historyPage.total}</p>
           </article>
           <article className="border border-[#e1e3dc] bg-white p-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#858d83]">{copy.latest}</p>
-            <p className="mt-3 text-sm font-semibold">{history[0] ? formatDate(history[0].session_date, locale) : copy.noDate}</p>
+            <p className="mt-3 text-sm font-semibold">{historyPage.latestSessionDate ? formatDate(historyPage.latestSessionDate, locale) : copy.noDate}</p>
           </article>
         </section>
 
@@ -80,7 +83,11 @@ export default async function MemberAttendancePage() {
                   </article>
                 ))}
               </div>
-              {history.length === 100 && <p className="border-t border-[#edf0ea] px-5 py-3 text-xs text-[#7b847c]">{english ? "Showing the latest 100 attendances." : "Inaonyesha mahudhurio 100 ya hivi karibuni."}</p>}
+              {historyPage.totalPages > 1 && <nav aria-label={english ? "Attendance pages" : "Kurasa za mahudhurio"} className="flex items-center justify-between gap-3 border-t border-[#edf0ea] px-5 py-4">
+                {historyPage.page > 1 ? <Link href={`/member/attendance?page=${historyPage.page-1}`} rel="prev" className="text-xs font-semibold text-[#315b46] underline underline-offset-4">{copy.previous}</Link> : <span className="text-xs text-[#a0a69f]">{copy.previous}</span>}
+                <span className="text-xs text-[#7b847c]">{copy.page} {historyPage.page} / {historyPage.totalPages}</span>
+                {historyPage.page < historyPage.totalPages ? <Link href={`/member/attendance?page=${historyPage.page+1}`} rel="next" className="text-xs font-semibold text-[#315b46] underline underline-offset-4">{copy.next}</Link> : <span className="text-xs text-[#a0a69f]">{copy.next}</span>}
+              </nav>}
             </div>
           )}
         </section>

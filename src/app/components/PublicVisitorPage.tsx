@@ -21,7 +21,14 @@ type ChurchSettings = {
 
 export default function PublicVisitorPage({ page }: { page: "visit" | "contact" }) {
   const pathname = usePathname();
-  const language: Language = pathname.startsWith("/en/") ? "en" : "sw";
+  const routeLanguage: Language = pathname === "/en" || pathname.startsWith("/en/") ? "en" : "sw";
+  const [language, setLanguage] = useState<Language>(routeLanguage);
+
+  useEffect(() => {
+    const change = (event: Event) => setLanguage((event as CustomEvent<Language>).detail);
+    window.addEventListener("fpct-language-change", change);
+    return () => window.removeEventListener("fpct-language-change", change);
+  }, []);
   const localized = (path: string) => `/${language}${path === "/" ? "" : path}`;
   const [settings, setSettings] = useState<ChurchSettings | null>(null);
 

@@ -1,8 +1,43 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { emailCampaignsEnabled, getSelectedEmailProvider } from "../src/lib/email/resend";
 import { isAmbiguousDeliveryFailure } from "../src/modules/communication/application/delivery-policy";
 
 assert.equal(isAmbiguousDeliveryFailure(new Error("socket timeout"), false), true, "SMTP timeout requires manual provider review");
-assert.equal(isAmbiguousDeliveryFailure({ responseCode: 550 }, false), false, "SMTP rejection with a response code can be safely retried");
+assert.equal(isAmbiguousDeliveryFailure({ responseCode: 550 }, false), false, "SMTP permanent rejection can be retried after correction");
+assert.equal(isAmbiguousDeliveryFailure({ responseCode: 451 }, false), false, "SMTP temporary rejection can be retried");
+assert.equal(isAmbiguousDeliveryFailure({ responseCode: 250 }, false), true, "SMTP success-class response is not treated as a rejection");
+assert.equal(isAmbiguousDeliveryFailure({ responseCode: 354 }, false), true, "SMTP intermediate response is ambiguous");
 assert.equal(isAmbiguousDeliveryFailure(new Error("network timeout"), true), false, "idempotent provider timeout can be retried with its key");
 assert.equal(isAmbiguousDeliveryFailure(null, false), true, "unknown provider failure is treated conservatively");
-console.log("PASS: 4 campaign delivery retry policy assertions.");
+console.log("PASS: 7 campaign delivery retry policy assertions.");
+
+assert.equal(emailCampaignsEnabled(undefined, true), false, "Campaign sends are disabled by default");
+assert.equal(emailCampaignsEnabled("false", true), false, "Explicit false keeps sending disabled");
+assert.equal(emailCampaignsEnabled("true", false), false, "Campaigns require a configured provider");
+assert.equal(emailCampaignsEnabled("true", true, true, true), true, "Campaigns enable only after explicit approval, provider and unsubscribe setup");
+assert.equal(emailCampaignsEnabled("true", true, false, true), false, "Campaigns remain disabled without unsubscribe configuration");
+assert.equal(emailCampaignsEnabled("true", true, true, false), false, "Resend campaigns remain disabled without webhook verification configuration");
+assert.equal(getSelectedEmailProvider('resend', true), 'resend', 'explicit Resend selection overrides configured SMTP');
+assert.equal(getSelectedEmailProvider('smtp', false), 'smtp', 'explicit SMTP selection is retained for clear configuration errors');
+assert.equal(getSelectedEmailProvider(undefined, true), 'smtp', 'local SMTP-first fallback is preserved');
+assert.equal(getSelectedEmailProvider(undefined, false), 'resend', 'Resend is the fallback when SMTP is unavailable');
+assert.equal(getSelectedEmailProvider('unknown', true), null, 'invalid provider selection fails closed');
+const deliverySource = readFileSync("src/modules/communication/application/deliver-email-campaign.ts", "utf8");
+assert.ok(deliverySource.includes('tryAcquirePostgresTransactionLock(lockClient, "fpct-email-campaign", campaignId)'));
+assert.ok(!deliverySource.includes("pg_try_advisory_lock("), "Campaign lock must work with transaction poolers");
+assert.ok(deliverySource.includes("SKIPPED: consent, membership or verified email changed before delivery"));
+assert.ok(deliverySource.includes("email_communications_consent=true"));
+const sendRoute = readFileSync("src/app/api/email-campaigns/[id]/send/route.ts", "utf8");
+assert.ok(sendRoute.includes("emailCampaignsEnabled()"));
+assert.ok(sendRoute.includes('"retry_uncertain"'));
+assert.ok(sendRoute.includes("readBoundedJson(request, 1024)"));
+console.log("PASS campaign gate, transaction-pooler lock, just-in-time consent check, bounded options and privileged uncertain retry");
+
+const campaignRepository = readFileSync("src/modules/communication/infrastructure/repository.ts", "utf8");
+const campaignWorkspace = readFileSync("src/app/admin/communication/CommunicationWorkspace.tsx", "utf8");
+assert.ok(campaignRepository.includes("AS skipped_count"));
+assert.ok(campaignWorkspace.includes("c.skipped_count"));
+assert.ok(campaignWorkspace.includes("canRetryUncertain"));
+console.log("PASS campaign summaries distinguish skipped recipients and only super-admins can retry uncertain outcomes");
+assert.ok(deliverySource.includes("attempt_count=attempt_count+1,attempted_at=now()"), "Skipped recipients must not count as provider attempts");

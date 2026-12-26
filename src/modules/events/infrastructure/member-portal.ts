@@ -1,12 +1,34 @@
 import { databasePool } from "@/lib/auth";
 
-export async function getMemberEventOverview(userId: string) {
+export async function getMemberEventOverview(userId: string, requestedUpcomingPage = 1, requestedRegistrationPage = 1) {
   const memberResult = await databasePool.query(
     "SELECT id, first_name, middle_name, last_name, email, phone_number, preferred_locale FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL AND membership_status='active' LIMIT 1",
     [userId],
   );
   const member = memberResult.rows[0] ?? null;
-  if (!member) return { member: null, events: [], registrations: [] };
+  if (!member) return {
+    member: null, events: [], registrations: [],
+    upcomingPagination: { page: 1, totalPages: 1, total: 0 },
+    registrationPagination: { page: 1, totalPages: 1, total: 0 },
+  };
+
+  const pageSize = 12;
+  const [eventCount, registrationCount] = await Promise.all([
+    databasePool.query(
+      "SELECT count(*)::int AS total FROM app.church_events WHERE status='published' AND starts_at>=now() AND registration_required=true",
+    ),
+    databasePool.query(
+      "SELECT count(*)::int AS total FROM app.event_registrations r JOIN app.church_events e ON e.id=r.event_id WHERE r.member_id=$1",
+      [member.id],
+    ),
+  ]);
+  const upcomingTotal = Number(eventCount.rows[0]?.total ?? 0);
+  const registrationTotal = Number(registrationCount.rows[0]?.total ?? 0);
+  const upcomingTotalPages = Math.max(1, Math.ceil(upcomingTotal / pageSize));
+  const registrationTotalPages = Math.max(1, Math.ceil(registrationTotal / pageSize));
+  const upcomingPage = Math.min(upcomingTotalPages, Math.max(1, Math.floor(requestedUpcomingPage) || 1));
+  const registrationPage = Math.min(registrationTotalPages, Math.max(1, Math.floor(requestedRegistrationPage) || 1));
+
   const [events, registrations] = await Promise.all([
     databasePool.query(
       `SELECT e.id,e.title,e.description,e.event_type,e.location,e.starts_at,e.ends_at,e.capacity,
@@ -20,17 +42,21 @@ export async function getMemberEventOverview(userId: string) {
        LEFT JOIN app.event_waitlist mywait ON mywait.event_id=e.id AND mywait.member_id=$1 AND (mywait.status='waiting' OR (mywait.status='offered' AND mywait.offer_expires_at>now()) OR mywait.status='confirmed')
        WHERE e.status='published' AND e.starts_at>=now() AND e.registration_required=true
        GROUP BY e.id,mine.id,mine.status,mywait.status,mywait.offer_expires_at
-       ORDER BY e.starts_at ASC LIMIT 100`,
-      [member.id],
+       ORDER BY e.starts_at ASC LIMIT $2 OFFSET $3`,
+      [member.id, pageSize, (upcomingPage - 1) * pageSize],
     ),
     databasePool.query(
       `SELECT r.id,r.status,r.created_at,e.id AS event_id,e.title,e.event_type,e.location,e.starts_at,e.ends_at
        FROM app.event_registrations r JOIN app.church_events e ON e.id=r.event_id
-       WHERE r.member_id=$1 ORDER BY r.created_at DESC LIMIT 100`,
-      [member.id],
+       WHERE r.member_id=$1 ORDER BY r.created_at DESC,r.id DESC LIMIT $2 OFFSET $3`,
+      [member.id, pageSize, (registrationPage - 1) * pageSize],
     ),
   ]);
-  return { member, events: events.rows, registrations: registrations.rows };
+  return {
+    member, events: events.rows, registrations: registrations.rows,
+    upcomingPagination: { page: upcomingPage, totalPages: upcomingTotalPages, total: upcomingTotal },
+    registrationPagination: { page: registrationPage, totalPages: registrationTotalPages, total: registrationTotal },
+  };
 }
 
 export async function registerLinkedMemberForEvent(eventId: string, userId: string) {

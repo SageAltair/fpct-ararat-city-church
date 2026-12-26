@@ -1,21 +1,22 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
-import { listMyServiceRequests } from "@/modules/service-requests/infrastructure/repository";
+import { listMyServiceRequestsPage } from "@/modules/service-requests/infrastructure/repository";
 import { getMemberLinkedToUser } from "@/modules/attendance/infrastructure/repository";
 import MemberServiceRequestCenter from "@/modules/service-requests/presentation/MemberServiceRequestCenter";
 
 export const runtime = "nodejs";
 
-export default async function MemberRequestsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
+export default async function MemberRequestsPage({ searchParams }: { searchParams: Promise<{ type?: string; page?: string }> }) {
   const session = await requireSession();
   if (!(await hasPermission(session.user.id, "service_requests", ["create"]))) redirect("/member");
-  const [requests, member] = await Promise.all([
-    listMyServiceRequests(session.user.id),
+  const params = await searchParams;
+  const requestedPage = Math.max(1, Math.min(100000, Number.parseInt(params.page ?? "1", 10) || 1));
+  const [requestPage, member] = await Promise.all([
+    listMyServiceRequestsPage(session.user.id, requestedPage),
     getMemberLinkedToUser(session.user.id),
   ]);
   const english = member?.preferred_locale === "en";
-  const params = await searchParams;
   const initialRequestType = params.type === "membership_correction" ? "membership_correction" : undefined;
   return (
     <main className="min-h-screen bg-[#f4f6f2] px-5 py-8 text-[#263b30] sm:px-8">
@@ -30,7 +31,7 @@ export default async function MemberRequestsPage({ searchParams }: { searchParam
               : "Tuma maombi ya huduma za kanisa na ufuatilie kila hatua bila kufika ofisini. Taarifa zako binafsi zitaonekana kwa viongozi wenye ruhusa husika pekee."}
           </p>
         </header>
-        <MemberServiceRequestCenter requests={requests} language={english ? "en" : "sw"} initialRequestType={initialRequestType} />
+        <MemberServiceRequestCenter requests={requestPage.items} totalRequests={requestPage.total} currentPage={requestPage.page} totalPages={requestPage.totalPages} language={english ? "en" : "sw"} initialRequestType={initialRequestType} />
       </div>
     </main>
   );

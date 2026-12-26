@@ -8,6 +8,17 @@ export async function listAttendanceSessions(search=""):Promise<AttendanceSessio
  const result=await databasePool.query(`SELECT s.id,s.session_number,s.title,s.session_type,s.session_date,s.start_time,s.end_time,s.venue,s.notes,s.status,s.created_at,count(r.id)::int AS attendance_count,(s.status='open' AND s.session_date+COALESCE(s.start_time,TIME '00:00') <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam') AND (now() AT TIME ZONE 'Africa/Dar_es_Salaam') <= s.session_date+COALESCE(s.end_time,TIME '23:59:59')+CASE WHEN s.end_time IS NULL THEN INTERVAL '0' ELSE INTERVAL '2 hours' END) AS qr_checkin_available FROM app.attendance_sessions s LEFT JOIN app.attendance_records r ON r.session_id=s.id WHERE ($1='' OR s.title ILIKE '%'||$1||'%' OR s.session_number ILIKE '%'||$1||'%') GROUP BY s.id ORDER BY s.session_date DESC,s.created_at DESC LIMIT 200`,[search.trim()]);
  return result.rows.map(row=>({...row,session_date:dateOnly(row.session_date)}));
 }
+export async function listAttendanceSessionsPage(search="",requestedPage=1,requestedPageSize=25){
+ await expireStaleAttendanceSessions();
+ const normalizedSearch=search.trim();
+ const count=await databasePool.query(`SELECT count(*)::int AS total FROM app.attendance_sessions s WHERE ($1='' OR s.title ILIKE '%'||$1||'%' OR s.session_number ILIKE '%'||$1||'%')`,[normalizedSearch]);
+ const total=Number(count.rows[0]?.total??0);
+ const pageSize=Math.max(1,Math.min(100,Math.floor(requestedPageSize)||25));
+ const totalPages=Math.max(1,Math.ceil(total/pageSize));
+ const page=Math.min(Math.max(1,Math.floor(requestedPage)||1),totalPages);
+ const result=await databasePool.query(`SELECT s.id,s.session_number,s.title,s.session_type,s.session_date,s.start_time,s.end_time,s.venue,s.notes,s.status,s.created_at,count(r.id)::int AS attendance_count,(s.status='open' AND s.session_date+COALESCE(s.start_time,TIME '00:00') <= (now() AT TIME ZONE 'Africa/Dar_es_Salaam') AND (now() AT TIME ZONE 'Africa/Dar_es_Salaam') <= s.session_date+COALESCE(s.end_time,TIME '23:59:59')+CASE WHEN s.end_time IS NULL THEN INTERVAL '0' ELSE INTERVAL '2 hours' END) AS qr_checkin_available FROM app.attendance_sessions s LEFT JOIN app.attendance_records r ON r.session_id=s.id WHERE ($1='' OR s.title ILIKE '%'||$1||'%' OR s.session_number ILIKE '%'||$1||'%') GROUP BY s.id ORDER BY s.session_date DESC,s.created_at DESC LIMIT $2 OFFSET $3`,[normalizedSearch,pageSize,(page-1)*pageSize]);
+ return {sessions:result.rows.map(row=>({...row,session_date:dateOnly(row.session_date)})) as AttendanceSession[],total,page,pageSize,totalPages};
+}
 export async function getAttendanceSession(id:string){
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return null;
  await expireStaleAttendanceSessions(id);
@@ -60,7 +71,32 @@ export async function getAttendanceReport(){
  return {monthly:monthly.rows,topMembers:topMembers.rows,totals:totals.rows[0]};
 }
 
+export async function getMemberAttendanceHistoryPage(memberId:string, requestedPage=1, pageSize=25){
+ const safePageSize=Math.min(100,Math.max(1,Math.floor(pageSize)||25));
+ const countResult=await databasePool.query("SELECT count(*)::int AS total,(SELECT s.session_date FROM app.attendance_records latest JOIN app.attendance_sessions s ON s.id=latest.session_id WHERE latest.member_id=$1 AND s.status<>'cancelled' ORDER BY s.session_date DESC,latest.checked_in_at DESC,latest.id DESC LIMIT 1) AS latest_session_date FROM app.attendance_records r JOIN app.attendance_sessions s ON s.id=r.session_id WHERE r.member_id=$1 AND s.status<>'cancelled'",[memberId]);
+ const total=countResult.rows[0]?.total??0;
+ const totalPages=Math.max(1,Math.ceil(total/safePageSize));
+ const page=Math.min(totalPages,Math.max(1,Math.floor(requestedPage)||1));
+ const result=await databasePool.query(`SELECT r.id,s.id AS session_id,s.session_number,s.title,s.session_type,s.session_date,s.venue,r.checked_in_at,r.check_in_method FROM app.attendance_records r JOIN app.attendance_sessions s ON s.id=r.session_id WHERE r.member_id=$1 AND s.status<>'cancelled' ORDER BY s.session_date DESC,r.checked_in_at DESC,r.id DESC LIMIT $2 OFFSET $3`,[memberId,safePageSize,(page-1)*safePageSize]);
+ return {items:result.rows.map(row=>({...row,session_date:dateOnly(row.session_date)})),total,latestSessionDate:countResult.rows[0]?.latest_session_date?dateOnly(countResult.rows[0].latest_session_date):null,page,pageSize:safePageSize,totalPages};
+}
 export async function getMemberAttendanceHistory(memberId:string){
  const result=await databasePool.query(`SELECT r.id,s.id AS session_id,s.session_number,s.title,s.session_type,s.session_date,s.venue,r.checked_in_at,r.check_in_method FROM app.attendance_records r JOIN app.attendance_sessions s ON s.id=r.session_id WHERE r.member_id=$1 AND s.status<>'cancelled' ORDER BY s.session_date DESC,r.checked_in_at DESC LIMIT 100`,[memberId]);
  return result.rows.map(row=>({...row,session_date:dateOnly(row.session_date)}));
+}
+
+export async function listDashboardAttendanceQueue(limit = 5) {
+  const result = await databasePool.query(`
+    SELECT s.id, s.session_number, s.title, s.session_type,
+      to_char(s.session_date, 'YYYY-MM-DD') AS session_date,
+      s.start_time, s.status, count(r.id)::int AS attendance_count
+    FROM app.attendance_sessions s
+    LEFT JOIN app.attendance_records r ON r.session_id = s.id
+    WHERE s.status = 'open'
+      AND s.session_date >= (now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date
+    GROUP BY s.id
+    ORDER BY s.session_date ASC, s.start_time ASC NULLS LAST, s.created_at ASC
+    LIMIT $1
+  `, [limit]);
+  return result.rows;
 }

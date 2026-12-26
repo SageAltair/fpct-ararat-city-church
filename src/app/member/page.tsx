@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
-import { listMyNotifications } from "@/modules/communication/infrastructure/repository";
+import { countMyUnreadNotifications } from "@/modules/communication/infrastructure/repository";
 import { listMemberAnnouncements } from "@/modules/communication/infrastructure/announcement-targeting";
 import ChurchSchedule from "@/app/components/ChurchSchedule";
 import MemberSignOutButton from "@/modules/members/presentation/MemberSignOutButton";
 import MemberAccountClaim from "@/modules/members/presentation/MemberAccountClaim";
 import { getMemberLinkedToUser } from "@/modules/attendance/infrastructure/repository";
+import { listEvents } from "@/modules/events/infrastructure/repository";
 
 export const runtime = "nodejs";
 
@@ -33,11 +34,13 @@ export default async function MemberHomePage() {
   ]);
   if (!canMember && session.user.role === "member") redirect("/login");
   if (![canMember, canAnnouncements, canPrayer, canNotifications, canEvents, canLibrary, canAttendance, canMinistries, canEventRegistration, canDiscipleship].some(Boolean)) redirect("/admin");
-  const [announcements, notifications] = await Promise.all([
+  const [announcements, unread, events] = await Promise.all([
     canAnnouncements ? listMemberAnnouncements(userId) : Promise.resolve([]),
-    canNotifications ? listMyNotifications(userId) : Promise.resolve([]),
+    canNotifications ? countMyUnreadNotifications(userId) : Promise.resolve(0),
+    canEvents ? listEvents(true) : Promise.resolve([]),
   ]);
-  const unread = notifications.filter((item: { read_at: string | null }) => !item.read_at).length;
+  const currentTime = new Date().getTime();
+  const nextGathering = events.filter((event: { status: string; starts_at: string | Date }) => event.status === "published" && new Date(event.starts_at).getTime() >= currentTime).sort((a: { starts_at: string | Date }, b: { starts_at: string | Date }) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())[0] ?? null;
   const actions = [
     ...(canMember ? [{ href: "/member/profile", title: "Taarifa zangu", subtitle: "Angalia na sasisha taarifa zako", en: "My profile" }] : []),
     ...(canPrayer ? [{ href: "/member/prayer", title: "Ombi la maombi", subtitle: "Tuma ombi la maombi kwa viongozi", en: "Prayer requests" }] : []),
@@ -54,19 +57,20 @@ export default async function MemberHomePage() {
   return <main className="min-h-screen bg-[#f4f6f2] px-5 py-8 text-[#263b30] sm:px-8">
     <div className="mx-auto max-w-6xl">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#dfe4dc] pb-6">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#a18450]">FPCT ARARAT CITY CHURCH · SINGIDA</p><h1 className="mt-2 font-serif text-4xl">Karibu, {session.user.name?.split(" ")[0] || "Mshirika"}</h1><p className="mt-2 text-sm text-[#6c766e]">Eneo lako la ushirika na taarifa za kanisa.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#a18450]">FPCT ARARAT CITY CHURCH Â· SINGIDA</p><h1 className="mt-2 font-serif text-4xl">Karibu, {session.user.name?.split(" ")[0] || "Mshirika"}</h1><p className="mt-2 text-sm text-[#6c766e]">Eneo lako la ushirika na taarifa za kanisa.</p></div>
         <div className="flex gap-3"><Link href="/" className="rounded-xl border border-[#dfe4dc] bg-white px-4 py-2.5 text-sm">Tovuti ya kanisa</Link><Link href="/member/profile" className="rounded-xl bg-[#173d30] px-4 py-2.5 text-sm font-semibold text-white">Taarifa zangu</Link></div>
       </header>
       <section className="mt-8 grid gap-4 md:grid-cols-3">
         <article className="rounded-2xl bg-[#173d30] p-6 text-white md:col-span-2"><p className="text-[10px] uppercase tracking-[.2em] text-[#d2b77f]">MEMBER PORTAL</p><h2 className="mt-3 font-serif text-3xl">Karibu nyumbani.</h2><p className="mt-3 max-w-xl text-sm leading-7 text-white/75">Pata matangazo, fuatilia shughuli za kanisa, tuma maombi na endelea kukua katika Neno la Mungu.</p><Link href="/announcements" className="mt-5 inline-flex rounded-full bg-white px-5 py-3 text-xs font-bold text-[#173d30]">Angalia ubao wa matangazo</Link></article>
-        <article className="rounded-2xl border border-[#e1e3dc] bg-white p-6"><p className="text-[10px] uppercase tracking-[.18em] text-[#a18450]">ARIFA</p><p className="mt-3 font-serif text-4xl">{unread}</p><p className="mt-1 text-sm text-[#6c766e]">Arifa ambazo hazijasomwa</p>{canNotifications && <Link href="/member/notifications" className="mt-5 inline-block text-sm font-semibold text-[#315b46]">Fungua arifa →</Link>}</article>
+        <article className="rounded-2xl border border-[#e1e3dc] bg-white p-6"><p className="text-[10px] uppercase tracking-[.18em] text-[#a18450]">ARIFA</p><p className="mt-3 font-serif text-4xl">{unread}</p><p className="mt-1 text-sm text-[#6c766e]">Arifa ambazo hazijasomwa</p>{canNotifications && <Link href="/member/notifications" className="mt-5 inline-block text-sm font-semibold text-[#315b46]">Fungua arifa â†’</Link>}</article>
       </section>
-      <section className="mt-10"><div className="mb-5"><p className="text-[10px] uppercase tracking-[.2em] text-[#a18450]">HUDUMA ZAKO</p><h2 className="mt-2 font-serif text-3xl">Huduma za mshirika</h2></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{actions.map(action=><Link key={action.href} href={action.href} className="group rounded-2xl border border-[#e1e3dc] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#b9c8b9]"><h3 className="font-serif text-xl">{action.title}</h3><p className="mt-2 text-sm leading-6 text-[#6c766e]">{action.subtitle}</p><span className="mt-5 inline-block text-xs font-semibold text-[#526b58]">Fungua →</span></Link>)}</div></section>
-      <section className="mt-10"><div className="mb-5 flex items-end justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.2em] text-[#a18450]">TAARIFA RASMI</p><h2 className="mt-2 font-serif text-3xl">Ubao wa matangazo</h2></div><Link href="/announcements" className="text-sm font-semibold text-[#526b58]">Matangazo yote →</Link></div>
+      {canEvents && <section className="mt-8"><div className="mb-4"><p className="text-[10px] uppercase tracking-[.2em] text-[#a18450]">IBADA NA MATUKIO</p><h2 className="mt-2 font-serif text-3xl">Tukio linalofuata</h2></div>{nextGathering ? <article className="rounded-2xl border border-[#e1e3dc] bg-white p-6"><p className="text-xs font-semibold uppercase tracking-wider text-[#a18450]">{new Date(nextGathering.starts_at).toLocaleString("sw-TZ",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Africa/Dar_es_Salaam"})}</p><h3 className="mt-2 font-serif text-2xl">{nextGathering.title}</h3><p className="mt-2 text-sm text-[#6c766e]">{nextGathering.location || "Mahali patatangazwa"}</p><Link href="/member/events" className="mt-4 inline-block text-sm font-semibold text-[#315b46]">Angalia matukio yote</Link></article> : <p className="rounded-2xl border border-[#e1e3dc] bg-white p-6 text-sm text-[#6c766e]">Hakuna tukio lililochapishwa linalofuata kwa sasa.</p>}</section>}
+      <section className="mt-10"><div className="mb-5"><p className="text-[10px] uppercase tracking-[.2em] text-[#a18450]">HUDUMA ZAKO</p><h2 className="mt-2 font-serif text-3xl">Huduma za mshirika</h2></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{actions.map(action=><Link key={action.href} href={action.href} className="group rounded-2xl border border-[#e1e3dc] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#b9c8b9]"><h3 className="font-serif text-xl">{action.title}</h3><p className="mt-2 text-sm leading-6 text-[#6c766e]">{action.subtitle}</p><span className="mt-5 inline-block text-xs font-semibold text-[#526b58]">Fungua â†’</span></Link>)}</div></section>
+      <section className="mt-10"><div className="mb-5 flex items-end justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.2em] text-[#a18450]">TAARIFA RASMI</p><h2 className="mt-2 font-serif text-3xl">Ubao wa matangazo</h2></div><Link href="/announcements" className="text-sm font-semibold text-[#526b58]">Matangazo yote â†’</Link></div>
         {announcements.length ? <div className="divide-y divide-[#e8ebe4] rounded-2xl border border-[#e1e3dc] bg-white px-5">{announcements.slice(0,5).map((item: {id:string;title:string;title_sw?:string|null;body:string;body_sw?:string|null;publish_at:string|null;created_at:string})=><article key={item.id} className="py-5"><p className="text-[10px] uppercase tracking-wider text-[#a18450]">{new Date(item.publish_at || item.created_at).toLocaleDateString("sw-TZ",{day:"numeric",month:"long",year:"numeric"})}</p><h3 className="mt-2 font-serif text-2xl">{item.title_sw || item.title}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-[#657168]">{item.body_sw || item.body}</p></article>)}</div> : <p className="rounded-2xl border border-[#e1e3dc] bg-white p-6 text-sm text-[#6c766e]">Hakuna tangazo jipya kwa sasa.</p>}
       </section>
       <div className="mt-10"><ChurchSchedule language="sw" /></div>
-      <footer className="mt-8 flex flex-wrap justify-between gap-3 border-t border-[#dfe4dc] pt-5 text-xs text-[#879087]"><span>Reach. Transform. Empower.</span><span>Ushirika · Ukuaji · Huduma</span><MemberSignOutButton /></footer>
+      <footer className="mt-8 flex flex-wrap justify-between gap-3 border-t border-[#dfe4dc] pt-5 text-xs text-[#879087]"><span>Reach. Transform. Empower.</span><span>Ushirika Â· Ukuaji Â· Huduma</span><MemberSignOutButton /></footer>
     </div>
   </main>;
 }

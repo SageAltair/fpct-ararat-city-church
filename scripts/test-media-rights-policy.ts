@@ -42,7 +42,7 @@ assert.equal(parseMediaRightsAttestation({
 assert.equal(parseMediaRightsAttestation({
   ...base,
   basis: "written_permission",
-  permissionDate: "2026-12-25",
+  permissionDate: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
 }), null);
 const writtenPermission = parseMediaRightsAttestation({
   ...base,

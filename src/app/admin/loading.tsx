@@ -1,0 +1,39 @@
+"use client";
+
+import AdminText from "./AdminText";
+
+export default function AdminLoading() {
+  return (
+    <main
+      className="min-h-[60vh] bg-[#f6f6f2] px-5 py-10 text-[#263b30] sm:px-8"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading page"
+    >
+      <div className="mx-auto max-w-7xl animate-pulse">
+        <div className="h-3 w-32 rounded bg-[#e3e8df]" />
+        <div className="mt-7 h-10 w-2/3 max-w-md rounded bg-[#e3e8df]" />
+        <div className="mt-3 h-4 w-full max-w-xl rounded bg-[#e9ece6]" />
+        <div className="mt-8 grid gap-3 sm:grid-cols-3">
+          {[0, 1, 2].map((item) => (
+            <div key={item} className="h-24 rounded border border-[#e1e3dc] bg-white p-5">
+              <div className="h-3 w-24 rounded bg-[#e9ece6]" />
+              <div className="mt-4 h-7 w-16 rounded bg-[#e3e8df]" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-8 rounded border border-[#e1e3dc] bg-white p-5">
+          <div className="h-4 w-40 rounded bg-[#e9ece6]" />
+          <div className="mt-5 space-y-3">
+            {[0, 1, 2, 3].map((item) => (
+              <div key={item} className="h-12 rounded bg-[#f1f3ee]" />
+            ))}
+          </div>
+        </div>
+        <p className="mt-5 text-xs text-[#6c766e]">
+          <AdminText sw="Inapakia taarifa..." en="Loading information..." />
+        </p>
+      </div>
+    </main>
+  );
+}

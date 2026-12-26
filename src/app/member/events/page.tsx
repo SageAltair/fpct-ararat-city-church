@@ -17,16 +17,19 @@ const eventTypes: Record<string, { sw: string; en: string }> = {
   children: { sw: "Watoto", en: "Children" }, general: { sw: "Tukio la jumla", en: "General" },
 };
 
-export default async function MemberEventsPage() {
+export default async function MemberEventsPage({ searchParams }: { searchParams: Promise<{ upcomingPage?: string; registrationPage?: string }> }) {
   const session = await requireSession();
   if (!(await hasPermission(session.user.id, "events", ["register_own"]))) redirect("/member");
-  const overview = await getMemberEventOverview(session.user.id);
+  const params = await searchParams;
+  const requestedUpcomingPage = Math.max(1, Math.min(100000, Number.parseInt(params.upcomingPage ?? "1", 10) || 1));
+  const requestedRegistrationPage = Math.max(1, Math.min(100000, Number.parseInt(params.registrationPage ?? "1", 10) || 1));
+  const overview = await getMemberEventOverview(session.user.id, requestedUpcomingPage, requestedRegistrationPage);
   if (!overview.member) redirect("/member/profile");
   const english = overview.member.preferred_locale === "en";
   const locale = english ? "en-TZ" : "sw-TZ";
   const copy = english
-    ? { back: "Back to dashboard", title: "Events & registrations", intro: "Discover upcoming church events, reserve your place and review your registration history.", upcoming: "Upcoming events", history: "My registration history", emptyEvents: "There are no upcoming events open for registration.", emptyHistory: "Your registration history will appear here after you register for an event.", full: "Full", spots: "registered", noLocation: "Location to be announced" }
-    : { back: "Rudi kwenye dashibodi", title: "Matukio na usajili", intro: "Angalia matukio yajayo ya kanisa, weka nafasi yako na fuatilia historia ya usajili.", upcoming: "Matukio yajayo", history: "Historia ya usajili wangu", emptyEvents: "Hakuna matukio yajayo yaliyo wazi kwa usajili kwa sasa.", emptyHistory: "Historia yako ya usajili itaonekana hapa baada ya kujisajili kwenye tukio.", full: "Nafasi zimejaa", spots: "wamesajiliwa", noLocation: "Mahali patatangazwa" };
+    ? { back: "Back to dashboard", title: "Events & registrations", intro: "Discover upcoming church events, reserve your place and review your registration history.", upcoming: "Upcoming events", history: "My registration history", emptyEvents: "There are no upcoming events open for registration.", emptyHistory: "Your registration history will appear here after you register for an event.", full: "Full", spots: "registered", noLocation: "Location to be announced", previous: "Previous", next: "Next" }
+    : { back: "Rudi kwenye dashibodi", title: "Matukio na usajili", intro: "Angalia matukio yajayo ya kanisa, weka nafasi yako na fuatilia historia ya usajili.", upcoming: "Matukio yajayo", history: "Historia ya usajili wangu", emptyEvents: "Hakuna matukio yajayo yaliyo wazi kwa usajili kwa sasa.", emptyHistory: "Historia yako ya usajili itaonekana hapa baada ya kujisajili kwenye tukio.", full: "Nafasi zimejaa", spots: "wamesajiliwa", noLocation: "Mahali patatangazwa", previous: "Yaliyotangulia", next: "Yanayofuata" };
 
   const statusLabel = (status: string) => status === "attended" ? (english ? "Attended" : "Umehudhuria") : status === "cancelled" ? (english ? "Cancelled" : "Imeghairiwa") : (english ? "Registered" : "Umesajiliwa");
 
@@ -56,6 +59,13 @@ export default async function MemberEventsPage() {
             </article>;
           })}
         </div>}
+        {overview.upcomingPagination.totalPages > 1 && <nav aria-label={english ? "Upcoming event pages" : "Kurasa za matukio yajayo"} className="mt-5 flex items-center justify-between border-t border-[#dfe4dc] pt-4">
+          <span className="text-xs text-[#7b847c]">{overview.upcomingPagination.page} / {overview.upcomingPagination.totalPages} · {overview.upcomingPagination.total}</span>
+          <div className="flex gap-2">
+            {overview.upcomingPagination.page > 1 ? <Link rel="prev" href={"/member/events?upcomingPage=" + (overview.upcomingPagination.page - 1) + "&registrationPage=" + overview.registrationPagination.page} className="border border-[#dfe4dc] bg-white px-3 py-2 text-xs font-semibold">{copy.previous}</Link> : <span aria-disabled="true" className="border border-[#edf0ea] px-3 py-2 text-xs text-[#a0a79f]">{copy.previous}</span>}
+            {overview.upcomingPagination.page < overview.upcomingPagination.totalPages ? <Link rel="next" href={"/member/events?upcomingPage=" + (overview.upcomingPagination.page + 1) + "&registrationPage=" + overview.registrationPagination.page} className="border border-[#dfe4dc] bg-white px-3 py-2 text-xs font-semibold">{copy.next}</Link> : <span aria-disabled="true" className="border border-[#edf0ea] px-3 py-2 text-xs text-[#a0a79f]">{copy.next}</span>}
+          </div>
+        </nav>}
       </section>
       <section className="mt-12">
         <h2 className="font-serif text-2xl">{copy.history}</h2>
@@ -65,6 +75,13 @@ export default async function MemberEventsPage() {
             <span className="border border-[#dfe4dc] px-3 py-1.5 text-xs font-semibold">{statusLabel(item.status)}</span>
           </article>)}
         </div>}
+        {overview.registrationPagination.totalPages > 1 && <nav aria-label={english ? "Registration history pages" : "Kurasa za historia ya usajili"} className="mt-5 flex items-center justify-between border-t border-[#dfe4dc] pt-4">
+          <span className="text-xs text-[#7b847c]">{overview.registrationPagination.page} / {overview.registrationPagination.totalPages} · {overview.registrationPagination.total}</span>
+          <div className="flex gap-2">
+            {overview.registrationPagination.page > 1 ? <Link rel="prev" href={"/member/events?upcomingPage=" + overview.upcomingPagination.page + "&registrationPage=" + (overview.registrationPagination.page - 1)} className="border border-[#dfe4dc] bg-white px-3 py-2 text-xs font-semibold">{copy.previous}</Link> : <span aria-disabled="true" className="border border-[#edf0ea] px-3 py-2 text-xs text-[#a0a79f]">{copy.previous}</span>}
+            {overview.registrationPagination.page < overview.registrationPagination.totalPages ? <Link rel="next" href={"/member/events?upcomingPage=" + overview.upcomingPagination.page + "&registrationPage=" + (overview.registrationPagination.page + 1)} className="border border-[#dfe4dc] bg-white px-3 py-2 text-xs font-semibold">{copy.next}</Link> : <span aria-disabled="true" className="border border-[#edf0ea] px-3 py-2 text-xs text-[#a0a79f]">{copy.next}</span>}
+          </div>
+        </nav>}
       </section>
     </div>
   </main>;

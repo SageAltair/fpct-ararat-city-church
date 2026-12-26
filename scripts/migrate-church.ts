@@ -2,7 +2,7 @@ import { config } from "dotenv";
 import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { migrationChecksum, normalizeMigrationSql } from "./migration-checksum";
+import { isMigrationChecksumCompatible, migrationChecksum, normalizeMigrationSql } from "./migration-checksum";
 import { Pool, type PoolClient } from "pg";
 
 const selectedEnvFile = process.env.FPCT_ENV_FILE ?? ".env.local";
@@ -42,12 +42,12 @@ async function verifyLedger(client: PoolClient, migrations: Migration[]) {
   const rows = await client.query<{ name: string; checksum: string }>(
     "SELECT name, checksum FROM app.schema_migrations ORDER BY name"
   );
-  const known = new Map(migrations.map((item) => [item.name, item.checksum]));
+  const known = new Map(migrations.map((item) => [item.name, item]));
   const appliedVersions = new Set<number>();
   for (const row of rows.rows) {
-    const checksum = known.get(row.name);
-    if (!checksum) throw new Error("Unknown migration in database ledger: " + row.name);
-    if (checksum !== row.checksum) {
+    const migration = known.get(row.name);
+    if (!migration) throw new Error("Unknown migration in database ledger: " + row.name);
+    if (!isMigrationChecksumCompatible(row.name, migration.checksum, row.checksum)) {
       throw new Error("Checksum mismatch for " + row.name + ". Never edit an applied migration; create a new migration.");
     }
     appliedVersions.add(Number(row.name.slice(0, 4)));

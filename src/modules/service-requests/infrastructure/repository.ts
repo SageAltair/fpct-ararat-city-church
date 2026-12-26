@@ -8,7 +8,39 @@ const memberSelect = "id,request_number,request_type,subject,details,preferred_d
 const staffSelect = "r.id,r.request_number,r.request_type,r.subject,r.details,r.preferred_date,r.confidentiality,r.status,r.decision_note,r.staff_note,r.created_at,r.updated_at,r.reviewed_at,r.completed_at,r.member_id,r.submitted_by,r.assigned_to,r.reviewed_by,concat_ws(' ',m.first_name,m.middle_name,m.last_name) AS member_name,m.member_number,u.name AS assigned_name";
 async function audit(c:PoolClient,actor:string,action:string,id:string,metadata:Record<string,unknown>={}) { await c.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,$2,'service_request',$3,$4::jsonb)",[actor,action,id,JSON.stringify(metadata)]); }
 async function notify(c:PoolClient,userId:string,title:string,body:string,link:string,actor:string) { await c.query("INSERT INTO app.notifications(recipient_user_id,title,body,notification_type,link_url,created_by) VALUES($1,$2,$3,'general',$4,$5)",[userId,title,body,link,actor]); }
+export async function listMyServiceRequestsPage(userId:string, requestedPage=1, pageSize=25) {
+ const safePageSize=Math.min(100,Math.max(1,Math.floor(pageSize)||25));
+ const countResult=await databasePool.query("SELECT count(*)::int AS total FROM app.service_requests WHERE submitted_by=$1",[userId]);
+ const total=countResult.rows[0]?.total??0;
+ const totalPages=Math.max(1,Math.ceil(total/safePageSize));
+ const page=Math.min(totalPages,Math.max(1,Math.floor(requestedPage)||1));
+ const pageResult=await databasePool.query("SELECT "+memberSelect+" FROM app.service_requests WHERE submitted_by=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3",[userId,safePageSize,(page-1)*safePageSize]);
+ const items=pageResult.rows;
+ return {items,total,page,pageSize:safePageSize,totalPages};
+}
 export async function listMyServiceRequests(userId:string) { return (await databasePool.query("SELECT "+memberSelect+" FROM app.service_requests WHERE submitted_by=$1 ORDER BY created_at DESC LIMIT 100",[userId])).rows; }
+export async function listServiceRequestsPage(options:{assignedTo?:string;includePastoral?:boolean;query?:string;status?:string;requestType?:string;page?:number;pageSize?:number}) {
+ const safePageSize=Math.min(100,Math.max(1,Math.floor(options.pageSize??25)||25));
+ const scopeConditions:string[]=[];const scopeValues:unknown[]=[];
+ if(options.assignedTo){scopeValues.push(options.assignedTo);scopeConditions.push("r.assigned_to=$"+scopeValues.length);}
+ if(!options.includePastoral)scopeConditions.push("r.confidentiality='standard'");
+ const filters=[...scopeConditions];const values=[...scopeValues];
+ const term=(options.query??"").trim().slice(0,100);
+ if(term){values.push("%"+term+"%");const n=values.length;filters.push("(r.request_number ILIKE $"+n+" OR r.subject ILIKE $"+n+" OR r.details ILIKE $"+n+" OR concat_ws(' ',m.first_name,m.middle_name,m.last_name) ILIKE $"+n+" OR m.member_number ILIKE $"+n+")");}
+ if(options.status&&serviceRequestStatuses.includes(options.status as ServiceRequestStatus)){values.push(options.status);filters.push("r.status=$"+values.length);}
+ if(options.requestType&&serviceRequestTypes.includes(options.requestType as ServiceRequestType)){values.push(options.requestType);filters.push("r.request_type=$"+values.length);}
+ const where=filters.length?"WHERE "+filters.join(" AND "):"";
+ const scopeWhere=scopeConditions.length?"WHERE "+scopeConditions.join(" AND "):"";
+ const [countResult,statusResult]=await Promise.all([
+  databasePool.query("SELECT count(*)::int AS total FROM app.service_requests r JOIN app.members m ON m.id=r.member_id "+where,values),
+  databasePool.query("SELECT r.status,count(*)::int AS total FROM app.service_requests r JOIN app.members m ON m.id=r.member_id "+scopeWhere+" GROUP BY r.status",scopeValues)
+ ]);
+ const total=Number(countResult.rows[0]?.total??0);const totalPages=Math.max(1,Math.ceil(total/safePageSize));const page=Math.min(totalPages,Math.max(1,Math.floor(options.page??1)||1));
+ const offset=(page-1)*safePageSize;
+ const items=(await databasePool.query("SELECT "+staffSelect+" FROM app.service_requests r JOIN app.members m ON m.id=r.member_id LEFT JOIN public.\"user\" u ON u.id=r.assigned_to "+where+" ORDER BY CASE r.status WHEN 'submitted' THEN 0 WHEN 'under_review' THEN 1 WHEN 'approved' THEN 2 WHEN 'declined' THEN 3 WHEN 'completed' THEN 4 ELSE 5 END,r.created_at DESC,r.id DESC LIMIT $"+(values.length+1)+" OFFSET $"+(values.length+2),[...values,safePageSize,offset])).rows;
+ const counts={submitted:0,under_review:0,approved:0};for(const row of statusResult.rows){if(row.status in counts)counts[row.status as keyof typeof counts]=Number(row.total);}
+ return {items,total,page,pageSize:safePageSize,totalPages,counts};
+}
 export async function listServiceRequests(options:{assignedTo?:string;includePastoral?:boolean}) {
  const conditions:string[]=[];const values:unknown[]=[];
  if(options.assignedTo){values.push(options.assignedTo);conditions.push("r.assigned_to=$"+values.length);}
@@ -59,4 +91,25 @@ export async function updateServiceRequest(id:string,input:{status:ServiceReques
  if(statusChanged||decisionChanged){const messages:Record<ServiceRequestStatus,string>={submitted:"Your request has been received.",under_review:"Your request is now being reviewed by the church.",approved:"Your request has been approved. The church will coordinate the next steps.",declined:"Your request was not approved. Please read the note from the church or contact the office.",completed:"Your request has been marked as completed.",cancelled:"Your request was cancelled."};await notify(c,item.submitted_by,"Update on "+item.request_number,[messages[input.status],input.decisionNote?.trim()].filter(Boolean).join(" "),"/member/requests",actor);}
  await c.query("COMMIT");return item;
  }catch(error){await c.query("ROLLBACK");throw error;}finally{c.release();}
+}
+
+export async function listDashboardServiceRequestQueue(limit = 5) {
+  const [items, count] = await Promise.all([
+    databasePool.query(`
+      SELECT id, request_number, request_type, status,
+        to_char(created_at AT TIME ZONE 'Africa/Dar_es_Salaam', 'YYYY-MM-DD') AS submitted_date
+      FROM app.service_requests
+      WHERE confidentiality = 'standard'
+        AND status IN ('submitted', 'under_review')
+      ORDER BY CASE status WHEN 'submitted' THEN 0 ELSE 1 END, created_at ASC
+      LIMIT $1
+    `, [limit]),
+    databasePool.query(`
+      SELECT count(*)::int AS total
+      FROM app.service_requests
+      WHERE confidentiality = 'standard'
+        AND status IN ('submitted', 'under_review')
+    `),
+  ]);
+  return { total: count.rows[0]?.total ?? 0, items: items.rows };
 }

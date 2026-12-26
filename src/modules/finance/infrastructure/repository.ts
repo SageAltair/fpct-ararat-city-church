@@ -12,6 +12,14 @@ export async function getExpenseReceipt(id:string){const r=await databasePool.qu
 export async function createExpense(v:Record<string,unknown>,actor:string){const c=await databasePool.connect();try{await c.query("BEGIN");const category=await c.query("SELECT id FROM app.expense_categories WHERE id=$1 AND is_active=true FOR SHARE",[v.categoryId]);if(!category.rowCount)throw Object.assign(new Error("The selected expense category is not active."),{code:"EXPENSE_CATEGORY_NOT_ACTIVE"});const r=await c.query("INSERT INTO app.expenses(category_id,title,description,vendor_name,amount,currency,incurred_on,receipt_reference,receipt_url,payment_method,status,submitted_by) VALUES($1,$2,$3,$4,$5,'TZS',$6,$7,$8,$9,'submitted',$10) RETURNING id,expense_number,title,amount::text,currency,status,incurred_on,receipt_url",[v.categoryId,v.title,v.description||null,v.vendorName||null,v.amount,v.incurredOn,v.receiptReference||null,v.receiptUrl||null,v.paymentMethod||null,actor]);await c.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'expense.submitted','expense',$2,$3::jsonb)",[actor,r.rows[0].id,JSON.stringify({expense_number:r.rows[0].expense_number,amount:r.rows[0].amount,currency:"TZS",receipt_attached:Boolean(v.receiptUrl)})]);await c.query("COMMIT");return r.rows[0]}catch(e){await c.query("ROLLBACK");throw e}finally{c.release()}}
 export async function decideExpense(id:string,actor:string,status:"approved"|"rejected",note:string){const c=await databasePool.connect();try{await c.query("BEGIN");const e=await c.query("SELECT id,expense_number,submitted_by,status FROM app.expenses WHERE id=$1 FOR UPDATE",[id]);if(!e.rowCount||e.rows[0].status!=="submitted")throw new Error("EXPENSE_NOT_PENDING");if(e.rows[0].submitted_by===actor)throw new Error("MAKER_CANNOT_APPROVE");const r=await c.query("UPDATE app.expenses SET status=$2,approved_by=$3,approved_at=now(),approval_note=$4 WHERE id=$1 RETURNING id,expense_number,status",[id,status,actor,note||null]);await c.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,$2,'expense',$3,$4::jsonb)",[actor,"expense."+status,id,JSON.stringify({expense_number:r.rows[0].expense_number,note})]);await c.query("COMMIT");return r.rows[0]}catch(e){await c.query("ROLLBACK");throw e}finally{c.release()}}
 export async function markExpensePaid(id:string,actor:string,paymentMethod:string,reference:string|null){const c=await databasePool.connect();try{await c.query("BEGIN");if(paymentMethod==="cash"){const period=await c.query("SELECT date_trunc('month',(now() AT TIME ZONE 'Africa/Dar_es_Salaam')::date)::date AS period_start");const periodStart=String(period.rows[0].period_start).slice(0,10);await c.query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)",["fpct-finance-period:"+periodStart]);const closed=await c.query("SELECT 1 FROM app.finance_period_closings WHERE period_start=$1::date AND status='closed'",[periodStart]);if(closed.rowCount)throw Object.assign(new Error("This cash period is closed. The payment cannot be posted to it."),{code:"FINANCE_PERIOD_CLOSED"});}const r=await c.query("UPDATE app.expenses SET status='paid',paid_by=$2,paid_at=now(),payment_method=$3,payment_reference=coalesce($4,payment_reference) WHERE id=$1 AND status='approved' AND approved_by<>$2 AND submitted_by<>$2 RETURNING id,expense_number,status",[id,actor,paymentMethod,reference]);if(!r.rowCount){await c.query("COMMIT");return null}await c.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'expense.paid','expense',$2,$3::jsonb)",[actor,id,JSON.stringify({expense_number:r.rows[0].expense_number,payment_method:paymentMethod,payment_reference:reference})]);await c.query("COMMIT");return r.rows[0]}catch(e){await c.query("ROLLBACK");throw e}finally{c.release()}}
+export async function getFinanceDashboardQueue(actor:string){
+ const result=await databasePool.query(
+  "SELECT count(*) FILTER (WHERE status='submitted' AND submitted_by<>$1)::int AS pending_approval,count(*) FILTER (WHERE status='approved' AND submitted_by<>$1 AND approved_by<>$1)::int AS ready_to_pay FROM app.expenses",
+  [actor],
+ );
+ return result.rows[0] as {pending_approval:number;ready_to_pay:number};
+}
+
 export async function getFinanceReport(from:string,to:string){const [totals,byFund,byExpense,monthly,pending]=await Promise.all([
 databasePool.query("SELECT currency,coalesce(sum(CASE WHEN reversal_of IS NULL THEN amount ELSE -amount END) FILTER(WHERE payment_status IN ('recorded','pending_verification','verified','reversed')),0)::text AS net_giving FROM app.giving_records WHERE received_on BETWEEN $1 AND $2 GROUP BY currency",[from,to]),
 databasePool.query("SELECT f.name,coalesce(sum(CASE WHEN g.reversal_of IS NULL THEN g.amount ELSE -g.amount END),0)::text AS amount FROM app.giving_funds f LEFT JOIN app.giving_records g ON g.fund_id=f.id AND g.received_on BETWEEN $1 AND $2 AND g.payment_status IN ('recorded','pending_verification','verified','reversed') GROUP BY f.id ORDER BY sum(CASE WHEN g.reversal_of IS NULL THEN g.amount ELSE -g.amount END) DESC",[from,to]),
@@ -221,4 +229,31 @@ export async function bulkImportExpenses(rows:ExpenseImportRow[],actor:string){
    [actor,JSON.stringify({imported_count:rows.length,source:"csv",status:"submitted"})]);
   await c.query("COMMIT");return {count:rows.length};
  }catch(error){await c.query("ROLLBACK").catch(()=>undefined);throw error}finally{c.release()}
+}
+
+
+export async function listGivingPage(requestedPage = 1, requestedPageSize = 25) {
+ const count = await databasePool.query("SELECT count(*)::int AS total FROM app.giving_records");
+ const total = Number(count.rows[0]?.total ?? 0);
+ const pageSize = Math.max(1, Math.min(100, Math.floor(requestedPageSize) || 25));
+ const totalPages = Math.max(1, Math.ceil(total / pageSize));
+ const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
+ const result = await databasePool.query(
+  "SELECT g.id,g.giving_number,g.donor_name,g.amount::text,g.currency,g.payment_method,g.payment_status,g.payment_reference,g.received_on,g.created_at,f.name AS fund_name,concat_ws(' ',m.first_name,m.last_name) AS member_name,g.reversal_of,EXISTS(SELECT 1 FROM app.giving_records reversal WHERE reversal.reversal_of=g.id) AS has_reversal FROM app.giving_records g JOIN app.giving_funds f ON f.id=g.fund_id LEFT JOIN app.members m ON m.id=g.member_id ORDER BY g.received_on DESC,g.created_at DESC LIMIT $1 OFFSET $2",
+  [pageSize, (page - 1) * pageSize],
+ );
+ return { records: result.rows, total, page, pageSize, totalPages };
+}
+
+export async function listExpensesPage(requestedPage = 1, requestedPageSize = 25) {
+ const count = await databasePool.query("SELECT count(*)::int AS total FROM app.expenses");
+ const total = Number(count.rows[0]?.total ?? 0);
+ const pageSize = Math.max(1, Math.min(100, Math.floor(requestedPageSize) || 25));
+ const totalPages = Math.max(1, Math.ceil(total / pageSize));
+ const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
+ const result = await databasePool.query(
+  "SELECT e.id,e.expense_number,e.title,e.vendor_name,e.amount::text,e.currency,e.incurred_on,e.status,e.receipt_reference,e.payment_reference,e.receipt_url,e.created_at,c.name AS category_name,e.submitted_by AS submitted_by_id,e.approved_by AS approved_by_id,u.name AS submitted_by_name,au.name AS approved_by_name FROM app.expenses e JOIN app.expense_categories c ON c.id=e.category_id JOIN public.\"user\" u ON u.id=e.submitted_by LEFT JOIN public.\"user\" au ON au.id=e.approved_by ORDER BY e.incurred_on DESC,e.created_at DESC LIMIT $1 OFFSET $2",
+  [pageSize, (page - 1) * pageSize],
+ );
+ return { records: result.rows, total, page, pageSize, totalPages };
 }

@@ -2,18 +2,21 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
 import { getMemberLinkedToUser } from "@/modules/attendance/infrastructure/repository";
-import { listPrayerRequests } from "@/modules/care/infrastructure/repository";
+import { getMyPrayerRequestsPage } from "@/modules/care/infrastructure/repository";
 import MemberPrayerForm from "@/modules/care/presentation/MemberPrayerForm";
 
 export const runtime = "nodejs";
 
-export default async function MemberPrayerPage() {
+export default async function MemberPrayerPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const session = await requireSession();
   if (!(await hasPermission(session.user.id, "prayer_requests", ["create"]))) redirect("/member/profile");
-  const [member, requests] = await Promise.all([
+  const params = await searchParams;
+  const requestedPage = Math.max(1, Math.min(100000, Number.parseInt(params.page ?? "1", 10) || 1));
+  const [member, requestPage] = await Promise.all([
     getMemberLinkedToUser(session.user.id),
-    listPrayerRequests(session.user.id),
+    getMyPrayerRequestsPage(session.user.id, requestedPage),
   ]);
+  const requests = requestPage.items;
   const en = member?.preferred_locale === "en";
   const t = en ? {
     back: "Member dashboard", eyebrow: "PASTORAL CARE", title: "Prayer requests",
@@ -21,14 +24,14 @@ export default async function MemberPrayerPage() {
     yours: "Your requests", empty: "You have not submitted a prayer request yet.",
     ref: "Reference", pastoral: "Pastoral team only", leadership: "Church leadership",
     response: "Message from the pastoral team", submitted: "Submitted",
-    open: "Received", praying: "Being prayed for", answered: "Answered", closed: "Closed",
+    open: "Received", praying: "Being prayed for", answered: "Answered", closed: "Closed", previous: "Previous", next: "Next",
   } : {
     back: "Dashibodi ya mshirika", eyebrow: "HUDUMA YA KICHUNGAJI", title: "Maombi ya maombi",
     intro: "Shiriki hitaji lako la maombi na kanisa. Maombi yako yanaonekana kwako na wahudumu wa kichungaji walioidhinishwa pekee.",
     yours: "Maombi yako", empty: "Bado hujatuma ombi la maombi.",
     ref: "Namba ya kumbukumbu", pastoral: "Timu ya kichungaji pekee", leadership: "Uongozi wa kanisa",
     response: "Ujumbe kutoka kwa timu ya kichungaji", submitted: "Tarehe ya kutuma",
-    open: "Yamepokelewa", praying: "Yanaombewa", answered: "Yamejibiwa", closed: "Yamefungwa",
+    open: "Yamepokelewa", praying: "Yanaombewa", answered: "Yamejibiwa", closed: "Yamefungwa", previous: "Yaliyotangulia", next: "Yanayofuata",
   };
   const status = (value: string) => ({
     open: t.open, praying: t.praying, answered: t.answered, closed: t.closed,
@@ -72,6 +75,13 @@ export default async function MemberPrayerPage() {
             ))}
             {requests.length === 0 && <p className="text-sm text-[#899188]">{t.empty}</p>}
           </div>
+          {requestPage.totalPages > 1 && <nav aria-label={en ? "Prayer request pages" : "Kurasa za maombi"} className="mt-5 flex items-center justify-between border-t border-[#edf0ea] pt-4">
+            <span className="text-xs text-[#899188]">{requestPage.page} / {requestPage.totalPages} · {requestPage.total}</span>
+            <div className="flex gap-2">
+              {requestPage.page > 1 ? <Link rel="prev" href={"/member/prayer?page=" + (requestPage.page - 1)} className="border border-[#dfe4dc] px-3 py-2 text-xs font-semibold">{t.previous}</Link> : <span aria-disabled="true" className="border border-[#edf0ea] px-3 py-2 text-xs text-[#a0a79f]">{t.previous}</span>}
+              {requestPage.page < requestPage.totalPages ? <Link rel="next" href={"/member/prayer?page=" + (requestPage.page + 1)} className="border border-[#dfe4dc] px-3 py-2 text-xs font-semibold">{t.next}</Link> : <span aria-disabled="true" className="border border-[#edf0ea] px-3 py-2 text-xs text-[#a0a79f]">{t.next}</span>}
+            </div>
+          </nav>}
         </div>
       </div>
     </main>

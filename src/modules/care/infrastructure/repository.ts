@@ -1,6 +1,23 @@
 import {databasePool} from "@/lib/auth";
 export async function getLinkedCareMember(userId:string){const r=await databasePool.query("SELECT id,concat_ws(' ',first_name,middle_name,last_name) AS name,member_number FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1",[userId]);return r.rows[0]??null}
 export async function listPrayerRequests(userId?:string,confidentiality?:string){const r=await databasePool.query(`SELECT p.id,p.request_number,p.requester_name,p.subject,p.request_text,p.confidentiality,p.status,CASE WHEN $1::text IS NULL THEN p.response_notes ELSE NULL END AS response_notes,p.member_response,p.created_at,p.closed_at,p.member_id,p.submitted_by,CASE WHEN $1::text IS NULL THEN p.assigned_to ELSE NULL END AS assigned_to,CASE WHEN $1::text IS NULL THEN u.name ELSE NULL END AS assigned_name,concat_ws(' ',m.first_name,m.middle_name,m.last_name) AS member_name FROM app.prayer_requests p LEFT JOIN public."user" u ON u.id=p.assigned_to LEFT JOIN app.members m ON m.id=p.member_id WHERE ($1::text IS NULL OR p.submitted_by=$1) AND ($2::text IS NULL OR p.confidentiality=$2) ORDER BY CASE p.status WHEN 'open' THEN 0 WHEN 'praying' THEN 1 WHEN 'answered' THEN 2 ELSE 3 END,p.created_at DESC LIMIT 300`,[userId??null,confidentiality??null]);return r.rows}
+export async function getMyPrayerRequestsPage(userId:string,requestedPage=1,pageSize=25) {
+ const size=Math.min(100,Math.max(1,Math.floor(pageSize)||25));
+ const count=await databasePool.query("SELECT count(*)::int AS total FROM app.prayer_requests WHERE submitted_by=$1",[userId]);
+ const total=Number(count.rows[0]?.total??0);
+ const totalPages=Math.max(1,Math.ceil(total/size));
+ const page=Math.min(totalPages,Math.max(1,Math.floor(requestedPage)||1));
+ const result=await databasePool.query(
+  `SELECT id,request_number,subject,request_text,confidentiality,status,member_response,created_at
+   FROM app.prayer_requests
+   WHERE submitted_by=$1
+   ORDER BY created_at DESC,id DESC
+   LIMIT $2 OFFSET $3`,
+  [userId,size,(page-1)*size],
+ );
+ return {items:result.rows,total,page,totalPages};
+}
+
 export async function createPrayerRequest(input:{subject:string;requestText:string;confidentiality:string;requesterName?:string},userId:string){
  const c=await databasePool.connect();
  try{
@@ -79,3 +96,22 @@ export async function getMyDiscipleship(userId:string) {
  return r.rows;
 }
 export async function addDiscipleshipCheckIn(id:string,input:{sessionDate:string;progress:string;nextSteps:string},actor:string){const c=await databasePool.connect();try{await c.query('BEGIN');const enrollment=await c.query("SELECT id,status FROM app.discipleship_enrollments WHERE id=$1 FOR UPDATE",[id]);if(!enrollment.rowCount||!['active','paused'].includes(enrollment.rows[0].status))throw new Error('ENROLLMENT_NOT_ACTIVE');const r=await c.query("INSERT INTO app.discipleship_check_ins(enrollment_id,session_date,progress,next_steps,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id",[id,input.sessionDate,input.progress.trim(),input.nextSteps.trim()||null,actor]);await c.query("INSERT INTO app.audit_log(actor_user_id,action,resource,resource_id,metadata) VALUES($1,'discipleship.check_in_added','discipleship_enrollment',$2,$3::jsonb)",[actor,id,JSON.stringify({session_date:input.sessionDate,check_in_id:r.rows[0].id})]);await c.query('COMMIT');return r.rows[0];}catch(error){await c.query('ROLLBACK').catch(()=>undefined);throw error;}finally{c.release();}}
+export async function listPastoralCaseQueue(limit = 5) {
+  const r = await databasePool.query(`
+    SELECT id, case_number, case_type, priority, status,
+      to_char(due_date, 'YYYY-MM-DD') AS due_date
+    FROM app.pastoral_cases
+    WHERE status NOT IN ('resolved', 'closed')
+    ORDER BY
+      CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
+      CASE WHEN due_date IS NULL THEN 1 ELSE 0 END,
+      due_date ASC, created_at ASC
+    LIMIT $1
+  `, [limit]);
+  const count = await databasePool.query(`
+    SELECT count(*)::int AS total
+    FROM app.pastoral_cases
+    WHERE status NOT IN ('resolved', 'closed')
+  `);
+  return { total: count.rows[0]?.total ?? 0, items: r.rows };
+}

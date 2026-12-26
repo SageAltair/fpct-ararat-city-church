@@ -88,3 +88,26 @@ export async function updateSermon(id: string, values: Record<string, unknown>, 
     client.release();
   }
 }
+
+
+export async function listSermonsPage(requestedPage = 1, requestedPageSize = 24) {
+  const pageSize = Math.max(1, Math.min(100, Math.floor(requestedPageSize) || 24));
+  const counts = await databasePool.query(
+    "SELECT count(*)::int AS total, count(*) FILTER (WHERE status='published')::int AS published_total FROM app.sermons",
+  );
+  const total = Number(counts.rows[0]?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
+  const result = await databasePool.query(
+    "SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content, audio_url, video_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date, language, status, published_at, created_by, updated_by, created_at, updated_at, content_type FROM app.sermons ORDER BY sermon_date DESC, created_at DESC LIMIT $1 OFFSET $2",
+    [pageSize, (page - 1) * pageSize],
+  );
+  return {
+    sermons: result.rows,
+    total,
+    publishedTotal: Number(counts.rows[0]?.published_total ?? 0),
+    page,
+    pageSize,
+    totalPages,
+  };
+}

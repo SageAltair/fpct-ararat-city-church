@@ -47,7 +47,7 @@
 
 ### P0.4 Database hardening and migration parity
 
-**Status - BLOCKED (2026-12-24):** local read-only migration status now ignores Windows CRLF/LF differences, but two genuine historical checksum mismatches remain in migrations 0024 and 0037. The related database objects exist; exact applied SQL has not been recovered. Task 09 also found UPDATE granted to three append-only history tables through broad default privileges; migration 0041 and grant synchronization now revoke it, verified in an isolated local schema. Neither 0040 nor 0041 has been applied to the normal local database. Do not change the ledger or run pending migrations until 0024/0037 are reconciled. Staging still requires the complete backup/restore gate.
+**Status - BLOCKED (2026-12-24):** exact applied SQL for migration 0037 has now been recovered from a local release-safety snapshot and SHA-256 verified against its ledger row; the source is preserved under `docs/security/recovered-migrations/`. Migration 0024 remains the sole known historical source blocker: eight independent backups corroborate its ledger checksum and applied timestamp, but no exact SQL copy has been found. The read-only migration runner still stops at 0024. Task 09 also found UPDATE granted to three append-only history tables through broad default privileges; migration 0041 and grant synchronization now revoke it in an isolated local schema. Neither 0040 nor 0041 has been applied to the normal local database. Do not change the ledger or run pending migrations until 0024 is recovered or a separately reviewed forward-only reconciliation is approved. Staging still requires the complete backup/restore gate.
 - Re-read the current staging migration ledger and live schema with authorized read-only access; compare against every numbered migration and staging-only hardening record.
 - Separate local-only role migrations from staging-specific RLS/grants. Keep `fpct_staging_runtime`; never copy local role names blindly.
 - Reconfirm RLS, policies and least-privilege grants for all current tables, including newly added email/cron tables.
@@ -68,7 +68,7 @@
 
 ### P1.2 Public responsive/accessibility baseline
 
-**Status - IN PROGRESS (2026-12-24):** local Task 05 adds a public skip link/main-content target, keyboard-operable locale-aware navigation (Escape closes and restores focus), 44px+ controls, stronger visible focus, responsive nav collapse at 1100px, tablet/mobile grid reflow, text wrapping, readable public body copy, reduced-motion support and selected light/dark WCAG AA contrast checks. TypeScript, production build, changed-file ESLint and source-level responsive/locale/encoding tests PASS. Browser viewport checks cover the required sizes plus a 640px CSS viewport as a 200%-zoom-equivalent reflow check. Remaining: complete browser result, exhaustive contrast review, real 200% browser zoom and assistive-technology/manual review.
+**Status - IN PROGRESS (2026-12-24):** local Task 05 adds a public skip link/main-content target, keyboard-operable locale-aware navigation (Escape closes and restores focus), 44px+ controls, stronger visible focus, responsive nav collapse at 1100px, tablet/mobile grid reflow, text wrapping, readable public body copy, reduced-motion support and selected light/dark WCAG AA contrast checks. TypeScript, production build, changed-file ESLint and source-level responsive/locale/encoding tests PASS. Browser viewport checks cover the required sizes plus a 640px CSS viewport as a 200%-zoom-equivalent reflow check. Remaining: exhaustive contrast review, full manual keyboard/screen-reader and assistive-technology review, human Swahili review and staging verification.
 - Fix the verified 768px tablet overflow across all public pages; collapse navigation below 1100px.
 - Enforce body text 17â€“18px where practical and never below 14px; secondary text must remain legible.
 - Make controls at least 44px; add skip link, keyboard-operable menu, visible focus, semantic landmarks and 200% zoom support.
@@ -87,24 +87,25 @@
 
 ### P1.4 Privacy, consent and security controls
 
-**Status - IN PROGRESS (2026-12-24):** Task 07 moves Better Auth authentication counters to shared PostgreSQL storage in production code and adds migration 0040 plus runtime DML grants. Task 08 adds global baseline security headers and production-only HSTS. CSP remains deferred pending a complete external-origin and inline-script inventory. An isolated local PostgreSQL integration test passed across two independent Better Auth instances. The normal local migration ledger is BLOCKED by two unresolved historical checksum mismatches (0024 and 0037), so migration 0040 has not been applied. Task 15 now adds shared PostgreSQL abuse counters and bounded request bodies to registration eligibility, event registration, waitlist join and offer confirmation. Migration 0042 remains unapplied because local migration history is blocked by checksum mismatches 0024/0037; no staging or production changes.
+**Status - IN PROGRESS (2026-12-24):** Task 07 moves Better Auth authentication counters to shared PostgreSQL storage and adds migration 0040 plus runtime grants. Task 08 adds baseline security headers and production-only HSTS; CSP remains deferred pending origin/script inventory. Task 15 adds shared PostgreSQL abuse counters and bounded request bodies. Migrations 0040 and 0042 remain unapplied because the local migration runner is blocked at 0024. The exact applied 0037 source is now recovered and archived; 0024 remains unresolved. No staging or production changes.
 - Publish a reviewed privacy notice explaining purposes, access, retention, contact and data-subject rights. Obtain local legal review for Tanzania data protection requirements, sensitive religious/pastoral data and any registration obligations.
 - Define retention periods for member, visitor, pastoral, prayer, audit and analytics data; implement only after policy approval.
 - Add security headers: content security policy, frame protection, transport security and appropriate content/referrer policies; test compatibility.
-- Shared PostgreSQL rate limits now cover Better Auth sign-in/sign-up plus public eligibility, event registration, waitlist join and offer confirmation. Public contact/prayer submission endpoints remain intentionally absent; staff MFA, CSP, approved privacy/retention policy, bot-protection decision and staging verification remain.
+- Shared PostgreSQL rate limits now cover Better Auth sign-in/sign-up plus public eligibility, event registration, waitlist join and offer confirmation. Public contact/prayer submission endpoints remain intentionally absent. Local auth admin-surface hardening, data-retention inventory and security-header/CSP feasibility audits are complete. Staff MFA feasibility is confirmed with the installed Better Auth 1.7.30 TOTP plugin, but MFA remains deferred pending schema migration, role-aware enforcement and tested recovery design. A source inventory of all 104 API route handlers is complete; all 10 static-heuristic exceptions were manually classified, and local public API rate-limit integration tests pass. Migration 0024 still blocks safe migration execution. Approved privacy/retention policy, CSP nonce implementation, bot-protection decision and staging verification remain.
 - Add staff two-factor authentication for administrators, finance officers and pastors. Select email or authenticator after threat/recovery review; define recovery procedure.
-- Audit unused library admin endpoints (delete, set-password, impersonation); disable unneeded routes or require explicit permission and audit records.
+- **Complete:** audited Better Auth generic admin endpoints and disabled unused delete, set-password, impersonation, generic role/update and cross-user session operations; retained only invitation provisioning. See `docs/security/AUTH_ADMIN_ENDPOINT_AUDIT.md`.
 - **Done when:** abuse tests demonstrate throttling, staff MFA is enforced, security headers are verified on staging, consent/retention policy is documented, and sensitive-data access is least-privilege.
 
 ### P1.5 Role scope and separation of duties
 **Status - IN PROGRESS (2026-12-24):** Task 16 removes church-wide event write/roster permissions and generic attendance access from ministry leaders until event records can be scoped by ministry. Ministry leaders retain activity-based attendance only when they have an active leader/assistant assignment to that ministry. Pastoral case access is now restricted to pastor/super-admin. Migration 0043 adds database-level payer/submitter/approver separation with a preflight guard; isolated tests pass. Staging role checks and finance staffing approval remain outstanding.
 - Add a reviewed `ministry_id` relationship to church events before restoring ministry-leader event editing or roster exports.
-- Review prayer-request confidentiality separately; it is not the same permission as pastoral cases.
+- **Complete locally:** prayer-request confidentiality is now separate from pastoral cases; church admins see leadership-scoped requests only, pastors/super-admins retain authorized care access, and secretary/ministry-leader/member self-access is limited to own submissions. Bounded request bodies and private/no-store responses are enforced. See `docs/security/PRAYER_REQUEST_CONFIDENTIALITY_AUDIT.md`. Leadership policy approval and staging role checks remain.
 - Confirm at least three distinct authorized people can perform submitter, approver and payer steps. Obtain a written treasurer/leadership backup or delegation decision if staffing is insufficient. Do not weaken the three-person rule silently.
 - Add role-based regression coverage for every revised rule.
 - **Done when:** staging tests prove unauthorized cross-ministry and pastoral reads/edits/exports are denied, own-ministry attendance remains usable, and one expense completes end-to-end under the approved three-person policy.
 
 ### P1.6 Invitations and member account lifecycle
+**Status - IN PROGRESS (2026-12-25):** local source review confirms invitation links use the canonical HTTPS custom origin, the invite route serializes member/email association, refuses elevated-role or conflicting accounts, leaves email unverified until password setup, and records preparation/send/failure audit events. Safe local checks for public URL policy, 315 authorization assertions, shared auth rate limits and member audit policy PASS. The dedicated invitation workflow script is staging-mutating and sends a real password-setup email; it was deliberately not run. Staging custom-domain reachability, real delivery, password setup and first sign-in remain BLOCKED pending approved staging QA.
 - Configure a publicly reachable HTTPS custom domain for staging; Vercel preview aliases protected by SSO are not valid password-setup destinations.
 - Configure canonical auth URL and trusted origins for that domain.
 - Re-run invitation email receipt, set-password, first sign-in, email verification, password reset and role assignment using a synthetic account.
@@ -118,7 +119,7 @@
 - **Done when:** automated abuse attempts are rejected, permitted registration works, and role tests prove scope.
 
 ### P1.8 Finance, reports and communications
-**Status - IN PROGRESS (2026-12-24):** Local cron authentication, schedule mapping, idempotency, transaction-scoped concurrency locks and automation-run observability now pass. Hosted secrets, staging grants, actual scheduled runs, finance role sessions and email delivery remain blocked on staging/Vercel access.
+**Status - IN PROGRESS (2026-12-24):** Local cron and email safety tests pass. Resend webhook signature verification, event persistence, delivery tracking, hard-bounce/complaint suppression and RFC 8058 one-click unsubscribe are implemented locally and covered by unit plus isolated PostgreSQL temporary-table integration tests. Campaign sending remains default-off. Migration 0045 is pending because the local migration runner is blocked at 0024. Hosted Resend secrets, sender-domain verification, webhook registration, staging grants, actual scheduled runs, finance role sessions and controlled delivery evidence remain outstanding.
 - Verify giving reversal for finance officers under the approved compensating-entry model; preserve immutable financial history.
 - Verify expense submit/approve/pay and period close with real staging role sessions.
 - Verify report totals against source records, exports and month-close snapshots.
@@ -145,6 +146,9 @@
 - **Done when:** WCAG 2.2 AA checks pass and all key screens have consistent type, spacing, contrast and interaction patterns.
 
 ### P2.3 Data scale and page states
+
+**Status - IN PROGRESS (2026-12-25):** first low-risk page-state slice is implemented locally. Root and locale-segment 404 boundaries return HTTP 404 with a branded recovery page; route and global error boundaries provide safe retry/home actions without exposing exception details. The state styling uses shared public semantic tokens and supports light/dark themes. A focused contract test is part of the quality gate. Local TypeScript, targeted ESLint, production build (104 routes), and HTTP smoke tests for root, /sw and /en unknown paths PASS. Full P2.3 remains IN PROGRESS: server-side pagination/search/filtering, phone-friendly list layouts and standardized loading/empty/success/error states across data modules are not yet implemented.
+
 - Add server-side pagination, search and useful filters to members, visitors, giving, expenses and other capped/unpaged lists.
 - Ensure records beyond former caps (for example 250 visitors or 300 finance rows) remain reachable.
 - On phones, render tables as labelled rows with search and three useful filters.
@@ -184,9 +188,9 @@
 3. Continue P0.1 by auditing staging's database-backed media inventory once authenticated staging access and backup prerequisites are available, and collect rights evidence for the 10 quarantined files. Do not remove the Pages workflow until dynamic routes, database connectivity and staging services are proven on Vercel.
 4. Execute P0.3 framework patch.
 5. Reconfirm staging migration ledger, current deployment commit and recoverable backup; only then plan any staging DDL (P0.4).
-6. Finish P1.1 with human Swahili review and staging verification; then implement P1.2 responsive/accessibility fixes in small local-first slices.
-7. Implement P1.3 visitor journey and P1.4 privacy/security foundations.
-8. Resolve policy decisions and implement P1.5/P1.6/P1.7.
+6. P1.1 and P1.2 local implementation is now complete for automated checks: locale routing/copy alignment, 70 browser viewport checks and 10-route accessibility DOM checks pass. Remaining gates are human Swahili review, exhaustive contrast review, full manual keyboard/screen-reader and assistive-technology review and staging verification; native 200% zoom now passes on all 10 public routes.
+7. P1.3 has localized Visit/Contact routes and verified-config-only schedule/address behavior. Complete the visitor workflow only after P1.4 defines approved privacy, consent, retention and abuse-protection policy; do not expose anonymous pastoral/prayer APIs.
+8. P1.4 local auth hardening has removed unused generic Better Auth impersonation, deletion, direct password-setting and cross-user session permissions. The data-retention inventory is documented. Remaining P1.4 gates are church-approved privacy/retention policy, staff MFA provider/recovery decision, security-header/CSP origin inventory and staging authorization regression; do not automate sensitive-record deletion before policy approval.
 9. Finish P1.8 finance, reports, email and cron end-to-end workflows.
 10. Deliver P2 dashboard/design/data/monitoring work in small batches.
 11. Run one coordinated staging browser acceptance week across all critical church workflows, collect staff feedback, clean fixtures and issue a Release 1.0 decision.
@@ -221,14 +225,14 @@
 - Source contract test checks key interaction/semantic hooks and selected WCAG AA contrast pairs in both light and dark theme.
 - Browser acceptance uses real Chromium/Edge via DevTools Protocol across public routes and viewport widths 320, 375, 430, 640, 768, 1024, 1100, 1101 and 1280; 640 CSS px approximates a 1280px viewport at 200% zoom for reflow purposes.
 - `pnpm run lint:source` reports six existing Next.js anchor-navigation lint errors in unrelated admin pages. Targeted ESLint on changed files passes; unrelated admin code is left untouched.
-- P1.2 is not complete until browser acceptance, exhaustive contrast, actual browser zoom and assistive-technology review are signed off. Staging and production remain untouched.
+- P1.2 is not complete until browser acceptance, exhaustive contrast, manual assistive-technology review is signed off. Native 200% browser zoom has been verified on all 10 public routes. Staging and production remain untouched.
 
 
 ### Task 05 browser verification result
 
 - `pnpm run test:public-responsive:browser`: PASS, 70/70 route/viewport checks across the five public routes in light and dark themes. Tested widths: 320, 375, 430, 640, 768, 1024, 1100, 1101 and 1280 CSS px. No horizontal overflow. 640 CSS px is the reflow-equivalent of a 1280 CSS px desktop viewport at 200% zoom, not a substitute for manual browser zoom testing.
 - Keyboard behavior: menu opens, Escape closes it and returns focus to the toggle. Menu button 48x48, nav links 48px high, language controls 44x44. Skip link becomes visible on focus. At 1100px the menu toggle is shown; at 1101px desktop navigation is shown. PASS.
-- Local browser only. Staging and production remain untouched. P1.2 remains IN PROGRESS pending actual browser zoom, full WCAG contrast audit and assistive-technology review.
+- Local browser only. Staging and production remain untouched. P1.2 remains IN PROGRESS pending exhaustive WCAG contrast audit and manual assistive-technology review; native 200% browser zoom now passes on all 10 public routes.
 
 
 ## Evidence added 2026-12-24 - Task 06 visitor journey
@@ -306,7 +310,7 @@
 - The audit report had measured public pages at 843 px wide on a 768 px viewport. The current local branch no longer reproduces that issue: the browser acceptance test completed 70 viewport checks across Home, About, Ministries, Church Life and Resources in light/dark themes at 320, 375, 430, 640, 768, 1024, 1100, 1101 and 1280 px (applicable subsets per theme). Result: 70 checks, 0 failures.
 - Verified responsive menu open/close at 1100 px, desktop navigation at 1101 px, Escape-key close and focus return, 44 px menu/language targets, and visible skip link.
 - Improved the browser test to report the widest overflowing elements on failure and block `/api/engagement` requests during visual testing. The local `app.web_engagement_events` count remained 349 after the run, confirming no test analytics were written.
-- No CSS change was necessary for the previously reported public tablet overflow; it is already resolved in the current code. This does not certify admin tables/forms, 200% zoom, real-device behaviour or all keyboard flows. P1.2 remains IN PROGRESS for those remaining surfaces.
+- No CSS change was necessary for the previously reported public tablet overflow; it is already resolved in the current code. This does not certify admin tables/forms, admin 200% zoom, real-device behaviour or all keyboard flows. P1.2 remains IN PROGRESS for those remaining surfaces.
 - Local-only test. No staging, Vercel, Supabase or production resources were changed.
 
 
@@ -386,3 +390,506 @@
 - Automation observability test now verifies the actual local runtime role can insert and complete `app.automation_runs` inside a transaction, then rolls the transaction back and confirms no test row remains.
 - Implementation uses transaction-scoped advisory locks on a dedicated PostgreSQL client, held in an explicit transaction for the job duration. This supports transaction poolers; job duration and the one-connection-per-running-job pool cost must be monitored.
 - Cron auth/config/lock/observability/idempotency tests, TypeScript, targeted ESLint and production build PASS. No cron endpoint or scheduled job was invoked. Migration 0044 remains unapplied; staging and production remain untouched.
+
+
+## Evidence added 2026-12-24 - Task 18 email campaign safety
+
+- Campaign delivery is default-off. Both the API and admin workspace require `EMAIL_CAMPAIGNS_ENABLED=true` plus a configured provider. Drafts remain available. Do not enable until webhook tracking and one-click unsubscribe are implemented and staging-verified.
+- Campaign delivery now uses a transaction-scoped PostgreSQL advisory lock. SMTP uncertain retries require the new `email_campaigns.retry_uncertain` permission, assigned to `super_admin` only.
+- Recipients are rechecked immediately before provider invocation for active membership, current explicit consent, verified linked account and unchanged email. Ineligible recipients are recorded as skipped and excluded from provider attempt/failure counts.
+- SMTP 4xx/5xx rejection is distinguished from ambiguous 2xx/3xx or malformed responses. Campaign summaries distinguish sent, failed, skipped and uncertain.
+- Local role, campaign-policy and email database integration tests PASS. TypeScript, targeted ESLint and production build PASS. The live email test was not run.
+- Resend webhook signature/event tracking and one-click unsubscribe/List-Unsubscribe are still BLOCKED and must be completed before campaign sending is enabled. No email was sent; no staging or production resources changed. See `docs/security/EMAIL_CAMPAIGN_SAFETY_AUDIT.md`.
+
+
+## Task 18 latest local implementation - 2026-12-24
+
+- Resend webhook verification and event ingestion are implemented locally. Raw body is capped at 256 KiB; Svix signatures are verified against the exact body and a five-minute timestamp window; supported events are allowlisted and deduplicated by provider event ID.
+- Recipient event timestamps and an event ledger are defined in pending migration 0045. Campaign UI now distinguishes provider accepted, delivered, delayed, bounced, complained, opened and clicked outcomes.
+- One-click unsubscribe is implemented with a opaque authenticated member/email-bound token, confirmation GET, RFC 8058 POST action, audit entry and both List-Unsubscribe headers. Campaign enablement fails closed without unsubscribe configuration and, for Resend, webhook signing secret.
+- Permanent hard bounces and provider suppression due to previous bounces block the affected email address. Complaints and previous-complaint suppression revoke consent and are audited. Suppression is tied to the email address, not permanently to the member record.
+- PASS: webhook unit tests, unsubscribe tests, campaign retry/policy tests, 277 role assertions, TypeScript, targeted ESLint and diff check. A fresh production build is being re-run after final suppression changes.
+- INCOMPLETE: no database-backed webhook persistence/replay integration test or real Resend callback has run. Migration 0045 has not been applied. Local migration status remains blocked by checksum drift at 0024 and 0037. Staging Resend secrets, sender-domain verification, webhook registration, runtime grants and real delivery remain unverified.
+- Keep `EMAIL_CAMPAIGNS_ENABLED=false`. No email was sent; no migration, staging or production resource was changed.
+
+
+## Task 18 database verification follow-up - 2026-12-24
+
+- The Resend persistence transaction is now a shared function used by both the production webhook route and isolated PostgreSQL integration test.
+- Added `pnpm test:resend-webhook:db`; it exercises the real persistence function on connection-local `pg_temp` tables. It verifies idempotency, recipient isolation, bounce/suppression behavior, complaint consent revocation/audit, and atomic rollback after a forced audit failure.
+- The local runtime role has TEMP privilege but cannot create a database or persistent schema. `app.email_campaign_events` is absent pending migration 0045. The isolated test therefore leaves all persistent data and migration state untouched.
+- PASS: isolated DB persistence test, webhook unit test, unsubscribe test, campaign policy test, email consent DB test, 277 authorization assertions, migration checksum test, TypeScript, targeted ESLint, diff check and Next.js production build (104 routes).
+- Remaining gates: resolve historical checksum drift 0024/0037 before applying 0045; then verify actual `app`-schema grants, register the Resend webhook, verify sender domain and perform controlled staging delivery. Staging and production remain untouched; no email was sent.
+
+
+## Migration reconciliation follow-up - 2026-12-24
+
+- Recovered the exact originally applied `0037_engagement_analytics.sql` from the local release-safety snapshot. Its SHA-256 matches the live migration ledger byte-for-byte; the recovered file and timestamp are documented in `docs/security/MIGRATION_RECONCILIATION_0024_0037.md`.
+- `0024_financial_period_controls.sql` remains the sole known historical source blocker. Its applied checksum/timestamp are corroborated by eight backups, but exact SQL has not been recovered. Remote Git refs and targeted project/user-folder filename searches found no additional copy.
+- The live ledger query was read-only. No migration file, ledger row, schema, staging or production resource was changed. Migration runner remains blocked at 0024; forward-only reconciliation requires separate review before execution.
+
+
+## Historical migration checksum verification - 2026-12-24
+
+- Restored the exact applied 0037 SQL source recovered from the local release-safety snapshot. Added a narrowly scoped historical checksum verifier requiring both the known applied ledger hash and the independently verified canonical SQL hash. Changed SQL, unknown migration names and incorrect ledger hashes remain rejected; new migrations use canonical checksums.
+- PASS: migration checksum regression suite (including tamper rejection), TypeScript and targeted ESLint.
+- The read-only migration status check now reaches the remaining known blocker, 0024. Its original SQL is still unrecovered; its applied checksum/time are corroborated by eight backups. No migration or ledger changes were applied. Staging and production untouched.
+
+
+## 0024 source recovery outcome - 2026-12-24
+
+- Expanded search across 47 unreachable Git blobs, 2,595 project/workspace text files, VS Code history, Antigravity workspace history and local AI/editor session logs did not find the original applied 0024 SQL. Candidate temp/session artifacts were rejected because they contain only the current tracked SQL or ledger data.
+- Fresh read-only local catalog audit confirms the expected 0024 table, 13 columns, constraints, functions, enabled triggers, index, RLS policy and runtime grants. This proves current postconditions only, not historical source equivalence.
+- Proposal prepared at `docs/security/0024_FORWARD_ONLY_RECONCILIATION_PROPOSAL.md`. It requires explicit approval before any attestation implementation or migration execution. No 0024 allowlist, runner bypass, ledger edit or database mutation.
+- 0037 is now recovered and strictly verified. 0024 remains the sole migration-chain blocker. Staging and production untouched.
+
+
+## P1.1 locale follow-up - 2026-12-24
+
+- Resolved saved/default locale propagation across unprefixed public routes. The shared public chrome now updates `document.lang` and dispatches the resolved locale; visitor/contact content subscribes to it. This prevents the header being English while the visitor page remains Swahili.
+- Localized the remaining English-only hero/about/ministries labels on Swahili pages and corrected the `TAFakARI` typo. English footer tagline now follows English locale.
+- PASS: public locale, visitor journey, encoding and responsive contract tests; TypeScript; targeted ESLint; production build (104 routes); diff check.
+- P1.1 remains IN PROGRESS pending human Swahili review, manual browser/accessibility review and staging verification. No deployment or database changes.
+- Final accessibility-copy pass localized the public home link and church-logo/community image alternative text. The final post-change Next.js production build PASSed (104 routes).
+
+
+## P1.1 / P1.2 browser acceptance evidence - 2026-12-24
+
+- P1.1: footer logo alt text now follows the selected locale; header logo, footer logo and public home link have localized accessible names. Locale contract test, targeted ESLint and TypeScript PASS.
+- P1.2 browser matrix PASS: 70 viewport combinations across `/sw`, `/sw/about`, `/sw/ministries`, `/sw/church-life`, `/sw/resources`; light widths 320, 375, 430, 640, 768, 1024, 1100, 1101, 1280 and dark widths 320, 640, 768, 1024, 1280. Zero overflow/theme failures.
+- Added `pnpm test:public-accessibility:browser`; 10 primary routes across both locales PASS: one H1, banner/nav/main/footer landmarks, no unnamed visible links/buttons, no images missing alt and correct `<html lang>`.
+- Responsive contract test PASSes selected WCAG AA contrast token calculations, reduced-motion rules and touch-target/focus/skip-link source assertions. Browser matrix PASSes Escape close/focus restoration, 44px+ menu/language controls and skip-link visibility. Analytics event POSTs were blocked in browser tests.
+- 640 CSS-pixel viewport is zoom-equivalent reflow coverage only. Native 200% browser zoom now passes on all 10 public routes; full manual keyboard-only walkthrough, screen reader/manual assistive technology, exhaustive contrast review, human Swahili review and staging remain outstanding. P1.1/P1.2 stay IN PROGRESS.
+- No staging or production deployment, database change or email activity.
+- Final verification after footer-alt changes and browser-test integration: TypeScript PASS; Next.js 16.5.2 production build PASS with 104 routes; targeted ESLint and `git diff --check` PASS. `package.json` remains valid UTF-8 JSON without BOM. No temporary `.fpct-*` files remain.
+
+
+## P1.4 local auth admin-surface hardening - 2026-12-24
+
+- Audited Better Auth admin plugin routes and app usage. Only `auth.api.createUser` is used for invitation provisioning. Generic impersonation, user deletion, direct password setting, email/phone setting, generic user listing/get/update/ban/role-setting and cross-user session administration were unused.
+- Restricted `super_admin` and `church_admin` Better Auth plugin permissions to `user.create`; super_admin also has no generic plugin session permissions. Custom transactional role assignment, invitation audit trail and member self-session management remain in place.
+- PASS: 315 authorization assertions across eight roles, TypeScript, targeted ESLint and diff check. No database migration or account/session changes.
+- Detailed evidence: `docs/security/AUTH_ADMIN_ENDPOINT_AUDIT.md`. Staging auth regression and staff MFA remain outstanding; P1.4 remains IN PROGRESS.
+- Final production build after the P1.4 permission hardening: PASS, Next.js 16.5.2, 104 routes. `package.json` parses as valid UTF-8 JSON; no temporary `.fpct-*` files remain. Changes remain uncommitted and unpushed.
+
+
+## P1.4 data-retention inventory - 2026-12-24
+
+- Confirmed current automated retention: anonymous engagement events 180 days; shared public API abuse counters expire after 48 hours; waitlist offers expire after 24 hours as a state transition but attendee data remains; auth sessions have a 12-hour logical lifetime (physical expired-session row cleanup not verified).
+- No automatic purge found for member/visitor, prayer/pastoral, discipleship, attendance, finance, audit, campaign recipient/event, notification or media data. Archive/soft-delete/expiry is not erasure.
+- Created `docs/security/DATA_RETENTION_INVENTORY.md` with the data categories, observed behavior, policy decisions and safe rollout order. No deletion automation was added pending leadership and Tanzanian legal/accounting approval.
+- Read-only source/migration review; no database, staging or production changes. P1.4 remains IN PROGRESS.
+
+
+## P1.4 security-header/CSP feasibility - 2026-12-24
+
+- Confirmed current baseline headers and production-only HSTS are already applied globally and covered by `pnpm test:security-headers`.
+- Source scan found no app-authored scripts, HTML injection sinks, iframe or eval; external destinations are outbound WhatsApp/Maps links, Resend is server-side, and media is local. Strict CSP is blocked by missing per-request nonce propagation and widespread inline style attributes; CSS also uses a data-URI image.
+- Documented nonce, style strategy, report-only rollout and required staging test sequence in `docs/security/SECURITY_HEADERS_CSP_AUDIT.md`. No CSP or header policy was changed.
+- No staging or production changes. P1.4 remains IN PROGRESS.
+
+## P1.5 finance and authorization regression follow-up - 2026-12-25
+
+- Re-ran `pnpm test:authorization`: PASS, 315 assertions across eight roles. `git diff --check`: PASS.
+- `pnpm test:finance:periods`: PASS, seven local PostgreSQL integration checks. Closed-period cash giving/payment are blocked, compensating reversal preserves the original giving record, closed snapshots are immutable, and transaction rollback/cleanup leaves no test rows.
+- Source and regression review confirms three-person expense separation: submitter cannot approve, payer differs from submitter and approver, with matching database constraints in migration 0043. This is a technical guard, not evidence that the church currently has three available authorized people.
+- Migration 0043 was not applied; the migration runner remains blocked at unresolved historical migration 0024. No staging or production operations were performed. Leadership staffing approval and staging end-to-end expense verification remain BLOCKED.
+
+## P1.2 browser accessibility and responsive re-verification - 2026-12-25
+
+- Re-ran browser acceptance with the local dev server correctly started on port 3104. The first attempt was invalid because no server was listening; the corrected run is authoritative.
+- `pnpm test:public-accessibility:browser`: PASS, 10 Swahili/English public routes, zero failures for landmarks, H1, accessible names, image alt and document language.
+- `pnpm test:public-responsive:browser`: PASS, 70 viewport/theme checks, zero overflow/theme failures; Escape close and focus restoration, 44px touch targets, skip link and desktop navigation breakpoint all PASS. Analytics writes were blocked.
+- 640 CSS-pixel reflow proxy passed; separate native Edge 200% zoom verification now PASSes on all 10 public routes. Manual keyboard/screen-reader review remains INCOMPLETE. No staging or production changes.
+
+## P1.2 keyboard-only browser traversal - 2026-12-25
+
+- Added `pnpm test:public-keyboard:browser` using the existing authorized Edge CDP session and local optimized production server.
+- PASS: 230/230 visible focus stops across all 10 Swahili/English public routes; every stop has an accessible name and visible keyboard focus indicator; no focusable controls are skipped; skip link is the first stop.
+- PASS: mobile menu opened using Enter, navigated using Tab, closed using Escape and restored focus to its toggle.
+- Analytics POSTs were blocked. The development server's Next.js dev portal caused false positives in an initial exploratory run; the authoritative production-server run passed. No application defect was identified by that failed harness run.
+- Native 200% browser zoom now PASSes on all 10 public routes; exhaustive contrast review, manual keyboard/screen-reader review and staging remain INCOMPLETE. No staging or production changes.
+
+## P1.2 native browser 200% zoom acceptance - 2026-12-25
+
+- Verified actual Microsoft Edge page zoom at 200% in a dedicated temporary browser profile, using native browser keyboard shortcuts. The profile's pre-zoom devicePixelRatio was 1.5 and became 3.0 at 200%; CSS viewport was 514px (versus 1028px at baseline).
+- PASS: all 10 public routes (`/sw`, `/en` and their About, Ministries, Church Life and Resources pages) retained one H1, correct document language, collapsed mobile navigation and visible menu toggle.
+- PASS: root and body scroll widths equaled the available client width on all 10 routes; no horizontal page scrolling and no text range extended beyond the viewport.
+- Some decorative section backgrounds have contained internal scroll width from oversized pseudo-element artwork. This did not create page-level scrolling or clip any text; no CSS change was warranted.
+- Analytics POSTs were blocked. The temporary Edge profile, temporary audit scripts and local production server were removed/stopped after verification. No staging or production changes.
+- Native 200% browser zoom: PASS. P1.2 remains IN PROGRESS pending exhaustive contrast review, manual assistive-technology/screen-reader review, human Swahili review and staging acceptance.
+
+## P1.2 rendered contrast audit - 2026-12-25
+
+- Exploratory rendered scan covered 10 Swahili/English public routes at 1280px and 390px in light and dark themes (3,096 text samples). It surfaced 164 potential low-contrast pairs and 40 unresolved image/opacity backgrounds.
+- Candidate examples and method limitations are recorded in `docs/security/PUBLIC_CONTRAST_AUDIT.md`. The figures are not unique confirmed defects; nearest-solid-ancestor inference can misclassify photo overlays and layered sections.
+- Temporary CSS override experiment was reverted; no unverified contrast styling remains. Full rendered contrast review remains INCOMPLETE and requires candidate-by-candidate background verification, grouped token fixes and a rerun.
+- No staging or production changes.
+## P1.2 targeted rendered contrast follow-up - 2026-12-25
+
+- Corrected shared public header metadata, inactive language control, active navigation, dark-section kickers and direction-card body text, including explicit dark-theme overrides. Verified the scripture-section label on its actual light background and corrected the selector separately.
+- Added source contrast assertions and an Edge rendered-browser test. PASS: seven source-level color-pair assertions and 76 visible rendered samples across all 10 Swahili/English public routes in both themes.
+- Public locale contract, public responsive contract, TypeScript and Next.js 16.5.2 production build (104 routes) PASS.
+- This is targeted validation, not exhaustive conformance. Remaining P1.2 gates: 40 exploratory image/opacity cases require manual verification; full screen-reader/assistive-technology review, human Swahili sign-off and staging acceptance remain INCOMPLETE.
+- No staging or production changes.
+
+## P1.8 local cron and email regression re-verification - 2026-12-25
+
+- Re-ran the campaign delivery policy suite: PASS, including default-off campaign gate, transaction-pooler advisory lock, just-in-time consent check, bounded send options, privileged uncertain-outcome retry and summary classification.
+- Re-ran cron authentication/configuration/idempotency suites: PASS. All four schedules map to authenticated GET routes with distinct locks, grants and mandatory run tracking; bearer auth rejects weak/mismatched credentials and query/header bypasses.
+- Re-ran PostgreSQL advisory-lock integration: PASS across independent connections, distinct job locks, shared runtime/migration roles, commit/rollback, overlap response and lost-session cleanup. Simulated job/commit/rollback/pool failures were expected fault-injection cases.
+- Re-ran cron observability integration: PASS. Run start/completion failures are surfaced; temporary test transaction rolled back cleanly.
+- Re-ran unsubscribe and Resend webhook suites: PASS for opaque member/email-bound tokens, POST-only one-click unsubscribe, signature/replay/body validation, recipient binding, duplicate-event idempotency, permanent/transient bounce behavior, complaint suppression and atomic audit rollback. Webhook database tests used connection-local temporary tables only.
+- pnpm typecheck, targeted ESLint for touched cron/email/campaign implementation and test files, and git diff --check: PASS.
+- This is local code/integration evidence only. Migration 0045 and required runtime grants remain unapplied; hosted Resend credentials/domain/webhook, staging deployment/configuration and controlled delivery/scheduled-run verification remain BLOCKED. Campaign sending remains default-off. No staging or production access, DDL, email delivery, deployment, commit or push.
+
+
+## P2.4 first local quality-gate slice - 2026-12-25
+
+- Added `pnpm quality:ci`, backed by `scripts/run-quality-gate.mjs`, as the maintained cross-platform release command. It runs source ESLint, TypeScript, workflow contract, public locale/encoding/responsive/visitor/resource-rights contracts, media-rights policy, public API abuse/body-limit checks, cron auth/config/idempotency, unsubscribe, Resend webhook signature/schema, public contrast tokens, security-header policy, migration checksum, 315 authorization assertions, member/media audit policy and the optimized production build.
+- Added `.github/workflows/quality.yml` for pull requests, main pushes and manual dispatch, using pinned pnpm 12.10.0, Node 22, read-only repository permissions and CI-only placeholder auth/database configuration. It does not connect to a real database or send email.
+- Updated the existing GitHub Pages workflow so the same quality command must pass before its build/upload/deploy steps. A failed required check now stops that workflow before publication. The existing Pages deployment path was not removed or otherwise redesigned.
+- Expanded `test:workflow-toolchain` to verify both workflow triggers, pinned package-manager version, least-privilege quality permissions, package command registration, deployment gate ordering and exclusion of staging/import/live-email tasks.
+- Fixed six pre-existing source-lint errors in internal admin navigation by using Next.js `Link` for internal page navigation. Native anchors remain for authenticated CSV downloads and the lint exception is scoped to those export links.
+- Fixed a time-sensitive media-rights test fixture: the previously hard-coded 2026-12-25 future date became relative to the test clock, so the future-permission rejection remains correct after that date.
+- Verification: `pnpm quality:ci` PASS, 22 checks including full source lint, TypeScript, 20 focused contract/security/authorization tests and Next.js 16.5.2 production build generating all 104 routes. `test:workflow-toolchain` PASS confirms the deployment gate is ordered before the existing deployment build. `git diff --check` PASS.
+- Boundary: local execution is PASS; actual GitHub Actions execution is not yet observed because no push/PR was made. Browser E2E coverage for visitor/member/attendance/finance/publishing and operational monitoring/alerts remain INCOMPLETE. Database-dependent integration tests and all staging/live-email workflows are deliberately excluded from this no-secrets CI gate.
+- No staging or production systems, database migrations, real email delivery, deployment, commit or push were performed.
+
+
+### P2.1 local navigation foundation - 2026-12-25
+- Reorganized the permission-filtered admin navigation into Today (dashboard), People, Gatherings, Care, Publish, Money, Reports and Settings work areas. Ministries sit with People; attendance with Gatherings; pastoral care and member requests with Care; content and communication with Publish; automations with Settings.
+- Kept navigation visibility permission-driven and sequential to avoid exhausting bounded database session pools. Empty groups are hidden. No permissions were granted or broadened by the navigation refactor.
+- Restricted website engagement navigation, dashboard data loading and the analytics page itself to super administrators and church administrators. This removes website statistics from pastor/secretary/finance roles that only have general report access.
+- This is the navigation foundation only. The task-first role-specific dashboard, due-today queues and member-facing dashboard remain INCOMPLETE; event management remains inside Publishing Studio because the app has no separate gatherings/events route.
+
+
+- 2026-12-25 follow-up slice: added a permission-gated Today work panel backed by the existing due-visitor query. It shows up to five due/overdue visitor follow-ups with scheduled date and contact-consent status, linking to each visitor record and the full due queue. If the detailed query fails, the dashboard reports the queue as unavailable rather than showing a false zero. No new tables, migrations, permissions or writes.
+
+### P2.1 pastoral-care task queue slice - 2026-12-25
+- Added a dedicated read-only repository query for open pastoral cases. It returns a total count and at most five queue rows, ordered by priority and due date. The dashboard receives only case number, type, priority, status and due date; it does not load member names, case summaries, prayer text or pastoral notes.
+- Queue loading is gated by the existing `pastoral_care.read` permission. The permission is already limited to the pastor and super administrator roles; no role grants or access scope were broadened. Accounts without the permission never execute the query and receive no pastoral queue data.
+- Query failures render an explicit unavailable state, not a false zero. The full pastoral-care workspace remains the destination for authorized follow-up.
+- Local source/type/lint checks are recorded below. Database-backed queue behavior and role-by-role browser verification remain INCOMPLETE; no staging or production access was performed.
+
+### P2.1 secretary task queue slice - 2026-12-25
+- Added a dashboard queue for standard member service requests awaiting review. It returns request number, request type, status and submission date only. The query explicitly excludes `confidentiality='pastoral'`; no member identity, subject, details, decision notes or staff notes are loaded.
+- Added a read-only attendance queue for open sessions scheduled from the current Tanzania-local date onward. It returns session title/date/time and aggregate check-in count, with no attendee records or personal data.
+- Both queries execute only when the current account has the existing `service_requests.read` or `attendance.read` permission. Query failure is represented as unavailable, not as zero.
+- Local TypeScript, targeted lint and diff checks are required. Database integration and browser role verification remain pending. No schema/permission changes or staging/production activity.
+
+
+### P2.1 ministry-leader dashboard scope slice - 2026-12-25
+- The dashboard now passes the signed-in user ID into the existing ministry listing query for `ministry_leader` accounts. That query returns only active ministries where the user has an active leader or assistant-leader assignment linked to an active, non-deleted member record. Other roles retain the existing church-wide ministry overview according to their current permission.
+- Ministry leaders see a dedicated ?My assigned ministries? heading and only aggregate member/activity counts for those assigned ministries. The dashboard links to the existing ministry workspace, which applies the same assignment scope. No member personal records, new permissions, migrations or write operations were added.
+- This closes the dashboard data-scope gap for the ministry overview. Database-backed role tests and browser verification remain pending.
+
+
+### P2.1 finance-officer dashboard queue slice - 2026-12-25
+- Added a finance-officer-only dashboard work queue using aggregate counts from the existing expense ledger: submitted expenses awaiting independent approval and approved expenses awaiting payment.
+- The query excludes expenses submitted by the signed-in officer from both actionable counts, and excludes expenses already approved by that officer from the payment queue. It returns no donor, vendor, receipt, description or transaction-level details.
+- Existing `expenses.read` permission gates the query; no finance permissions or approval rules were changed. Existing maker-checker rules remain authoritative in the finance workflows.
+- Cash-period close/preparation remains in the finance workspace and was not duplicated on the dashboard. Database-backed tests and browser role QA remain pending.
+
+
+### P2.1 church-administrator operations overview - 2026-12-25
+- Added a super-admin/church-admin-only dashboard panel summarizing the latest recorded outcome for the four existing scheduled automations. It shows aggregate failed/partial/never-run counts and each job's sanitized status/timestamp, with a link to the existing automation workspace. It does not expose raw error text, automation result payloads, secrets, or configuration values.
+- The history query runs only for super administrators and church administrators who also hold the existing settings.read permission. Other roles do not receive the data or panel. No permission grants, new health-check framework, schema changes, or writes.
+- Query failure is distinct from a successful empty history. The panel reports history unavailable rather than interpreting missing data as healthy.
+- Local type/lint/diff verification is recorded after execution. Database-backed and browser role verification remain pending; no staging or production activity.
+
+
+### P2.1 role-specific publishing and member home overview - 2026-12-25
+- Added a media-editor-only publishing queue on the admin dashboard using the existing sermon repository and `sermons.read` permission. It shows draft/published totals and up to five recent draft titles, with a link to the existing publishing studio. No new permission grants or data mutation.
+- Added the next published gathering to the member home page, sourced from the existing public event listing and shown only when the user already has `events.read`. It excludes drafts and past events, and links to the member events area.
+- Local type/lint/diff verification is recorded after execution. Database-backed and browser role verification remain pending; no staging or production activity.
+
+### P2.2 semantic token foundation - 2026-12-25
+- Introduced shared semantic color tokens for page, surface, border, text, muted text, brand, brand-on-brand and accent, with matching light/dark values.
+- Rewired the admin shell's existing wm variables to those tokens. Existing light/dark color values are preserved; this is a foundation, not a visual redesign.
+- Added display/interface font-family tokens as an inventory seam only. No external font dependency or font substitution was introduced.
+- Scope deliberately excludes mass replacement of legacy hard-coded public/admin colors and CSS override cleanup. Those require page-by-page rendered verification to avoid regressions.
+- P2.1 local role dashboard implementation is delivered across pastor, secretary, ministry leader, finance officer, media editor and member views. P2.1 release acceptance remains INCOMPLETE pending coordinated database-backed role and browser usability verification.
+- No schema, permissions, data, staging, production, deployment, commit or push changes.
+### P2.2 admin semantic-token adoption - 2026-12-25
+- Migrated the admin sidebar/navigation, selected states, status surfaces, report/stat accents, links, progress indicators, form controls and table surfaces from repeated literal colors to the shared semantic tokens.
+- Removed the duplicate dark-theme admin shell/sidebar overrides after the base shell and semantic token values were confirmed to provide the same light/dark values. Kept component-specific contrast colors where they are intentional (for example white text on the dark sidebar).
+- Removed one duplicate submenu active-state rule; the later, more specific component rule remains authoritative.
+- Preserved existing rendered color values. No layout, content, permission, schema or data changes.
+- pnpm quality:ci and git diff --check are the required verification gates for this slice. Full rendered admin browser comparison remains INCOMPLETE.
+### P2.2 public website semantic-token adoption - 2026-12-25
+- Migrated shared public page, hero accent, pathway/resource cards, home callout, resource intro, public header navigation and footer surfaces to semantic FPCT public-role tokens.
+- Added explicit light/dark token values for public page/surface/border/text/muted/link/accent, header/nav, hero treatment, card shadows, editorial panels, identity/connect sections and language controls. Token values match the existing CSS literals to preserve the current palette.
+- Replaced duplicated dark-mode literals in the migrated public sections with semantic token references. Kept deliberate contrast literals for white text on dark hero/footer surfaces and translucent overlays.
+- No layout, typography sizing, copy, content, permission, schema or data changes. No dependencies added.
+- Local quality gate and diff checks are being run. Rendered visual comparison across desktop/mobile and light/dark remains INCOMPLETE until browser screenshots are reviewed.
+- No staging, production, deployment, commit or push activity.
+
+### P2.2 public website semantic-token adoption, continuation - 2026-12-25
+- Extend semantic tokens through the active homepage, visitor information and analytics-consent styles. Preserve distinct source color values with separate semantic roles; do not flatten near-matching colors.
+- Targeted responsive, contrast and token-reference checks pass. Full quality gate and browser acceptance remain the final checks; screenshot comparison remains incomplete.
+- No staging, production, deployment, commit or push activity.
+
+### P2.2 public website semantic-token migration - verification outcome, 2026-12-25
+- `pnpm quality:ci` PASS (22 checks; 104 Next.js routes). Public responsive/accessibility and contrast-token checks PASS. Token audit reports 126 declarations, 119 references, zero undefined tokens. Diff check PASS.
+- Browser responsive run: 70 combinations exercised; 15 dark-mode reload checks remain INCOMPLETE because the theme attribute was absent at measurement time. No root/body viewport overflow was reported in those cases. Screenshot comparison remains pending.
+- No staging, production, deployment, commit or push activity.
+- Final post-adjustment verification: `pnpm build` PASS (104 routes); public responsive and contrast contracts PASS; token reference audit PASS (126 declarations, 119 references, 0 undefined); `git diff --check` PASS.
+
+### P2.2 public website semantic-token migration - production browser acceptance, 2026-12-25
+- Local production browser keyboard traversal PASS: 10 Swahili/English routes, 230 focus stops, 0 failures; mobile menu focus and Escape behavior PASS.
+- Rendered contrast browser test PASS: 80 samples across 10 routes and light/dark themes meet WCAG AA.
+- Public accessibility browser test PASS: 10 routes; no unnamed links/buttons or missing image alt text.
+- Public responsive browser test PASS on local production server: 70 page/viewport combinations, 0 failures, dark-theme persistence after reload PASS.
+- Desktop/mobile light/dark screenshots reviewed. No obvious layout or palette regressions. No pixel-diff baseline was archived, so pixel-identical rendering is not claimed.
+- Dev-server keyboard test's 31 Next.js development portal false positives were not patched in app code; production build keyboard test passes.
+- No staging, production deployment, commit or push activity.
+- Follow-up homepage token slice: remaining on-brand text, border, caption, hover and approach-heading colors migrated to semantic roles. Token audit: 139 declarations, 134 references, zero undefined.
+- Final verification: `pnpm quality:ci` PASS (22 checks, optimized build, 104 routes); production browser responsive PASS (70/70), keyboard PASS (10 routes, 230 focus stops, 0 failures), rendered contrast PASS (80 samples, WCAG AA). Desktop/mobile light/dark screenshots recaptured; no visible palette/layout regression found.
+
+### P2.2 public semantic-token migration and visual acceptance - final local QA, 2026-12-25
+- Homepage public palette now uses semantic roles for on-brand text, captions, kickers, borders, hover surfaces and primary CTA surface/text. Values were preserved where the migration was intended to be visual-only; the dark-mode primary CTA explicitly retains its cream surface and dark-green text for readable contrast.
+- Mobile-only visual defects found during screenshot inspection were corrected: the analytics-consent copy no longer retains a 360px flex basis when stacked, the hero background layer now fills the full hero height, and its decorative photo caption is hidden on mobile to avoid colliding with the hero footer.
+- `pnpm quality:ci` PASS: 22 checks, lint, TypeScript, policy contracts and optimized Next.js production build; 104 routes generated.
+- Final `pnpm build` PASS after the last mobile hero adjustment. Final production browser suite PASS: 70 responsive viewport checks, zero failures; 230 keyboard focus stops across 10 Swahili/English routes, zero failures; mobile navigation opens/closes with Escape and restores trigger focus.
+- Final rendered contrast browser test PASS: 80 visible samples across 10 routes and both themes meet WCAG AA. Static token contrast test expanded to 10 foreground/background pairs, including the light/dark hero primary CTA, PASS.
+- Screenshot/DOM review: mobile hero art and hero have matching heights; decorative caption no longer overlaps hero copy/footer; consent panel is 187px at 390x844 rather than 448px; screenshot review completed for desktop and mobile light/dark. No pixel-diff baseline was archived, so pixel-identical rendering is not claimed.
+- Public accessibility browser check PASS across 10 Swahili/English routes: one H1 and expected landmarks per page; no unnamed links/buttons or missing image alt text.
+- No staging, production deployment, commit or push activity. Local test server is stopped after QA.
+
+## Evidence added 2026-12-25 - P2.3 first page-state slice
+
+- Implemented root and locale-segment 404 pages, route-level error recovery and global error fallback. Retry/home actions are explicit; internal exception details are not displayed.
+- Public state styles use the shared semantic token system and reflow to full-width actions on narrow screens.
+- Added the page-state contract to quality:ci. Full quality gate PASS (23 checks) before the final locale-segment fallback refinement; after that refinement, page-state contract, TypeScript, targeted ESLint, production build (104 routes) and diff check PASS.
+- Local production HTTP smoke PASS: root, /sw and /en unknown paths each returned 404 and the branded fallback. Current unknown /en fallback copy is Swahili; locale-specific not-found copy remains a small follow-up.
+- P2.3 remains IN PROGRESS. Pagination/search/filtering, phone list treatment and common loading/empty/success/failure patterns have not been implemented.
+- No staging or production changes, database/migration operations, deployment, commit or push.
+
+
+## P2.3 follow-up - visitor directory pagination (2026-12-25)
+
+- The admin visitor directory now reads a bounded 25-row server-side page rather than silently stopping at 250 records. Search, status and due filters are applied in SQL before count/page selection; Previous/Next links preserve filters.
+- Total matching records and global due-follow-up totals are counted separately, so the due KPI remains stable while paging. The existing API response shape remains unchanged for compatibility.
+- Added a focused source contract to the unified quality gate. Targeted visitor/page-state tests, TypeScript, ESLint and diff check PASS.
+- Remaining: database-backed multi-page verification with synthetic fixtures, mobile-friendly list rendering, and the same pagination treatment for other capped lists. No staging or production changes.
+
+
+## Verification update 2026-12-25
+
+- Full pnpm quality:ci now passes 24/24 checks after the visitor pagination contract was added; the optimized build covers 104 routes. The two P2.3 contracts are included in the gate.
+- No authenticated browser run or database-backed page-2 fixture verification was performed. Keep those checks pending rather than treating static tests as proof of live pagination.
+
+
+## P2.3 follow-up - media library pagination (2026-12-25)
+
+- Admin resource library now uses server-side pagination (24 per page) with a bounded repository query and bilingual Previous/Next navigation. Public resource KPI is counted across the full dataset, not the visible page.
+- Existing public/private media APIs continue using their previous listMedia() contract. No changes to authorization, storage, or schema.
+- Unified quality gate PASS: 25/25 checks, including the new media pagination contract and a 104-route production build. TypeScript and targeted ESLint PASS.
+- Pending: multi-page DB fixture and authenticated browser verification; mobile card/list review. No staging or production changes.
+
+
+## P2.3 follow-up - publications pagination (2026-12-25)
+
+- Admin publications now use server-side pagination (24 per page), with an independent `sermonPage` parameter and bilingual navigation. The published-content KPI counts the complete dataset.
+- The media and publications lists retain independent page state. Existing API list contracts are unchanged.
+- Full unified quality gate PASS: 26/26 checks, including page-state, visitor, media and publication pagination contracts plus a 104-route production build. TypeScript and targeted ESLint PASS.
+- Pending: authenticated browser verification and multi-page DB fixtures; mobile review of all list layouts. No staging or production changes.
+
+
+### Completed local implementation: finance ledger pagination (2026-12-25)
+- Giving and expense registers now use independent server-side pages with bounded SQL `LIMIT/OFFSET`, full record counts, 25-row default pages, and clamped page requests.
+- Navigation preserves the other register's page. Existing repository list functions and API/export contracts are not removed.
+- Quality gate: PASS, 26 checks. Database fixture and authenticated browser verification remain in the final verification batch.
+- Environment boundary: local source only; no staging or production access, migration, deployment, commit, or push.
+
+
+### Completed local implementation: attendance session pagination (2026-12-26)
+- Attendance session directory now uses server-side pagination, total counts, page clamping, and search-preserving bilingual navigation.
+- Existing attendance session expiry/audit behavior and legacy repository function remain intact.
+- Added pagination regression contract to `quality:ci`. Full quality gate: PASS, 27 checks; optimized Next.js build and 104 static pages passed.
+- Database fixture and authenticated browser verification remain in the final verification batch. No staging or production changes, migration, deployment, commit, or push.
+
+
+### P2.3 follow-up - member service request history pagination (2026-12-26)
+- Member request history now uses a dedicated server-side page query (25 records per page, bounded to 100), a total count, deterministic newest-first ordering, and clamped page numbers.
+- Both count and page queries are constrained by the authenticated submitter's user ID. Existing member session and `service_requests.create` permission gates remain in place; the member-facing query does not select staff-only notes, assignee identity, or staff workflow fields.
+- Added bilingual Previous/Next navigation and preserved the existing request-type query parameter. Existing unpaginated repository method remains available for the API contract.
+- Added a focused privacy/pagination source contract to `quality:ci`. Database fixture and authenticated member browser verification remain pending for the final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.4 follow-up - member attendance history pagination (2026-12-26)
+- Replaced the member attendance page's fixed latest-100 display with a dedicated server-side page query (25 rows per page, capped at 100), total count, stable newest-first ordering and page clamping.
+- Both count and page queries are restricted to the linked member ID and exclude cancelled sessions. The route retains its authenticated session and `attendance.read_own` permission checks.
+- The latest-attendance summary remains the actual latest record across all pages, not merely the first record on the currently viewed page. Added bilingual Previous/Next navigation.
+- Existing `getMemberAttendanceHistory` remains available; no API contract or schema changed. Added a focused source contract test to `quality:ci`.
+- Database fixtures and authenticated member browser verification remain pending for the final verification batch.
+- No migration, staging, production, deployment, commit or push activity.
+
+
+### P2.4 follow-up - member prayer request history pagination (2026-12-26)
+- Replaced the member prayer page's fixed latest-300 history query with a dedicated server-side page query (25 records per page, capped at 100), total count, deterministic newest-first ordering and page clamping.
+- Both count and page queries are constrained by the authenticated submitter's user ID. The member query selects only request details and member-visible responses; it excludes staff response notes, assignment identity and staff-only workflow fields.
+- The existing member session and prayer-request permission gate remain in place. Added bilingual Previous/Next navigation; the existing staff-facing prayer queue query remains unchanged.
+- Added a focused privacy/pagination source contract to quality:ci. Database fixtures and authenticated member browser verification remain pending for the final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.4 follow-up - member events and registration history pagination (2026-12-26)
+- Replaced the fixed latest-100 upcoming event list and latest-100 member registration history with independent database-backed pages (12 rows each), full matching totals, stable ordering and page clamping.
+- Upcoming-event count uses the same published/future/registration-required filters as the page query. Registration-history count and page query are both scoped to the linked member; the event list retains the existing active-member lookup, authenticated session and `events.register_own` permission gate.
+- The two page parameters are independent, and each navigation link preserves the other list's current page. Event registration, capacity, waitlist and confirmation workflows are unchanged.
+- Added a source contract to `quality:ci`. Database fixtures and authenticated browser verification remain pending for the final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.4 follow-up - member notification history pagination (2026-12-26)
+- Replaced the fixed latest-100 notification read with a dedicated database-backed page query (25 records per page, capped at 100), full count, stable newest-first ordering and page clamping.
+- All, unread and read filters are applied in SQL before pagination. Count and page queries are scoped to the authenticated recipient user ID; the unread badge count covers the full recipient dataset.
+- Member notification filters and Previous/Next navigation preserve the selected filter. Mark-read and mark-all actions retain the existing permission-checked API paths and update the visible list/count without requiring a manual reload.
+- Added a focused source contract to `quality:ci`. Full quality gate PASS: 32 checks, including TypeScript, lint, authorization/security contracts and optimized Next.js build (104/104 static pages). Database fixtures and authenticated member browser verification remain pending for the final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile member and visitor directories (2026-12-26)
+- Added compact mobile-first record cards to the admin member and visitor directories; desktop table layouts remain available from the `sm` breakpoint upward.
+- Mobile cards retain the existing profile links, record identifiers, status, contact details, visit/join dates, next follow-up and contact-consent warning. Existing search, filters, pagination, permissions and server-side data queries are unchanged.
+- Targeted ESLint, TypeScript and `git diff --check` passed. Full quality gate and responsive authenticated browser verification remain pending in the coordinated final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile attendance directory (2026-12-26)
+- Added a compact mobile card layout for attendance sessions with session title/reference, translated type, date, attendance count, status, and permission-aware register/import links. Existing desktop table remains at the `sm` breakpoint and above.
+- Existing server-side pagination, search, permission checks, export filters, and empty/unavailable states are unchanged.
+- Targeted ESLint, TypeScript and `git diff --check` passed across the attendance, member and visitor directory pages. Responsive authenticated browser verification and the full quality gate remain pending in the final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile attendance register (2026-12-26)
+- Added mobile attendee cards to the attendance session register, showing attendee name/type, reference and localized check-in timestamp. Desktop table remains available at the `sm` breakpoint and above.
+- Existing scoped attendance access, visitor-visibility permission, check-in workflow and empty state remain unchanged.
+- Targeted ESLint, TypeScript and `git diff --check` passed for the attendance directory, register and member/visitor directory changes; responsive authenticated browser verification remains pending.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - shared admin loading and error states (2026-12-26)
+- Added a shared admin-segment loading skeleton with bilingual status text and accessible busy/live-region semantics.
+- Added a bilingual admin error boundary with a retry action and a route back to the admin workspace. It does not expose exception messages, stack traces or internal identifiers.
+- Existing route-level not-found handling and module-specific empty/unavailable states remain unchanged.
+- Targeted ESLint, TypeScript, production build and browser recovery verification remain to be completed in the coordinated final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile event registration roster (2026-12-26)
+- Added mobile registration cards with attendee name, current status, available contact detail and the same permission-checked present/cancel actions. Desktop roster table remains available from the `sm` breakpoint upward.
+- Existing load-more pagination and update API workflow remain unchanged. Inline failures now use an accessible alert region.
+- Targeted ESLint, TypeScript, production build and responsive authenticated browser verification remain in the coordinated final verification batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile event waitlist (2026-12-26)
+- Added compact mobile waitlist cards showing attendee, queue position, status, contact, offer email delivery status and expiry, plus the existing permission-checked remove action. Desktop table remains available at the `sm` breakpoint and above.
+- Existing API calls, status rules, cancellation workflow and empty state are unchanged.
+- Targeted ESLint, TypeScript and `git diff --check` passed across the mobile directory/register/roster/waitlist and admin loading/error changes. Full quality gate and authenticated responsive browser verification remain pending after the latest waitlist edit.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile finance audit and member attendance history (2026-12-26)
+- Finance audit now renders compact mobile entries with translated action/resource, timestamp, actor, record reference and the same safe metadata summary; desktop table and filter/pagination behavior remain unchanged.
+- Member profile attendance history now renders mobile cards with service/event, venue, date, session reference and check-in time; desktop table remains available from the `sm` breakpoint upward.
+- Targeted ESLint, TypeScript and `git diff --check` passed for the finance audit, member-profile attendance, waitlist and mobile directory/register changes. Full quality gate after these latest edits and authenticated responsive browser verification remain pending.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile attendance report ranking (2026-12-26)
+- The most-frequent-member attendance ranking now uses compact mobile cards with member name, member number and attendance count. The desktop table and report calculations are unchanged.
+- Targeted ESLint, TypeScript and `git diff --check` passed for the attendance report, finance audit, member-profile attendance, waitlist and the previously updated mobile directory/register views. Full quality gate after these latest edits and authenticated responsive browser verification remain pending.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile audit history and giving ledger (2026-12-26)
+- General audit history now has mobile cards for action, resource, actor, timestamp, record reference and the existing safe metadata summary. Sensitive pastoral content remains excluded as before; desktop table and filters/pagination are unchanged.
+- Giving register now has mobile cards for reference/date, amount, donor, fund, payment method/status and the same permission-checked reversal workflow. Desktop table remains available at `sm` and above.
+- Targeted ESLint, TypeScript and `git diff --check` passed for the audit history and giving ledger mobile views. No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - mobile reports and finance trend (2026-12-26)
+- Church reports now render ministry activity and monthly delivery records as responsive mobile cards, retaining the desktop tables and the existing email masking/status information. Mobile empty states are preserved.
+- Leadership monthly-recipient management now renders mobile cards with recipient identity, active/paused status and the same pause/reactivate action; desktop table retained.
+- Finance monthly movement now renders monthly giving, paid expenses and net totals as mobile cards; desktop table retained.
+- Targeted ESLint, TypeScript and `git diff --check` passed for responsive audit, finance, church reports and monthly-recipient views. No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - dashboard member cards and responsive recipient form (2026-12-26)
+- Dashboard recent-member list now renders compact mobile cards with contact, membership state, member number, join date and the existing profile link; desktop table retained.
+- Monthly recipient form now uses an auto-fitting grid so fields do not force a fixed three-column layout on narrow screens.
+- Targeted ESLint, TypeScript and `git diff --check` passed across the responsive dashboard, audit, finance, reports, attendance, member, visitor, event roster and admin boundary changes. Full quality gate and authenticated responsive browser verification remain pending as the final batch.
+- No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 coordinated verification update (2026-12-26)
+- Full `pnpm quality:ci`: PASS, 33 checks completed after adding the admin responsive regression contract. Source lint and TypeScript passed; optimized Next.js production build compiled successfully and generated all 104 static pages.
+- Local public responsive browser suite: PASS, 70 viewport checks across Swahili public routes and light/dark themes; zero horizontal-overflow/theme failures. Mobile menu open/close, keyboard Escape, 44px targets, skip link and desktop navigation checks passed. Analytics write requests were blocked during the test.
+- Authenticated admin mobile/desktop browser verification remains BLOCKED: the local app had no admin session/database test fixture available. Staging and production were intentionally not accessed. Do not mark P2.3 fully browser-verified until an authorized local/staging test session is available.
+- The local development server was started only for the public browser suite and its port 3104 listener is no longer active. No migrations, staging, production, deployment, commit or push activity.
+
+
+### P2.4 admin responsive regression contract (2026-12-26)
+- Added `scripts/test-admin-responsive-views.mjs` and registered it as `test:admin-responsive-views` in `package.json` and `scripts/run-quality-gate.mjs`.
+- The contract checks 13 admin views for mobile card/list markup and retained desktop presentation, verifies responsive publication/resource card grids, and checks accessible admin loading/error boundary semantics.
+- Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full `pnpm quality:ci`: PASS, 33 checks completed; optimized Next.js build generated all 104 static pages. Existing media/publication studio already uses responsive card grids, so no duplicate mobile layout was added.
+- No database, migration, staging, production, deployment, commit or push activity.
+
+
+### P2.4 admin responsive regression contract - verification (2026-12-26)
+- `test:admin-responsive-views`: PASS. It verifies 13 admin mobile/desktop view pairs, responsive publishing/resource card grids, and accessible loading/error state semantics.
+- Full `pnpm quality:ci`: PASS, 33 checks; lint, TypeScript and optimized Next.js production build passed, with 104/104 static pages generated.
+- Authenticated admin browser verification remains BLOCKED pending an authorized local admin session/test database. Public responsive browser suite remains PASS (70 viewport/theme checks). No staging or production access.
+
+
+### P2.3 follow-up - locale-aware 404 copy (2026-12-26)
+- The locale-segment 404 fallback now detects the active `/en` or `/sw` route using the router's locale params and renders the matching heading, explanation and home link. The global/root fallback remains Swahili; the existing semantic layout and error boundaries are unchanged.
+- Extended `test:page-states` to assert both languages and their correct home destinations. Focused page-state contract, targeted ESLint, TypeScript, optimized Next.js build (104/104 static pages) and `git diff --check`: PASS.
+- Local production-browser verification: PASS. Direct unknown `/en/*` and `/sw/*` routes both returned HTTP 404; after hydration, the correct localized copy and matching `/en` or `/sw` home link rendered. Temporary test server and script were removed.
+- The full 33-check `pnpm quality:ci` passed immediately before the final locale-param refinement; the focused checks and production build were rerun after that refinement. No database, migration, staging, production, deployment, commit or push activity.
+
+
+### P2.3 follow-up - admin announcement history pagination (2026-12-26)
+- Replaced the communication workspace's administrator announcement-history 200-row ceiling with a dedicated database-backed page query: 25 rows by default, hard cap 100, full matching count, page clamping and deterministic newest-first ordering.
+- Added bilingual Previous/Next navigation and total/page indicators. Only users who already hold announcement-create access receive the full administrative history and page controls; read-only users retain the existing personalized announcement query. Existing `listAnnouncements()` and the authenticated API response contract remain unchanged.
+- Added `test:announcement-pagination` to package scripts and the unified quality gate. Focused contract, targeted ESLint, TypeScript and `git diff --check`: PASS. Full `pnpm quality:ci`: PASS, 34 checks, including optimized Next.js production build and 104/104 static pages.
+- Database multi-page fixture and authenticated browser verification remain pending for the coordinated final QA batch. No schema/migration, staging, production, deployment, commit or push activity.
+
+
+### P2.4 follow-up - ministry activity history pagination (2026-12-26)
+- Replaced the ministry detail activity history's fixed latest-100 query with a database-backed page of 20 records, a full per-ministry count, page clamping, and deterministic newest-first ordering.
+- Added bilingual Previous/Next navigation and retained the existing activity edit, attendance-register, and create workflows. The ministry read permission and ministry-leader scope checks remain in the server route.
+- Added `test:ministry-activity-pagination` to package scripts and the unified quality gate. Database fixture and authenticated browser verification remain pending for the coordinated final QA batch.
+- No schema/migration, staging, production, deployment, commit, or push activity.
+
+
+### P2.4 follow-up - admin service request queue pagination (2026-12-26)
+- Replaced the admin service request queue's fixed latest-300 read with database-backed pages of 25, bounded to 100, full filtered counts, page clamping, and deterministic priority/newest ordering.
+- Moved request search, status filtering, and request-type filtering into parameterized SQL. Filters persist across Previous/Next navigation. Queue summary counts remain scoped to the user's readable request set.
+- Preserved assigned-only visibility, pastoral confidentiality restrictions, review/assignment permissions, member notifications, and request status transitions.
+- Added `test:admin-service-request-pagination` to package scripts and the unified quality gate. Database fixture and authenticated browser verification remain pending for the coordinated final QA batch.
+- No schema/migration, staging, production, deployment, commit, or push activity.
+
+
+### P2.4 follow-up - audit and visitor pagination boundaries (2026-12-26)
+- Audit history continues to use filtered database pagination (50 rows per page). Requested page numbers are now clamped to the actual filtered page count, preventing empty out-of-range pages.
+- Visitor directory and follow-up queries now use visitor ID as a final deterministic sort key when follow-up, visit, and creation dates tie. Due-follow-up totals remain independently counted across the full active visitor set.
+- Added `test:audit-visitor-pagination-boundaries` to package scripts and the unified quality gate.
+- The super-admin orphaned-invitation review queue's former latest-100 cap has been replaced with 25-row database pagination. Database fixture and authenticated browser verification remain pending.
+- No schema/migration, staging, production, deployment, commit, or push activity.
+
+
+### P2.4 follow-up - orphaned invitation review pagination (2026-12-26)
+- Replaced the super-admin unlinked invitation review queue's fixed latest-100 read with database-backed pagination at 25 rows per page.
+- Added a full matching count, bounded page-number parsing and clamping, and deterministic newest-first ordering by `created_at DESC, id DESC`.
+- Added independent `orphanPage` navigation. Moving between review pages preserves the audit-history page and current audit filters; moving between audit pages preserves the current orphan-review page.
+- The queue remains visible only to `super_admin`. It remains review-only: no account deletion or cleanup action was introduced.
+- Expanded the audit/visitor pagination regression contract to cover count, bounded query, ordering, page clamping, and role gate.
+- Focused contract, ESLint, TypeScript, and `git diff --check` passed. Full quality gate passed (37/37), including the optimized Next.js build (104/104 static pages). Database fixtures and authenticated browser verification remain pending.
+- No schema/migration, staging, production, deployment, commit, or push activity.

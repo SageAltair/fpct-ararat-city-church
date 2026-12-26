@@ -1,23 +1,24 @@
 import Link from "next/link";
 import { requireSession, hasPermission } from "@/lib/auth/guards";
 import { databasePool } from "@/lib/auth";
-import {
-  listMyNotifications,
-} from "@/modules/communication/infrastructure/repository";
+import { getMyNotificationsPage } from "@/modules/communication/infrastructure/repository";
 import { getMyNotificationPreferences } from "@/modules/communication/infrastructure/notification-preferences";
 import NotificationList from "./NotificationList";
 import NotificationPreferences from "./NotificationPreferences";
 
 export const runtime = "nodejs";
 
-export default async function MemberNotificationsPage() {
+export default async function MemberNotificationsPage({ searchParams }: { searchParams: Promise<{ page?: string; filter?: string }> }) {
   const session = await requireSession();
+  const params = await searchParams;
+  const requestedPage = Math.max(1, Math.min(100000, Number.parseInt(params.page ?? "1", 10) || 1));
+  const requestedFilter = params.filter === "unread" || params.filter === "read" ? params.filter : "all";
   if (!(await hasPermission(session.user.id, "notifications", ["read_own"]))) {
     return <main className="p-10">Notifications are not available for this account.</main>;
   }
 
   const [notifications, member, preferences, canUpdatePreferences] = await Promise.all([
-    listMyNotifications(session.user.id),
+    getMyNotificationsPage(session.user.id, requestedPage, requestedFilter),
     databasePool.query("SELECT preferred_locale FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1", [session.user.id]),
     getMyNotificationPreferences(session.user.id),
     hasPermission(session.user.id, "notifications", ["update_own"]),
@@ -31,7 +32,7 @@ export default async function MemberNotificationsPage() {
         <p className="mt-7 text-[10px] font-bold uppercase tracking-[.2em] text-[#a18450]">FPCT ARARAT CITY CHURCH · SINGIDA</p>
         <h1 className="mt-2 font-serif text-4xl">{english ? "My notifications" : "Arifa zangu"}</h1>
         <p className="mt-2 text-sm text-[#667168]">{english ? "Church announcements and updates addressed to your account." : "Matangazo na taarifa za kanisa zilizotumwa kwenye akaunti yako."}</p>
-        <NotificationList initial={notifications} english={english} />
+        <NotificationList initial={notifications.items} english={english} filter={notifications.filter} page={notifications.page} totalPages={notifications.totalPages} total={notifications.total} unreadTotal={notifications.unreadTotal} canUpdate={canUpdatePreferences} />
         {canUpdatePreferences && <NotificationPreferences initial={preferences} english={english} />}
       </div>
     </main>

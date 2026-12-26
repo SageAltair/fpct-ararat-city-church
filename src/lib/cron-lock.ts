@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
 import type { Pool, PoolClient } from "pg";
 import { databasePool } from "@/lib/auth";
+import { tryAcquirePostgresTransactionLock } from "@/lib/postgres-lock";
 
 /** Must be called inside an open transaction. Transaction-scoped advisory locks
  * remain pinned to one backend when the runtime uses a transaction pooler. */
 export async function tryAcquireCronLock(client: Pick<PoolClient, "query">, jobName: string): Promise<boolean> {
   if (!/^[a-z][a-z0-9_]{2,63}$/.test(jobName)) throw new Error("Invalid cron job key.");
-  const result = await client.query<{ acquired: boolean }>(
-    "SELECT pg_try_advisory_xact_lock(hashtext('fpct-cron'), hashtext($1)) AS acquired",
-    [jobName],
-  );
-  return result.rows[0]?.acquired === true;
+  return tryAcquirePostgresTransactionLock(client, "fpct-cron", jobName);
 }
 
 /** Hold a transaction-scoped lock for the full job. COMMIT/ROLLBACK and

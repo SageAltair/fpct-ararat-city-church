@@ -91,8 +91,24 @@ export default function RegistrationRoster({
           )}
         </p>
       </div>
-      {error && <p className="mb-3 text-sm text-red-700">{error}</p>}
-      <div className="overflow-x-auto border border-[#e1e3dc] bg-white">
+      {error && <p role="alert" className="mb-3 border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      <div className="overflow-hidden border border-[#e1e3dc] bg-white">
+        <div className="divide-y divide-[#edf0ea] sm:hidden">
+          {rows.map((row) => (
+            <article key={row.id} className="space-y-3 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-semibold text-[#263b30]">{row.attendee_name}</p>
+                <span className="shrink-0 border border-[#dce5dc] bg-[#f2f6f1] px-2 py-1 text-[10px] font-semibold uppercase text-[#41634a]">{statusLabel(row.status)}</span>
+              </div>
+              <p className="break-all text-xs text-[#6c766e]">{row.phone_number || row.email || t("Haijatolewa", "Not supplied")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button disabled={busy === row.id || row.status !== "registered"} onClick={() => update(row.id, "attended")} className="min-h-10 border border-[#d8e2d8] px-3 py-2 text-xs disabled:opacity-40">{t("Amehudhuriwa", "Present")}</button>
+                <button disabled={busy === row.id || row.status !== "registered"} onClick={() => update(row.id, "cancelled")} className="min-h-10 border border-[#eadede] px-3 py-2 text-xs disabled:opacity-40">{t("Ghairi", "Cancel")}</button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-[#f1f2ec] text-[10px] uppercase tracking-widest text-[#6c766e]">
             <tr>
@@ -132,6 +148,7 @@ export default function RegistrationRoster({
             ))}
           </tbody>
         </table>
+        </div>
         {rows.length === 0 && (
           <p className="p-8 text-sm text-[#6c766e]">
             {t("Bado hakuna usajili.", "No registrations yet.")}

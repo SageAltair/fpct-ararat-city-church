@@ -75,7 +75,22 @@ export default async function MembersPage({ searchParams }: Props) {
           <div className="mt-6 overflow-hidden border border-[#e1e3dc] bg-white">
             <div className="flex items-center justify-between border-b border-[#e8eae4] px-5 py-4"><p className="text-xs font-bold uppercase tracking-[.15em] text-[#657168]"><AdminText sw="Orodha ya washirika" en="Member directory"/></p><span className="text-xs text-[#8b938b]">{firstRecord}–{lastRecord} / {totalMembers}</span></div>
             {members.length === 0 ? <div className="px-5 py-16 text-center"><p className="font-serif text-2xl text-[#294333]"><AdminText sw="Hakuna washirika waliopatikana" en="No members found"/></p><p className="mt-2 text-sm text-[#778078]"><AdminText sw="Jaribu utafutaji mwingine au sajili mshirika wa kwanza." en="Try another search or register the first member."/></p></div> : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="sm:hidden divide-y divide-[#edf0ea]">
+                {members.map((member) => <article key={member.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><Link href={"/admin/members/" + member.id} className="font-semibold text-[#244432] hover:underline">{member.first_name} {member.middle_name ? member.middle_name + " " : ""}{member.last_name}</Link><p className="mt-1 break-all text-xs text-[#929990]">{member.email ?? <AdminText sw="Hakuna barua pepe iliyorekodiwa" en="No email recorded"/>}</p></div>
+                    <span className="shrink-0 border border-[#dce5dc] bg-[#f2f6f1] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#41634a]">{statusLabel[member.membership_status] ? <AdminText sw={statusLabel[member.membership_status].sw} en={statusLabel[member.membership_status].en}/> : member.membership_status}</span>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-3 text-xs">
+                    <div><dt className="text-[#899188]"><AdminText sw="Nambari ya mshirika" en="Member number"/></dt><dd className="mt-1 break-all font-mono text-[#667168]">{member.member_number}</dd></div>
+                    <div><dt className="text-[#899188]"><AdminText sw="Simu" en="Phone"/></dt><dd className="mt-1 text-[#667168]">{member.phone_number ?? "—"}</dd></div>
+                    <div><dt className="text-[#899188]"><AdminText sw="Alijiunga" en="Joined"/></dt><dd className="mt-1 text-[#667168]">{member.membership_date ? <AdminDate value={member.membership_date} format="date"/> : "—"}</dd></div>
+                  </dl>
+                  <Link href={"/admin/members/" + member.id} className="inline-flex min-h-10 items-center text-xs font-semibold text-[#315b46] hover:underline"><AdminText sw="Tazama wasifu" en="View profile"/></Link>
+                </article>)}
+              </div>
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full min-w-[720px] text-left text-sm">
                   <thead className="bg-[#f8f8f4] text-[10px] uppercase tracking-[.13em] text-[#7b847c]"><tr><th className="px-5 py-4"><AdminText sw="Mshirika" en="Member"/></th><th className="px-5 py-4"><AdminText sw="Nambari ya mshirika" en="Member number"/></th><th className="px-5 py-4"><AdminText sw="Mawasiliano" en="Contact"/></th><th className="px-5 py-4"><AdminText sw="Hali" en="Status"/></th><th className="px-5 py-4"><AdminText sw="Alijiunga" en="Joined"/></th><th className="px-5 py-4"></th></tr></thead>
                   <tbody>{members.map((member) => <tr key={member.id} className="border-t border-[#edf0ea] hover:bg-[#fbfcf9]">
@@ -88,6 +103,7 @@ export default async function MembersPage({ searchParams }: Props) {
                   </tr>)}</tbody>
                 </table>
               </div>
+              </>
             )}
             {totalMembers > pageSize && (
               <nav aria-label="Member directory pagination" className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e8eae4] px-5 py-4">

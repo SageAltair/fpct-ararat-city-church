@@ -1,0 +1,47 @@
+# Security headers and CSP feasibility audit
+
+Date: 2026-12-24
+Status: local source inventory; no header policy changed.
+
+## Current response headers
+
+`next.config.ts` applies these headers to every route:
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- `X-Permitted-Cross-Domain-Policies: none`
+- `Strict-Transport-Security: max-age=31536000` only when `VERCEL_ENV=production`
+
+HSTS is intentionally absent in local, development and preview environments. `scripts/test-security-headers.ts` protects this behavior. There is currently no Content-Security-Policy header.
+
+## Source/origin inventory
+
+- No application-authored `<script>` tags, `dangerouslySetInnerHTML`, `eval`, `new Function`, iframe or `srcDoc` usage was found in `src` during this scan.
+- External public links navigate to WhatsApp (`wa.me`) and Google Maps. Church-configured website/social URLs are ordinary outbound anchors. They do not need to be added to `connect-src`, `script-src` or `img-src` solely because they are links.
+- Resend (`api.resend.com`) is called server-to-server by the email provider module. It is not a browser `connect-src` dependency.
+- Public media is served from the church's own `/api/public/media/...` routes; no external image CDN was found in the source scan.
+- CSS uses a data-URI SVG background for the decorative grain effect, so a future `img-src` policy must account for `data:` if that effect remains.
+- Multiple React `style` attributes are used, including dynamic chart/progress widths and inline layout styles. A strict `style-src` policy will require either a targeted `style-src-attr` exception or refactoring these attributes to classes/CSS variables.
+- Next.js hydration emits framework-managed scripts. A production CSP should use a per-request nonce propagated through the Next request/render path; a static `script-src 'self'` policy is not sufficient. No middleware/proxy nonce propagation exists in the current source tree.
+
+## Safe CSP implementation constraints
+
+Do not add a guessed static CSP. Before enabling it:
+
+1. Implement and test per-request nonce generation/propagation using the framework-supported request path.
+2. Keep `script-src` nonce-based; do not solve hydration by allowing `unsafe-inline` scripts. Keep `unsafe-eval` out of production.
+3. Decide whether dynamic `style` attributes are refactored or whether a narrowly scoped `style-src-attr 'unsafe-inline'` exception is accepted after review.
+4. If the decorative grain remains, allow `data:` only in `img-src`; do not broadly allow `data:` scripts.
+5. Start with report-only on a staging deployment, capture violations from public, admin, auth, media upload/download, unsubscribe and webhook-adjacent browser flows, then tighten and enforce.
+6. Test local development separately; development tooling may need a different policy from production.
+7. Preserve the current baseline headers and production-only HSTS behavior.
+
+Potential policy directives to evaluate (not a proposed final header): `default-src 'self'`, nonce-based `script-src`, `style-src 'self'` with the approved inline-style strategy, `img-src 'self' data: blob:`, `font-src 'self' data:`, `connect-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`. Add any other origin only when a captured browser violation and a verified application dependency justify it.
+
+## Verification
+
+- Existing `pnpm test:security-headers` asserts the baseline headers in local/preview/development, production-only HSTS and deliberate absence of an unreviewed CSP.
+- Source scan found no app-authored script/iframe/HTML injection sink. Inline styles and Next.js hydration are the concrete blockers to a strict CSP today.
+- No staging or production deployment, header change or database action was performed.

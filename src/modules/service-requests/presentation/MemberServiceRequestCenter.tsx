@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -9,7 +10,7 @@ type RequestItem = {
   decision_note: string | null; created_at: string; updated_at: string;
   reviewed_at: string | null; completed_at: string | null; cancelled_at: string | null;
 };
-type Props = { requests: RequestItem[]; language?: "sw" | "en"; initialRequestType?: string };
+type Props = { requests: RequestItem[]; totalRequests: number; currentPage: number; totalPages: number; language?: "sw" | "en"; initialRequestType?: string };
 
 const types: Record<string, [string, string]> = {
   baptism: ["Ubatizo", "Baptism"], child_dedication: ["Kuweka wakfu mtoto", "Child dedication"],
@@ -25,7 +26,7 @@ const tones: Record<string, string> = {
   completed: "bg-[#eaf2e9] text-[#42674a]", cancelled: "bg-[#f0f0ed] text-[#727970]",
 };
 
-export default function MemberServiceRequestCenter({ requests, language = "sw", initialRequestType }: Props) {
+export default function MemberServiceRequestCenter({ requests, totalRequests, currentPage, totalPages, language = "sw", initialRequestType }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -38,6 +39,7 @@ export default function MemberServiceRequestCenter({ requests, language = "sw", 
     approved: t("Imeidhinishwa", "Approved"), declined: t("Haijaidhinishwa", "Not approved"),
     completed: t("Imekamilika", "Completed"), cancelled: t("Imeghairiwa", "Cancelled"),
   };
+  const pageHref = (page: number) => "/member/requests?" + new URLSearchParams({ ...(initialRequestType ? { type: initialRequestType } : {}), page: String(page) }).toString();
   const date = (value: string | null) => {
     if (!value) return null;
     const normalized = value.length === 10 && value[4] === "-" ? value + "T12:00:00" : value;
@@ -63,7 +65,7 @@ export default function MemberServiceRequestCenter({ requests, language = "sw", 
       if (!response.ok) throw new Error(data.error || t("Ombi halikuweza kutumwa.", "The request could not be submitted."));
       form.reset();
       setMessage(t("Ombi lako limetumwa. Namba ya ufuatiliaji: ", "Your request was submitted. Tracking number: ") + data.request.request_number);
-      router.refresh();
+      router.push(pageHref(1));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("Ombi halikuweza kutumwa.", "The request could not be submitted."));
     } finally { setBusy(false); }
@@ -169,7 +171,7 @@ export default function MemberServiceRequestCenter({ requests, language = "sw", 
         <div className="flex items-end justify-between gap-3">
           <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#a18450]">{t("UFUATILIAJI", "TRACKING")}</p>
             <h2 className="mt-2 font-serif text-2xl">{t("Maombi yangu", "My requests")}</h2></div>
-          <span className="text-xs text-[#7b847c]">{requests.length} {t("jumla", "total")}</span>
+          <span className="text-xs text-[#7b847c]">{totalRequests} {t("jumla", "total")}</span>
         </div>
         <div className="mt-5 space-y-3">
           {requests.map(item => (
@@ -195,6 +197,11 @@ export default function MemberServiceRequestCenter({ requests, language = "sw", 
             <p className="font-serif text-xl">{t("Bado hujatuma ombi", "No requests submitted yet")}</p>
             <p className="mt-2 text-sm text-[#7b847c]">{t("Ombi lako la kwanza litaonekana hapa pamoja na hatua zake.", "Your first request and its progress will appear here.")}</p>
           </div>}
+          {totalPages > 1 && <nav aria-label={t("Kurasa za maombi", "Request pages")} className="flex items-center justify-between gap-3 rounded-xl border border-[#e1e3dc] bg-white px-4 py-3">
+            {currentPage > 1 ? <Link href={pageHref(currentPage - 1)} className="text-xs font-semibold text-[#405b46] underline underline-offset-4">{t("Zilizotangulia", "Previous")}</Link> : <span className="text-xs text-[#a0a69f]">{t("Zilizotangulia", "Previous")}</span>}
+            <span className="text-xs text-[#7b847c]">{t("Ukurasa", "Page")} {currentPage} / {totalPages}</span>
+            {currentPage < totalPages ? <Link href={pageHref(currentPage + 1)} className="text-xs font-semibold text-[#405b46] underline underline-offset-4">{t("Zinazofuata", "Next")}</Link> : <span className="text-xs text-[#a0a69f]">{t("Zinazofuata", "Next")}</span>}
+          </nav>}
         </div>
       </section>
     </div>

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ChartNoAxesCombined, ChevronDown, Church, ExternalLink, HandHeart, LayoutDashboard, LogOut, Menu, Search, Users } from "lucide-react";
+import { BookOpen, CalendarDays, ChartNoAxesCombined, ChevronDown, Church, CircleDollarSign, ExternalLink, HeartHandshake, LayoutDashboard, LogOut, Menu, Search, Settings, Users } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import ThemeToggle from "../ThemeToggle";
 import { AdminLanguageProvider, useAdminLanguage } from "./AdminLanguage";
@@ -13,9 +13,9 @@ type NavItem = { label: string; href: string };
 type NavGroup = { label: string; items: NavItem[] };
 type Props = { children: React.ReactNode; userName: string; role: string; groups: NavGroup[] };
 
-const groupIcons: Record<string, React.ElementType> = { People: Users, Ministry: HandHeart, "Church life": Church, Operations: ChartNoAxesCombined };
-const navSw: Record<string, string> = { Dashboard: "Dashibodi", People: "Watu", Members: "Washirika", Visitors: "Wageni", Ministry: "Huduma", Ministries: "Idara za huduma", Attendance: "Mahudhurio", "Pastoral care": "Malezi ya kichungaji", "Member requests": "Maombi ya washirika", "Church life": "Maisha ya kanisa", "Publishing studio": "Studio ya machapisho", Communication: "Mawasiliano", Operations: "Uendeshaji", Finance: "Fedha", "Reports & analytics": "Ripoti na takwimu", "Engagement analytics": "Takwimu za matumizi ya tovuti", "Church settings": "Mipangilio ya kanisa", Automations: "Uendeshaji otomatiki", Workspace: "Eneo la kazi" };
-const navEn: Record<string, string> = { Dashboard: "Dashboard", People: "People", Members: "Members", Visitors: "Visitors", Ministry: "Ministry", Ministries: "Ministries", Attendance: "Attendance", "Pastoral care": "Pastoral care", "Member requests": "Member requests", "Church life": "Church life", "Publishing studio": "Publishing studio", Communication: "Communication", Operations: "Operations", Finance: "Finance", "Reports & analytics": "Reports & analytics", "Engagement analytics": "Website engagement", "Church settings": "Church settings", Automations: "Automations", Workspace: "Workspace" };
+const groupIcons: Record<string, React.ElementType> = { People: Users, Gatherings: CalendarDays, Care: HeartHandshake, Publish: BookOpen, Money: CircleDollarSign, Reports: ChartNoAxesCombined, Settings: Settings };
+const navSw: Record<string, string> = { Dashboard: "Dashibodi", Today: "Leo", People: "Watu", Members: "Washirika", Visitors: "Wageni", Ministries: "Huduma", Gatherings: "Mikutano", Attendance: "Mahudhurio", Care: "Malezi", "Pastoral care": "Malezi ya kichungaji", "Member requests": "Maombi ya washirika", Publish: "Machapisho", "Publishing studio": "Studio ya machapisho", Communication: "Mawasiliano", Money: "Fedha", Finance: "Usimamizi wa fedha", Reports: "Ripoti", "Reports & analytics": "Ripoti na takwimu", "Engagement analytics": "Takwimu za tovuti", Settings: "Mipangilio", "Church settings": "Mipangilio ya kanisa", Automations: "Uendeshaji otomatiki", Workspace: "Eneo la kazi" };
+const navEn: Record<string, string> = { Dashboard: "Dashboard", Today: "Today", People: "People", Members: "Members", Visitors: "Visitors", Ministries: "Ministries", Gatherings: "Gatherings", Attendance: "Attendance", Care: "Care", "Pastoral care": "Pastoral care", "Member requests": "Member requests", Publish: "Publish", "Publishing studio": "Publishing studio", Communication: "Communication", Money: "Money", Finance: "Finance", Reports: "Reports", "Reports & analytics": "Reports & analytics", "Engagement analytics": "Website engagement", Settings: "Settings", "Church settings": "Church settings", Automations: "Automations", Workspace: "Workspace" };
 const roleSw: Record<string, string> = { super_admin: "Msimamizi mkuu", church_admin: "Msimamizi wa kanisa", pastor: "Mchungaji", ministry_leader: "Kiongozi wa huduma", finance_officer: "Afisa fedha", media_editor: "Mhariri wa maudhui", member: "Mshirika" };
 const roleEn: Record<string, string> = { super_admin: "Super administrator", church_admin: "Church administrator", pastor: "Pastor", ministry_leader: "Ministry leader", finance_officer: "Finance officer", media_editor: "Media editor", member: "Member" };
 
@@ -41,7 +41,7 @@ function AdminShellContent({ children, userName, role, groups }: Props) {
       <Link href="/" className="wm-brand" onClick={() => setMobileOpen(false)}><Image src="/assets/brand/fpct-logo.jpg" alt="FPCT" width={40} height={40}/><span><strong>FPCT ARARAT</strong><small>CITY CHURCH · SINGIDA</small></span></Link>
       <div className="wm-side-label">{t("USIMAMIZI WA KANISA", "CHURCH WORKSPACE")}</div>
       <nav className="wm-nav" aria-label={t("Urambazaji wa mfumo", "Workspace navigation")}>
-        <Link href="/admin" onClick={() => setMobileOpen(false)} className={pathname === "/admin" ? "wm-nav-link active" : "wm-nav-link"}><span className="wm-nav-icon"><LayoutDashboard size={17}/></span><span>{t("Dashibodi", "Dashboard")}</span></Link>
+        <Link href="/admin" onClick={() => setMobileOpen(false)} className={pathname === "/admin" ? "wm-nav-link active" : "wm-nav-link"}><span className="wm-nav-icon"><LayoutDashboard size={17}/></span><span>{t("Leo", "Today")}</span></Link>
         {filtered.map(group => {
           const Icon = groupIcons[group.label] ?? Church;
           const expanded = query.length > 0 || (expandedGroup === null ? activeGroup === group.label : expandedGroup === group.label);

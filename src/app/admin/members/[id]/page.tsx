@@ -176,7 +176,21 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
                 <AdminText sw="Bado hakuna mahudhurio yaliyorekodiwa kwa mshirika huyu." en="No attendance has been recorded for this member yet." />
               </p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="divide-y divide-[#edf0ea] sm:hidden">
+                {attendanceHistory.map((row) => (
+                  <article key={row.id} className="space-y-2 p-4">
+                    <p className="font-semibold text-[#263b30]">{row.title}</p>
+                    <p className="text-xs text-[#6c766e]">{row.venue}</p>
+                    <dl className="grid grid-cols-2 gap-3 text-xs">
+                      <div><dt className="text-[#899188]"><AdminText sw="Tarehe" en="Date"/></dt><dd className="mt-1 text-[#667168]">{row.session_date}</dd></div>
+                      <div><dt className="text-[#899188]"><AdminText sw="Kipindi" en="Session"/></dt><dd className="mt-1 break-all font-mono text-[#667168]">{row.session_number}</dd></div>
+                      <div className="col-span-2"><dt className="text-[#899188]"><AdminText sw="Uthibitisho wa mahudhurio" en="Check-in"/></dt><dd className="mt-1 text-[#667168]"><AdminDate value={row.checked_in_at} format="time" /></dd></div>
+                    </dl>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[520px] text-left text-sm">
                   <thead className="bg-[#f8f8f4] text-[10px] uppercase tracking-[.13em] text-[#7b847c]">
                     <tr>
@@ -198,6 +212,7 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </section>
         )}

@@ -1,4 +1,4 @@
-# FPCT Ararat City Church: implementation status
+﻿# FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
 Branch inspected: staging/task-18-email-campaign-audit
@@ -49,7 +49,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Release blockers / evidence still required
 
 - The connected Vercel project reports a READY latest deployment, but it is not marked live and has no production target. Its only assigned domains are Vercel preview aliases; SSO protection is enabled for all deployments except custom domains. No custom domain is attached, so password setup and verification links cannot yet be made publicly reachable. The deployed commit remains unverified. This inventory did not deploy anything.
-- Staging migration reconciliation remains blocked by confirmed schema drift: the last inspected Supabase management ledger contained application migrations 0001–0020, 0028, 0033 and 0034, plus four staging-specific records, but omitted 0022–0027 and 0029–0032. Local migrations 0035–0039 have since been added and are not evidenced as applied to staging. Live inspection previously confirmed missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
+- Staging migration reconciliation remains blocked by confirmed schema drift: the last inspected Supabase management ledger contained application migrations 0001â€“0020, 0028, 0033 and 0034, plus four staging-specific records, but omitted 0022â€“0027 and 0029â€“0032. Local migrations 0035â€“0039 have since been added and are not evidenced as applied to staging. Live inspection previously confirmed missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
 - Complete authenticated browser workflows must be verified against that current staging build, rather than inferred from old route smoke tests or source assertions.
 - Actual email delivery, cron execution, finance receipt upload/download, event waitlist notifications and report delivery need current staging evidence.
 - Database backup and restore need a recent, documented restore drill. The connected Supabase tools cannot list/download backups; inspect the staging project at Dashboard -> Database -> Backups. A schema-only snapshot is not a data backup, and a backup file existing is not equivalent to a successful restore.
@@ -844,4 +844,11 @@ The plan now tracks:
 - Member service-request submission and staff status/assignment updates now use the shared bounded JSON reader with a 16 KiB ceiling. Oversized bodies return HTTP 413; malformed, empty and non-object bodies are rejected before request validation or repository operations.
 - Existing authentication, create/cancel/review/assignment permissions, own-request cancellation rules, note limits, active-member requirement, status-transition checks and pastoral visibility restrictions are unchanged.
 - Extended `test:public-api-body-limit` to cover both service-request mutation endpoints. Focused regression test, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate not rerun for this isolated endpoint pair; most recent full gate passed 38/38 before these follow-up changes.
+- No schema/migration, database fixture, staging, production or deployment activity.
+
+
+### P2.4 follow-up - member password and session mutation body limits (2026-12-26)
+- Self-service password changes and session revocation now use the shared bounded JSON reader with an 8 KiB ceiling. Oversized, malformed or unreadable payloads are rejected before invoking Better Auth operations.
+- Existing own-profile permission, password length/current-password checks, other-session revocation behavior, current-session protection and audit logging remain unchanged.
+- Extended `test:public-api-body-limit` to cover both member security endpoints. Focused regression test, ESLint, TypeScript and `git diff --check`: PASS.
 - No schema/migration, database fixture, staging, production or deployment activity.

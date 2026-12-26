@@ -62,7 +62,13 @@ async function main() {
     assert.doesNotMatch(source, /await\s+r\.json\(\)/, `${routePath} must not parse unbounded JSON`);
   }
 
-  console.log("PASS bounded JSON parsing: parser edge cases and pastoral-care, discipleship and service-request mutation endpoints");
+  for (const routePath of ["src/app/api/members/me/password/route.ts", "src/app/api/members/me/sessions/route.ts"]) {
+    const source = readFileSync(routePath, "utf8");
+    assert.match(source, /readBoundedJson\(request, 8192\)/, `${routePath} must use an 8 KiB body limit`);
+    assert.doesNotMatch(source, /await\s+request\.json\(\)/, `${routePath} must not parse unbounded JSON`);
+  }
+
+  console.log("PASS bounded JSON parsing: parser edge cases and pastoral-care, discipleship, service-request and member security mutation endpoints");
 }
 
 void main().catch((error) => { console.error(error); process.exitCode = 1; });

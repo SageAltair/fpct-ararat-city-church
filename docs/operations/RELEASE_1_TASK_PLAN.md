@@ -1,4 +1,4 @@
-# FPCT Ararat City Church â€” Release 1.0 implementation task plan
+﻿# FPCT Ararat City Church Ã¢â‚¬â€ Release 1.0 implementation task plan
 
 **Planning basis:** *FPCT Ararat City Church platform audit*, 2026-12-24 (15 pages).
 **Scope:** one FPCT Ararat City Church installation; local and staging implementation only. Production remains explicitly out of scope until a separate release approval.
@@ -21,7 +21,7 @@
 - **Email/cron hardening:** isolated and pushed as commit 85eb8af on staging/email-cron-hardening. Local typecheck, lint, focused email/webhook/cron/waitlist tests and production build PASS. Its Vercel preview build is BLOCKED because that branch has no branch-scoped DATABASE_URL or BETTER_AUTH_SECRET; the existing 18 staging variables are scoped to the Task 03 branch. Resend API/webhook credentials are not configured. No migrations were applied. Production untouched.
 - **Staging database:** the operational notes record a 2026-12-23 schema reconciliation and a restorable application-scope backup with isolated restore validation. The audit report says staging is out of step. Reconfirm the live ledger, deployed commit and backup freshness before any further DDL. Do not assume either note supersedes live evidence.
 
-## P0 â€” release safety and legal blockers
+## P0 Ã¢â‚¬â€ release safety and legal blockers
 
 ### P0.1 Remove unlicensed public publications
 
@@ -55,14 +55,14 @@
 - **Hard gate:** no staging DDL until a fresh, complete, data-inclusive staging backup/PITR point is confirmed and a restore into an isolated database is verified. A schema-only or RLS-truncated dump is not sufficient.
 - **Done when:** ledger and live schema reconcile, policies/grants are verified, backup restore drill is recorded, and a fresh staging-only release check passes. Production is not part of this task.
 
-## P1 â€” required for Release 1.0
+## P1 Ã¢â‚¬â€ required for Release 1.0
 
 ### P1.1 Public language routing and encoding
 
 **Status - IN PROGRESS (2026-12-24):** Task 04 now provides stable `/sw` and `/en` routes for the public navigation pages, locale-aware public links and language switching, first-party locale persistence, and locale-prefixed login/register/password-setup entry points. Existing unprefixed URLs remain available. Local route smoke checks, rendered-language checks, targeted ESLint, TypeScript, Next.js production build and encoding scan PASS. Remaining: complete language-copy alignment, human Swahili review and staging verification.
 - Introduce one shared locale source and stable public routes: `/sw` as default and `/en` for English.
 - Preserve locale through navigation, reload, sign-in entry and internal links; do not mix Swahili and English in one content block.
-- Re-save affected files as UTF-8 and remove all mojibake such as `Ã‚Â©` and `Ã‚Â·`.
+- Re-save affected files as UTF-8 and remove all mojibake such as `Ãƒâ€šÃ‚Â©` and `Ãƒâ€šÃ‚Â·`.
 - Keep the complete Swahili and English versions aligned.
 - **Done when:** locale survives navigation and reload on every public route; automated scan finds no known mojibake; human Swahili review is signed off.
 
@@ -70,7 +70,7 @@
 
 **Status - IN PROGRESS (2026-12-24):** local Task 05 adds a public skip link/main-content target, keyboard-operable locale-aware navigation (Escape closes and restores focus), 44px+ controls, stronger visible focus, responsive nav collapse at 1100px, tablet/mobile grid reflow, text wrapping, readable public body copy, reduced-motion support and selected light/dark WCAG AA contrast checks. TypeScript, production build, changed-file ESLint and source-level responsive/locale/encoding tests PASS. Browser viewport checks cover the required sizes plus a 640px CSS viewport as a 200%-zoom-equivalent reflow check. Remaining: exhaustive contrast review, full manual keyboard/screen-reader and assistive-technology review, human Swahili review and staging verification.
 - Fix the verified 768px tablet overflow across all public pages; collapse navigation below 1100px.
-- Enforce body text 17â€“18px where practical and never below 14px; secondary text must remain legible.
+- Enforce body text 17Ã¢â‚¬â€œ18px where practical and never below 14px; secondary text must remain legible.
 - Make controls at least 44px; add skip link, keyboard-operable menu, visible focus, semantic landmarks and 200% zoom support.
 - Meet WCAG 2.2 AA contrast and interaction expectations.
 - **Done when:** no horizontal overflow at 320, 375, 430, 768, 1024, 1280 and desktop widths; keyboard, zoom and contrast checks pass.
@@ -127,20 +127,20 @@
 - Verify all four scheduled jobs with correct bearer secret, schedule, timezone, concurrency lock and observable outcomes. Do not trigger bulk notifications during QA.
 - **Done when:** each journey has recipient-approved delivery or database evidence, correct audit records, retry/idempotency evidence and clean fixture cleanup.
 
-## P2 â€” usability, performance and operational quality
+## P2 Ã¢â‚¬â€ usability, performance and operational quality
 
 ### P2.1 Dashboard navigation and task-first home
 - Replace totals-first landing with role-specific tasks due today: follow-ups, approvals, attendance and drafts.
-- Use the proposed activity navigation: **Today Â· People Â· Gatherings Â· Care Â· Publish Â· Money Â· Reports Â· Settings**.
+- Use the proposed activity navigation: **Today Ã‚Â· People Ã‚Â· Gatherings Ã‚Â· Care Ã‚Â· Publish Ã‚Â· Money Ã‚Â· Reports Ã‚Â· Settings**.
 - Merge pastoral care, prayer and requests into Care; merge analytics into Reports; move Automations under Settings; merge content and communication into Publish.
 - Hide deferred modules rather than deleting working code. Keep finance visible only to trained/authorized roles. Remove website statistics from roles that do not manage the website.
-- Dashboard role starts: Pastor â†’ Care/follow-ups; Secretary â†’ Visitors/attendance; Ministry leader â†’ own ministry; Finance officer â†’ approvals/month close; Media editor â†’ drafts; Member â†’ next gathering/notices.
+- Dashboard role starts: Pastor Ã¢â€ â€™ Care/follow-ups; Secretary Ã¢â€ â€™ Visitors/attendance; Ministry leader Ã¢â€ â€™ own ministry; Finance officer Ã¢â€ â€™ approvals/month close; Media editor Ã¢â€ â€™ drafts; Member Ã¢â€ â€™ next gathering/notices.
 - **Done when:** staff can complete common daily tasks unaided in short usability sessions; each role sees only its own work.
 
 ### P2.2 Design system and readable interface
 - Replace decorative orbits, grain, side labels, numbering and excessive ornaments with a calm, consistent church identity.
 - Adopt audit token direction as a proposal: Ink `#17201B`, White `#FFFFFF`, Mist `#F3F5F2`, Church green `#1C6B38`, FPCT yellow `#FFD400` reserved for the This Sunday block, Slate `#4F5A53`.
-- Typography proposal: Literata for headings/scripture and Source Sans 3 for interface/body; body 17â€“18px; minimum 14px.
+- Typography proposal: Literata for headings/scripture and Source Sans 3 for interface/body; body 17Ã¢â‚¬â€œ18px; minimum 14px.
 - Use one token-based stylesheet, remove duplicate/forced overrides gradually, one primary action per screen, and cards only for comparable items.
 - Keep public, sign-in, member and admin brand consistent. Motion only in response to user action.
 - **Done when:** WCAG 2.2 AA checks pass and all key screens have consistent type, spacing, contrast and interaction patterns.
@@ -161,7 +161,7 @@
 - A failing required test must block deployment.
 - **Done when:** CI runs typecheck, lint, focused unit/integration tests and browser smoke tests; deliberate failing test blocks preview promotion; alerts are demonstrated safely.
 
-## P3 â€” later, owner-dependent improvements
+## P3 Ã¢â‚¬â€ later, owner-dependent improvements
 
 - Gradually align modules with the documented domain/application/infrastructure/presentation layering when those modules are next changed. Do not rewrite the whole system.
 - Format compressed source files as they are touched; do not run a risky mass reformat during release work.
@@ -928,4 +928,11 @@
 - Member service-request submission and staff status/assignment updates now use the shared bounded JSON reader with a 16 KiB ceiling. Oversized bodies return HTTP 413; malformed, empty and non-object bodies are rejected before request validation or repository operations.
 - Existing authentication, create/cancel/review/assignment permissions, own-request cancellation rules, note limits, active-member requirement, status-transition checks and pastoral visibility restrictions are unchanged.
 - Extended `test:public-api-body-limit` to cover both service-request mutation endpoints. Focused regression test, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate not rerun for this isolated endpoint pair; most recent full gate passed 38/38 before these follow-up changes.
+- No schema/migration, database fixture, staging, production or deployment activity.
+
+
+### P2.4 follow-up - member password and session mutation body limits (2026-12-26)
+- Self-service password changes and session revocation now use the shared bounded JSON reader with an 8 KiB ceiling. Oversized, malformed or unreadable payloads are rejected before invoking Better Auth operations.
+- Existing own-profile permission, password length/current-password checks, other-session revocation behavior, current-session protection and audit logging remain unchanged.
+- Extended `test:public-api-body-limit` to cover both member security endpoints. Focused regression test, ESLint, TypeScript and `git diff --check`: PASS.
 - No schema/migration, database fixture, staging, production or deployment activity.

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
+import { readBoundedJson } from "@/lib/security/read-bounded-json";
 export const runtime = "nodejs";
 async function context() {
   const requestHeaders = await headers();
@@ -24,9 +25,9 @@ export async function GET() {
 export async function DELETE(request: NextRequest) {
   const ctx = await context();
   if (!ctx) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
-  const id = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>).sessionId : null;
+  const parsed = await readBoundedJson(request, 8192);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.status === 413 ? "Request body is too large." : "Invalid request." }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
+  const id = parsed.value && typeof parsed.value === "object" && !Array.isArray(parsed.value) ? (parsed.value as Record<string, unknown>).sessionId : null;
   if (typeof id !== "string" || !id || id === ctx.session.session.id) return NextResponse.json({ error: "Choose another active session." }, { status: 422 });
   try {
     const rows = await auth.api.listSessions({ headers: ctx.requestHeaders });

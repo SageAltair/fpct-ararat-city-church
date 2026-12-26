@@ -3,14 +3,15 @@ import { headers } from "next/headers";
 import { auth, databasePool } from "@/lib/auth";
 import { hasPermission } from "@/lib/auth/guards";
 import { recordMemberAudit } from "@/modules/members/infrastructure/audit";
+import { readBoundedJson } from "@/lib/security/read-bounded-json";
 export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session || !(await hasPermission(session.user.id, "members", ["read_own"]))) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
-  const data = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
+  const parsed = await readBoundedJson(request, 8192);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.status === 413 ? "Request body is too large." : "Invalid request." }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
+  const data = parsed.value && typeof parsed.value === "object" && !Array.isArray(parsed.value) ? parsed.value as Record<string, unknown> : {};
   const currentPassword = data.currentPassword, newPassword = data.newPassword;
   if (typeof currentPassword !== "string" || typeof newPassword !== "string" || newPassword.length < 12 || newPassword.length > 128) return NextResponse.json({ error: "Password must be between 12 and 128 characters." }, { status: 422 });
   if (currentPassword === newPassword) return NextResponse.json({ error: "Choose a different password." }, { status: 422 });

@@ -1244,3 +1244,11 @@
 - Migration and database verification are restricted to the local FPCT test database. No staging/production, email provider, deployment, commit or push activity.
 - Verification (2026-12-26): migration dry-run executed inside a rollback transaction; migration runner applied only 0047 to the local database; read-only migration status confirms 47 applied and 0 pending. The database integration suite passed under `fpct_local_app`, including RLS/ACL, persistence, deduplication, cooldown, resolve/reopen and rollback checks. A final count confirmed 0 incident fixture rows remain.
 - Full `pnpm quality:ci`: PASS, 48 checks; source lint, TypeScript and optimized Next.js production build passed (56/56 static pages). Focused operational alert/event/health tests and database integration tests PASS. No staging/production, provider delivery, deployment, commit or push.
+
+
+### P2.4 authenticated incident-console browser QA - 2026-12-27
+- Added a local-only authenticated browser test at `scripts/test-operational-alerts-authenticated-browser.mjs`, exposed as `pnpm test:operational-alerts:browser:local` (manual QA; intentionally excluded from CI because it requires the local app, local DB roles and CDP endpoint).
+- The test creates temporary Better Auth super-admin and member accounts using the local database only, signs both in through the real sign-in endpoint, and inserts one unused allowlisted synthetic incident.
+- Browser UI resolution through the visible Resolve incident control: PASS. Member resolution API authorization: HTTP 403 PASS. Resolved-filter browser visibility: PASS. Exactly one `operational_alert.resolved` audit row and persisted resolved state: PASS.
+- Cleanup: PASS. Temporary users and sessions, synthetic incident and its audit row were deleted; browser cookies and temporary target were cleared/closed. The script rejects any database URL other than `fpct_ararat_city_church_local` with the expected local runtime/migrator roles.
+- No production/staging access, external email, deployment, schema migration, commit or push during the QA run. P2.4 authenticated browser verification blocker is cleared; hosted alert delivery/provider, monitoring retention/routing and live external alert demonstration remain INCOMPLETE.

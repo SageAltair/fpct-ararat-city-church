@@ -106,7 +106,8 @@
     "test:health-checks": "tsx scripts/test-health-checks.ts",
     "test:operational-alerts": "tsx scripts/test-operational-alerts.ts",
     "test:operational-alerts:db": "tsx scripts/test-operational-alerts-db.ts",
-    "test:operational-alerts:ui": "tsx scripts/test-operational-alerts-ui.ts"
+    "test:operational-alerts:ui": "tsx scripts/test-operational-alerts-ui.ts",
+    "test:operational-alerts:browser:local": "tsx scripts/test-operational-alerts-authenticated-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

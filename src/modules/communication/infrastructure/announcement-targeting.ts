@@ -1,11 +1,24 @@
 import { databasePool } from "@/lib/auth";
 import type { PoolClient } from "pg";
 
+const memberAnnouncementWhere = "a.status='published' AND (a.publish_at IS NULL OR a.publish_at<=now()) AND (a.expires_at IS NULL OR a.expires_at>now()) AND (a.target_mode='all_members' OR EXISTS (SELECT 1 FROM app.announcement_ministry_targets t JOIN app.ministries ministry ON ministry.id=t.ministry_id AND ministry.status='active' JOIN app.ministry_assignments assignment ON assignment.ministry_id=ministry.id AND assignment.status='active' JOIN app.members member ON member.id=assignment.member_id AND member.auth_user_id=$1 AND member.deleted_at IS NULL AND member.membership_status='active' WHERE t.announcement_id=a.id))";
+
 export async function listMemberAnnouncements(userId: string) {
   return (await databasePool.query(
-    "SELECT a.id,a.announcement_number,a.title,a.title_sw,a.body,a.body_sw,a.status,a.target_mode,a.notification_category,a.publish_at,a.expires_at,a.created_at FROM app.announcements a WHERE a.status='published' AND (a.publish_at IS NULL OR a.publish_at<=now()) AND (a.expires_at IS NULL OR a.expires_at>now()) AND (a.target_mode='all_members' OR EXISTS (SELECT 1 FROM app.announcement_ministry_targets t JOIN app.ministries ministry ON ministry.id=t.ministry_id AND ministry.status='active' JOIN app.ministry_assignments assignment ON assignment.ministry_id=ministry.id AND assignment.status='active' JOIN app.members member ON member.id=assignment.member_id AND member.auth_user_id=$1 AND member.deleted_at IS NULL AND member.membership_status='active' WHERE t.announcement_id=a.id)) ORDER BY coalesce(a.publish_at,a.created_at) DESC LIMIT 200",
+    "SELECT a.id,a.announcement_number,a.title,a.title_sw,a.body,a.body_sw,a.status,a.target_mode,a.notification_category,a.publish_at,a.expires_at,a.created_at FROM app.announcements a WHERE " + memberAnnouncementWhere + " ORDER BY coalesce(a.publish_at,a.created_at) DESC,a.id DESC LIMIT 200",
     [userId]
   )).rows;
+}
+
+export async function listMemberAnnouncementsPage(userId: string, limit: number, offset: number) {
+  const [count, page] = await Promise.all([
+    databasePool.query("SELECT count(*)::int AS total FROM app.announcements a WHERE " + memberAnnouncementWhere, [userId]),
+    databasePool.query(
+      "SELECT a.id,a.announcement_number,a.title,a.title_sw,a.body,a.body_sw,a.status,a.target_mode,a.notification_category,a.publish_at,a.expires_at,a.created_at FROM app.announcements a WHERE " + memberAnnouncementWhere + " ORDER BY coalesce(a.publish_at,a.created_at) DESC,a.id DESC LIMIT $2 OFFSET $3",
+      [userId, limit, offset]
+    )
+  ]);
+  return { rows: page.rows, total: Number(count.rows[0]?.total ?? 0) };
 }
 
 export async function listAnnouncementTargetMinistries() {

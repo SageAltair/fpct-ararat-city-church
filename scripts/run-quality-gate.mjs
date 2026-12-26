@@ -28,6 +28,7 @@ const checks = [
   ["test:member-prayer-pagination", "Member-owned prayer request history pagination and privacy contract"],
   ["test:member-event-pagination", "Member-owned upcoming events and registration history pagination contract"],
   ["test:member-notification-pagination", "Member-owned notification filters and pagination contract"],
+  ["test:member-announcement-pagination", "Member-owned announcement pagination and recipient-scope contract"],
   ["test:admin-responsive-views", "Admin responsive card/list and desktop presentation contract"],
   ["test:announcement-pagination", "Admin announcement history pagination and permission contract"],
   ["test:ministry-activity-pagination", "Ministry activity history pagination contract"],

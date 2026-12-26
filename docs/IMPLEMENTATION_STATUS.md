@@ -808,3 +808,12 @@ The plan now tracks:
 - Expanded the audit/visitor pagination regression contract to cover count, bounded query, ordering, page clamping, and role gate.
 - Focused contract, ESLint, TypeScript, and `git diff --check` passed. Full quality gate passed (37/37), including the optimized Next.js build (104/104 static pages). Database fixtures and authenticated browser verification remain pending.
 - No schema/migration, staging, production, deployment, commit, or push activity.
+
+
+## 2026-12-26 - Member announcement history pagination
+
+- Replaced the member-facing announcements page's fixed latest-200 query with a dedicated database-backed page query (20 announcements per page), full matching count, stable newest-first ordering and bounded page-number parsing/clamping.
+- Both count and page queries share the exact published/current visibility and audience predicate. Ministry-targeted announcements remain visible only to active members with a current active assignment in one of the targeted active ministries; general announcements remain available to the active member audience.
+- Added Swahili Previous/Next navigation and visible range/total/page indicators. Existing authenticated API response and its legacy list method remain unchanged to avoid breaking clients.
+- Added `test:member-announcement-pagination` to the unified quality gate. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full `pnpm quality:ci`: PASS, 38 checks including optimized Next.js build and 104/104 static pages.
+- Database-backed multi-page fixtures and authenticated member browser verification remain pending for the coordinated final QA batch. No schema/migration, staging, production or deployment activity.

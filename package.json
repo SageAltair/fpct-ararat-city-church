@@ -87,6 +87,7 @@
     "test:member-prayer-pagination": "node scripts/test-member-prayer-pagination.mjs",
     "test:member-event-pagination": "node scripts/test-member-event-pagination.mjs",
     "test:member-notification-pagination": "node scripts/test-member-notification-pagination.mjs",
+    "test:member-announcement-pagination": "node scripts/test-member-announcement-pagination.mjs",
     "test:admin-responsive-views": "node scripts/test-admin-responsive-views.mjs",
     "test:announcement-pagination": "node scripts/test-announcement-pagination.mjs",
     "test:ministry-activity-pagination": "node scripts/test-ministry-activity-pagination.mjs",

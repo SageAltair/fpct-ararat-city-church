@@ -7,6 +7,20 @@ export async function listMinistries(search="",leaderUserId?:string) {
  FROM app.ministries m LEFT JOIN app.ministry_assignments a ON a.ministry_id=m.id WHERE m.status<>'archived' AND ($1='' OR m.name ILIKE '%'||$1||'%' OR m.ministry_number ILIKE '%'||$1||'%') AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM app.ministry_assignments mine JOIN app.members me ON me.id=mine.member_id WHERE mine.ministry_id=m.id AND me.auth_user_id=$2 AND mine.status='active' AND mine.assignment_role IN ('leader','assistant_leader') AND me.deleted_at IS NULL AND me.membership_status='active')) GROUP BY m.id ORDER BY CASE m.status WHEN 'active' THEN 0 ELSE 1 END,m.name LIMIT 200`,[search.trim(),leaderUserId??null]);
  return r.rows as Ministry[];
 }
+export async function listMinistriesPage(search="",leaderUserId?:string,requestedPage=1) {
+ const pageSize=24;
+ const normalizedSearch=search.trim().slice(0,100);
+ const filters="m.status<>'archived' AND ($1='' OR m.name ILIKE '%'||$1||'%' OR m.ministry_number ILIKE '%'||$1||'%') AND ($2::text IS NULL OR EXISTS(SELECT 1 FROM app.ministry_assignments mine JOIN app.members me ON me.id=mine.member_id WHERE mine.ministry_id=m.id AND me.auth_user_id=$2 AND mine.status='active' AND mine.assignment_role IN ('leader','assistant_leader') AND me.deleted_at IS NULL AND me.membership_status='active'))";
+ const count=await databasePool.query("SELECT count(*)::int AS total FROM app.ministries m WHERE "+filters,[normalizedSearch,leaderUserId??null]);
+ const total=Number(count.rows[0]?.total??0);
+ const totalPages=Math.max(1,Math.ceil(total/pageSize));
+ const page=Math.min(totalPages,Math.max(1,Number.isInteger(requestedPage)?requestedPage:1));
+ const result=await databasePool.query(`SELECT m.*,count(DISTINCT a.id) FILTER(WHERE a.status='active' AND EXISTS(SELECT 1 FROM app.members active_member WHERE active_member.id=a.member_id AND active_member.deleted_at IS NULL AND active_member.membership_status='active'))::int AS member_count,
+ (SELECT concat_ws(' ',p.first_name,p.middle_name,p.last_name) FROM app.ministry_assignments x JOIN app.members p ON p.id=x.member_id WHERE x.ministry_id=m.id AND x.status='active' AND x.assignment_role='leader' AND p.membership_status='active' AND p.deleted_at IS NULL LIMIT 1) AS leader_name,
+ (SELECT count(*)::int FROM app.ministry_activities ac WHERE ac.ministry_id=m.id) AS activity_count
+ FROM app.ministries m LEFT JOIN app.ministry_assignments a ON a.ministry_id=m.id WHERE ${filters} GROUP BY m.id ORDER BY CASE m.status WHEN 'active' THEN 0 ELSE 1 END,m.name,m.id LIMIT $3 OFFSET $4`,[normalizedSearch,leaderUserId??null,pageSize,(page-1)*pageSize]);
+ return {items:result.rows as Ministry[],page,pageSize,total,totalPages};
+}
 export async function getMinistryDashboardSummary(leaderUserId?:string) {
  const r=await databasePool.query(`
   WITH visible_ministries AS (

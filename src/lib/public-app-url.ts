@@ -1,4 +1,4 @@
-function isLocalHostname(hostname: string): boolean {
+﻿function isLocalHostname(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "0.0.0.0") return true;
   if (host === "vercel.app" || host.endsWith(".vercel.app") || host.endsWith(".local") || host.endsWith(".internal")) return true;
@@ -9,6 +9,15 @@ function isLocalHostname(hostname: string): boolean {
     || (first === 169 && second === 254)
     || (first === 172 && second >= 16 && second <= 31)
     || (first === 192 && second === 168);
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host === "::1") return true;
+  const octets = host.split(".");
+  return octets.length === 4
+    && octets.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+    && Number(octets[0]) === 127;
 }
 
 export function resolvePublicAppUrl(env: Record<string, string | undefined> = process.env): string {
@@ -29,6 +38,24 @@ export function resolvePublicAppUrl(env: Record<string, string | undefined> = pr
       return url.origin;
     } catch {
       // Ignore malformed candidates and continue to the next configured origin.
+    }
+  }
+
+  // Local password-reset and verification emails are useful during development,
+  // but their links must never escape into production or point at a LAN host.
+  // The loopback-only restriction also prevents a reset email from targeting
+  // another machine on the local network.
+  if (env.NODE_ENV === "development") {
+    const localCandidate = env.BETTER_AUTH_URL?.trim();
+    if (localCandidate) {
+      try {
+        const url = new URL(localCandidate);
+        if (url.protocol === "http:" && isLoopbackHostname(url.hostname) && !url.username && !url.password) {
+          return url.origin;
+        }
+      } catch {
+        // Keep the fail-closed behavior when the local auth URL is malformed.
+      }
     }
   }
 

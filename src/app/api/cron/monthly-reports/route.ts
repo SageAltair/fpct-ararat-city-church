@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { persistOperationalFailure } from "@/lib/observability/operational-events";
 import { previousMonthPeriod, sendMonthlyChurchReports } from "@/modules/reports/application/monthly-delivery";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { withCronLock } from "@/lib/cron-lock";
@@ -21,9 +22,9 @@ async function run(request: NextRequest) {
       const failures = result.leadership.failed + result.ministries.failed;
       await finishAutomationRun(runId, failures ? "partial" : "succeeded", result);
       return NextResponse.json({ ok: failures === 0, ...result }, { status: failures ? 207 : 200, headers: { "Cache-Control": "no-store" } });
-    } catch (error) {
+    } catch {
       await finishAutomationRun(runId, "failed", {}, "Monthly report delivery failed.");
-      console.error("Monthly report job failed", error);
+      await persistOperationalFailure({ event: "scheduled_job_failed", operation: "monthly_church_reports" });
       return NextResponse.json({ error: "Monthly report delivery failed." }, { status: 500, headers: { "Cache-Control": "no-store" } });
     }
   });

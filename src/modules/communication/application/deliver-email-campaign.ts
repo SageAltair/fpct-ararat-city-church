@@ -4,6 +4,7 @@ import { tryAcquirePostgresTransactionLock } from "@/lib/postgres-lock";
 import { sendChurchEmail, escapeEmailHtml, emailDeliverySupportsIdempotency } from "@/lib/email/resend";
 import { isAmbiguousDeliveryFailure } from "./delivery-policy";
 import { createEmailUnsubscribeUrl } from "@/lib/email/unsubscribe";
+import { persistOperationalFailure } from "@/lib/observability/operational-events";
 
 export class CampaignDeliveryError extends Error {
   constructor(message: string, readonly status: number) {
@@ -131,6 +132,7 @@ export async function deliverEmailCampaign(
         );
         sentThisRun++;
       } catch (error) {
+        await persistOperationalFailure({ event: "email_campaign_delivery_failed", operation: "recipient_attempt" });
         const message = error instanceof Error ? error.message.slice(0, 500) : "Provider error";
         const uncertain = sender === sendChurchEmail && isAmbiguousDeliveryFailure(error, idempotentProvider);
         const recordedError = uncertain

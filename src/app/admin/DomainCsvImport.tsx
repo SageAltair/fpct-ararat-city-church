@@ -114,29 +114,29 @@ export default function DomainCsvImport({ endpoint, template }: { endpoint: stri
   }
 
   return <div className="mt-7 space-y-5">
-    <section className="border border-[#e1e3dc] bg-white p-5 sm:p-7">
+    <section className="border border-[var(--fpct-public-border)] bg-white p-5 sm:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="font-serif text-2xl">{sw ? "1. Chagua faili ya CSV" : "1. Choose a CSV file"}</h2><p className="mt-1 text-xs text-[#7b847c]">{sw ? "CSV, kiwango cha juu MB 5, rekodi 500" : "CSV, max 5 MB, 500 rows"}</p></div>
-        <a href={template} download className="text-xs font-semibold text-[#315b46] underline">{sw ? "Pakua kiolezo" : "Download template"}</a>
+        <div><h2 className="font-serif text-2xl">{sw ? "1. Chagua faili ya CSV" : "1. Choose a CSV file"}</h2><p className="mt-1 text-xs text-[var(--fpct-visitor-muted-faint)]">{sw ? "CSV, kiwango cha juu MB 5, rekodi 500" : "CSV, max 5 MB, 500 rows"}</p></div>
+        <a href={template} download className="text-xs font-semibold text-[var(--fpct-soft-text)] underline">{sw ? "Pakua kiolezo" : "Download template"}</a>
       </div>
-      <label className="mt-5 flex cursor-pointer flex-col items-center border border-dashed border-[#bdc9bd] bg-[#fafbf8] px-5 py-9 text-center">
+      <label className="mt-5 flex cursor-pointer flex-col items-center border border-dashed border-[var(--fpct-admin-import-drop-border)] bg-[var(--fpct-admin-import-drop-surface)] px-5 py-9 text-center">
         <span className="text-sm font-semibold">{file || (sw ? "Chagua faili ya CSV" : "Choose CSV file")}</span>
         <input className="sr-only" type="file" accept=".csv,text/csv" onChange={e => choose(e.target.files?.[0])}/>
       </label>
-      {rows.length > 0 && <p className="mt-3 text-xs text-[#657168]">{rows.length} {sw ? "rekodi zimesomwa" : "rows loaded"} - {sw ? "Bado hazijahifadhiwa" : "Not saved yet"}</p>}
+      {rows.length > 0 && <p className="mt-3 text-xs text-[var(--fpct-home-muted)]">{rows.length} {sw ? "rekodi zimesomwa" : "rows loaded"} - {sw ? "Bado hazijahifadhiwa" : "Not saved yet"}</p>}
     </section>
     {error && <p role="alert" className="border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-    {rows.length > 0 && <section className="border border-[#e1e3dc] bg-white p-5 sm:p-7">
+    {rows.length > 0 && <section className="border border-[var(--fpct-public-border)] bg-white p-5 sm:p-7">
       <h2 className="font-serif text-2xl">{sw ? "2. Hakiki na hifadhi" : "2. Validate and import"}</h2>
-      <p className="mt-1 text-xs text-[#7b847c]">{sw ? "Kundi lote huhifadhiwa pamoja au hakuna kinachohifadhiwa." : "The batch is all-or-nothing. No partial imports."}</p>
-      <button type="button" disabled={busy} onClick={() => run(false)} className="mt-4 bg-[#edf0e9] px-5 py-3 text-sm font-semibold">{busy ? "..." : sw ? "Kagua faili" : "Validate file"}</button>
+      <p className="mt-1 text-xs text-[var(--fpct-visitor-muted-faint)]">{sw ? "Kundi lote huhifadhiwa pamoja au hakuna kinachohifadhiwa." : "The batch is all-or-nothing. No partial imports."}</p>
+      <button type="button" disabled={busy} onClick={() => run(false)} className="mt-4 bg-[var(--fpct-soft-surface)] px-5 py-3 text-sm font-semibold">{busy ? "..." : sw ? "Kagua faili" : "Validate file"}</button>
       {result && !result.committed && <div className="mt-5 border-t pt-5">
         <p className="text-sm">{result.validRows} {sw ? "sahihi" : "valid"} - {result.invalidRows} {sw ? "zenye hitilafu" : "invalid"}</p>
         {result.errors.map((item, index) => <p key={index} className="mt-2 bg-red-50 p-2 text-xs text-red-800">{sw ? "Safu" : "Row"} {item.row}: {item.message}</p>)}
-        {result.invalidRows === 0 && <button type="button" disabled={busy} onClick={() => run(true)} className="mt-4 bg-[#173d30] px-5 py-3 text-sm font-semibold text-white">{busy ? "..." : sw ? "Thibitisha na hifadhi " + result.validRows : "Confirm and import " + result.validRows}</button>}
+        {result.invalidRows === 0 && <button type="button" disabled={busy} onClick={() => run(true)} className="mt-4 bg-[var(--fpct-brand)] px-5 py-3 text-sm font-semibold text-white">{busy ? "..." : sw ? "Thibitisha na hifadhi " + result.validRows : "Confirm and import " + result.validRows}</button>}
       </div>}
       {result?.committed && <p role="status" className="mt-4 text-sm text-green-800">{sw ? "Uingizaji umekamilika." : "Import completed."}</p>}
     </section>}
-    <p className="text-[11px] text-[#899188]">{sw ? "Uingizaji ni wa kundi lote. Hitilafu yoyote ya hifadhidata hurudisha nyuma rekodi zote." : "Imports are atomic. Any database failure rolls back the entire batch."}</p>
+    <p className="text-[11px] text-[var(--fpct-visitor-muted-secondary)]">{sw ? "Uingizaji ni wa kundi lote. Hitilafu yoyote ya hifadhidata hurudisha nyuma rekodi zote." : "Imports are atomic. Any database failure rolls back the entire batch."}</p>
   </div>;
 }

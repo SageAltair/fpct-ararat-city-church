@@ -45,3 +45,19 @@ Potential policy directives to evaluate (not a proposed final header): `default-
 - Existing `pnpm test:security-headers` asserts the baseline headers in local/preview/development, production-only HSTS and deliberate absence of an unreviewed CSP.
 - Source scan found no app-authored script/iframe/HTML injection sink. Inline styles and Next.js hydration are the concrete blockers to a strict CSP today.
 - No staging or production deployment, header change or database action was performed.
+
+## CSP nonce rollout implementation - 2026-12-26
+
+- Added `src/proxy.ts` using the Next.js 16 proxy request pipeline. On Vercel Preview only, it creates a fresh 18-byte cryptographic nonce per page request, forwards a nonce-bearing `Content-Security-Policy` request header for Next.js script nonce extraction, and returns the matching policy as `Content-Security-Policy-Report-Only`. API routes, Next static/image internals and dotted static-file paths are excluded.
+- Added a focused policy builder: `default-src 'self'`; nonce-based `script-src` and `style-src`; narrowly scoped `style-src-attr 'unsafe-inline'` for existing React dynamic style attributes; local/data/blob image handling; same-origin connections; and object/base/form/frame restrictions. No `unsafe-eval`, no inline script allowance, and no third-party browser origins were added.
+- Root layout is explicitly dynamic because per-request nonces cannot be applied to statically prerendered HTML. This moves app pages to request-time rendering and adds `private, no-store` to preview HTML responses. Measure preview latency before deciding whether to retain this trade-off.
+- CSP is deliberately **preview-only and report-only**. Production receives no CSP from this proxy until preview browser violations are reviewed and the policy is approved. No reporting collector is configured; violations are currently observable in browser developer tools during QA. Do not treat this as an enforced policy.
+- Verification: `pnpm run test:security-csp`, `pnpm run test:security-headers`, TypeScript, targeted ESLint, `git diff --check`, and optimized Next.js 16.5.2 build PASS. Local preview-mode HTTP smoke: homepage and login returned HTTP 200 with report-only CSP and matching per-request nonces on generated scripts. The admin request also carried the nonce, but returned HTTP 500 because the existing local database is missing Better Auth `rateLimit` (migration 0040 is unapplied); this is an unrelated pre-existing local migration blocker, not an admin CSP pass.
+- No database migration, staging, production, deployment, commit or push. P1.4 remains IN PROGRESS pending preview browser violation review, reporting/monitoring decision, approved inline-style strategy, staff MFA, legal/privacy/retention policy and staging authorization verification.
+
+### CSP local multi-route follow-up - 2026-12-26
+
+- Repeated the preview-mode production-server smoke after the initial nonce check. Homepage, login, Swahili Visit/Contact and English Visit/Contact each returned HTTP 200 with a report-only policy, a matching nonce on every generated script tag, and `Cache-Control: private, no-store`.
+- All six responses had distinct nonces; no generated script was missing its request nonce. No inline style elements were emitted on these routes, so the temporary `style-src-attr` exception remains only for React style attributes, not `<style>` blocks.
+- The admin route remains excluded from PASS because the local database still lacks Better Auth `rateLimit`; it returned HTTP 500 while CSP propagation itself was present. Do not resolve by bypassing migration 0040 / migration-history safeguards.
+- Local server stopped. No deployment, staging, production, database, commit or push actions.

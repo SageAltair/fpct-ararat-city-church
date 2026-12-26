@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { resolvePublicAppUrl, toPublicAppUrl } from "../src/lib/public-app-url";
 
 const canonical = "https://portal.fpct.example";
@@ -33,6 +33,30 @@ for (const blocked of [
   );
 }
 
+const localDevelopment = {
+  NODE_ENV: "development",
+  BETTER_AUTH_URL: "http://localhost:3000",
+  NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+};
+assert.equal(resolvePublicAppUrl(localDevelopment), "http://localhost:3000");
+assert.equal(
+  toPublicAppUrl("http://localhost:3000/reset-password?token=qa-token", localDevelopment),
+  "http://localhost:3000/reset-password?token=qa-token",
+);
+assert.throws(
+  () => resolvePublicAppUrl({ ...localDevelopment, NODE_ENV: "production" }),
+  /FPCT_PUBLIC_APP_URL/,
+  "Production must continue rejecting loopback reset origins.",
+);
+assert.throws(
+  () => resolvePublicAppUrl({
+    NODE_ENV: "development",
+    BETTER_AUTH_URL: "http://192.168.1.20:3000",
+  }),
+  /FPCT_PUBLIC_APP_URL/,
+  "Development reset emails must not target private LAN addresses.",
+);
+
 assert.equal(
   toPublicAppUrl("http://localhost:3001/reset-password?token=qa-token&callbackURL=%2Fmember", {
     FPCT_PUBLIC_APP_URL: canonical,
@@ -44,4 +68,4 @@ assert.equal(
   canonical + "/verify-email?token=qa-token",
 );
 
-console.log("PASS public email URL policy: HTTPS custom origin accepted; localhost, private IPs and Vercel preview domains rejected; reset/verification paths and tokens preserved.");
+console.log("PASS public email URL policy: HTTPS custom origin accepted; production localhost/private/preview origins rejected; development loopback reset links accepted; LAN origins rejected.");

@@ -57,12 +57,12 @@ export function MemberSelfProfile() {
     } finally { setSaving(false); }
   }
 
-  if (loading) return <p className="text-sm text-[#748075]">Inapakia taarifa zako… / Loading your profile…</p>;
+  if (loading) return <p className="text-sm text-[var(--fpct-member-self-muted)]">Inapakia taarifa zako… / Loading your profile…</p>;
   if (!profile) return <p role="alert" className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{message || "No linked member record was found."}</p>;
 
   const english = profile.preferred_locale === "en";
-  const field = "mt-2 w-full border border-[#dfe3dc] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#315b46]";
-  const label = "block text-xs font-semibold uppercase tracking-[.12em] text-[#68736b]";
+  const field = "mt-2 w-full border border-[var(--fpct-member-self-input-border)] bg-white px-3.5 py-3 text-sm outline-none focus:border-[var(--fpct-member-self-link)]";
+  const label = "block text-xs font-semibold uppercase tracking-[.12em] text-[var(--fpct-member-self-label)]";
   const copy = english ? {
     record: "Your member record", membership: "Membership", baptism: "Baptism",
     preferred: "Preferred name", email: "Contact email", phone: "Phone number",
@@ -85,30 +85,30 @@ export function MemberSelfProfile() {
 
   return (
     <div className="space-y-7">
-      <div className="border-b border-[#e4e7df] pb-5">
-        <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#a18450]">{copy.record} · {profile.member_number}</p>
-        <h1 className="mt-2 font-serif text-4xl text-[#203b30]">{profile.preferred_name || profile.first_name} {profile.last_name}</h1>
-        <p className="mt-2 text-sm text-[#748075]">{copy.membership}: {profile.membership_status} · {copy.baptism}: {profile.baptism_status}</p>
+      <div className="border-b border-[var(--fpct-member-self-divider)] pb-5">
+        <p className="text-[10px] font-bold uppercase tracking-[.2em] text-[var(--fpct-member-self-accent)]">{copy.record} · {profile.member_number}</p>
+        <h1 className="mt-2 font-serif text-4xl text-[var(--fpct-member-self-heading)]">{profile.preferred_name || profile.first_name} {profile.last_name}</h1>
+        <p className="mt-2 text-sm text-[var(--fpct-member-self-muted)]">{copy.membership}: {profile.membership_status} · {copy.baptism}: {profile.baptism_status}</p>
       </div>
       <form onSubmit={save} className="grid gap-5 sm:grid-cols-2">
         <label className={label}>{copy.preferred}<input name="preferred_name" maxLength={80} defaultValue={profile.preferred_name ?? ""} className={field} autoComplete="nickname"/></label>
-        <label className={label}>{copy.email}<input name="email" type="email" maxLength={254} defaultValue={profile.email ?? ""} className={field} autoComplete="email"/><span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[#899188]">{copy.contactNote}</span></label>
+        <label className={label}>{copy.email}<input name="email" type="email" maxLength={254} defaultValue={profile.email ?? ""} className={field} autoComplete="email"/><span className="mt-1 block text-[11px] font-normal normal-case tracking-normal text-[var(--fpct-member-self-secondary)]">{copy.contactNote}</span></label>
         <label className={label}>{copy.phone}<input name="phone_number" type="tel" maxLength={32} defaultValue={profile.phone_number ?? ""} className={field} autoComplete="tel"/></label>
         <label className={label + " sm:col-span-2"}>{copy.address}<input name="address_line" maxLength={180} defaultValue={profile.address_line ?? ""} className={field} autoComplete="street-address"/></label>
         <label className={label}>{copy.ward}<input name="ward" maxLength={80} defaultValue={profile.ward ?? ""} className={field}/></label>
         <label className={label}>{copy.district}<input name="district" maxLength={80} defaultValue={profile.district ?? ""} className={field}/></label>
         <label className={label}>{copy.region}<input name="region" maxLength={80} defaultValue={profile.region ?? "Singida"} className={field} autoComplete="address-level1"/></label>
         <label className={label}>{copy.language}<select name="preferred_locale" defaultValue={profile.preferred_locale} className={field}><option value="sw">Kiswahili</option><option value="en">English</option></select></label>
-        <label className="sm:col-span-2 flex items-start gap-3 border border-[#e1e5dc] bg-white p-4 text-sm normal-case tracking-normal"><input type="checkbox" name="email_communications_consent" defaultChecked={profile.email_communications_consent} className="mt-1"/><span><strong className="block text-[#344b3a]">{copy.consentTitle}</strong><span className="mt-1 block text-xs leading-5 text-[#748075]">{copy.consentBody}</span></span></label>
-        <div className="sm:col-span-2"><button type="submit" disabled={saving} className="bg-[#173d30] px-6 py-3 text-sm font-semibold text-white disabled:opacity-50">{saving ? copy.saving : copy.save}</button>{message && <p role="status" aria-live="polite" className="mt-3 text-xs text-[#536b58]">{message}</p>}</div>
+        <label className="sm:col-span-2 flex items-start gap-3 border border-[var(--fpct-member-self-consent-border)] bg-white p-4 text-sm normal-case tracking-normal"><input type="checkbox" name="email_communications_consent" defaultChecked={profile.email_communications_consent} className="mt-1"/><span><strong className="block text-[var(--fpct-member-self-copy-strong)]">{copy.consentTitle}</strong><span className="mt-1 block text-xs leading-5 text-[var(--fpct-member-self-muted)]">{copy.consentBody}</span></span></label>
+        <div className="sm:col-span-2"><button type="submit" disabled={saving} className="bg-[var(--fpct-member-self-action)] px-6 py-3 text-sm font-semibold text-white disabled:opacity-50">{saving ? copy.saving : copy.save}</button>{message && <p role="status" aria-live="polite" className="mt-3 text-xs text-[var(--fpct-member-self-feedback)]">{message}</p>}</div>
       </form>
-      <div className="border-t border-[#e4e7df] pt-5"><p className="text-[10px] uppercase tracking-[.16em] text-[#899188]">{copy.interests}</p><p className="mt-2 text-sm text-[#344b3a]">{profile.ministry_interests?.join(", ") || copy.none}</p></div>
-      <div className="border-t border-[#e4e7df] pt-5">
-        <p className="text-xs leading-5 text-[#899188]">{copy.protected}</p>
-        <Link href="/member/requests?type=membership_correction" className="mt-3 inline-flex rounded-lg border border-[#315b46] px-4 py-2.5 text-xs font-semibold text-[#315b46] hover:bg-[#f2f6f1]">
+      <div className="border-t border-[var(--fpct-member-self-divider)] pt-5"><p className="text-[10px] uppercase tracking-[.16em] text-[var(--fpct-member-self-secondary)]">{copy.interests}</p><p className="mt-2 text-sm text-[var(--fpct-member-self-copy-strong)]">{profile.ministry_interests?.join(", ") || copy.none}</p></div>
+      <div className="border-t border-[var(--fpct-member-self-divider)] pt-5">
+        <p className="text-xs leading-5 text-[var(--fpct-member-self-secondary)]">{copy.protected}</p>
+        <Link href="/member/requests?type=membership_correction" className="mt-3 inline-flex rounded-lg border border-[var(--fpct-member-self-link)] px-4 py-2.5 text-xs font-semibold text-[var(--fpct-member-self-link)] hover:bg-[var(--fpct-member-self-link-hover)]">
           {english ? "Request an official record correction" : "Omba marekebisho ya taarifa rasmi"}
         </Link>
-        <p className="mt-2 text-[11px] leading-5 text-[#899188]">{english ? "Correction requests are private and reviewed by the pastor or super administrator. Your official record changes only after staff review." : "Maombi ya marekebisho ni ya siri na hupitiwa na mchungaji au msimamizi mkuu. Taarifa rasmi hubadilishwa baada ya mapitio ya viongozi."}</p>
+        <p className="mt-2 text-[11px] leading-5 text-[var(--fpct-member-self-secondary)]">{english ? "Correction requests are private and reviewed by the pastor or super administrator. Your official record changes only after staff review." : "Maombi ya marekebisho ni ya siri na hupitiwa na mchungaji au msimamizi mkuu. Taarifa rasmi hubadilishwa baada ya mapitio ya viongozi."}</p>
       </div>
     </div>
   );

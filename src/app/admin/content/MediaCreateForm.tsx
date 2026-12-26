@@ -41,12 +41,12 @@ export default function MediaCreateForm() {
   }
 
   return (
-    <form action={submit} className="studio-form grid gap-4 rounded-xl border border-[#e1e3dc] bg-white p-5 md:grid-cols-2">
+    <form action={submit} className="studio-form grid gap-4 rounded-xl border border-[var(--fpct-ministry-border)] bg-white p-5 md:grid-cols-2">
       <div className="md:col-span-2 flex items-start gap-3">
         <span className="studio-form-icon"><FileUp size={19} /></span>
         <div>
-          <p className="text-sm font-semibold text-[#263b30]">{t("Pakia rasilimali ya kanisa", "Upload a church resource")}</p>
-          <p className="mt-1 text-xs leading-5 text-[#6c766e]">{t("Picha, sauti, video au PDF. Faili la umma litaonekana kwenye tovuti; faili la faragha litabaki kwa watumiaji wenye ruhusa.", "Images, audio, video or PDF. Public files appear on the website; private files remain restricted to authorized users.")}</p>
+          <p className="text-sm font-semibold text-[var(--fpct-admin-workspace-text)]">{t("Pakia rasilimali ya kanisa", "Upload a church resource")}</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--fpct-admin-workspace-muted)]">{t("Picha, sauti, video au PDF. Faili la umma litaonekana kwenye tovuti; faili la faragha litabaki kwa watumiaji wenye ruhusa.", "Images, audio, video or PDF. Public files appear on the website; private files remain restricted to authorized users.")}</p>
         </div>
       </div>
 
@@ -84,9 +84,9 @@ export default function MediaCreateForm() {
       </label>
 
       {isPublic && (
-        <section className="md:col-span-2 border border-[#e7d8b7] bg-[#fffdf7] p-4">
-          <h3 className="text-sm font-semibold text-[#263b30]">{t("Uthibitisho wa haki za uchapishaji", "Publication rights evidence")}</h3>
-          <p className="mt-1 text-xs leading-5 text-[#6c766e]">{t("Weka chanzo cha haki na rejea ya ushahidi. Kuthibitisha pekee hakubadilishi ruhusa inayohitajika.", "Record the rights basis and evidence reference. A checkbox alone does not create permission.")}</p>
+        <section className="md:col-span-2 border border-[var(--fpct-content-rights-border)] bg-[var(--fpct-content-rights-surface)] p-4">
+          <h3 className="text-sm font-semibold text-[var(--fpct-admin-workspace-text)]">{t("Uthibitisho wa haki za uchapishaji", "Publication rights evidence")}</h3>
+          <p className="mt-1 text-xs leading-5 text-[var(--fpct-admin-workspace-muted)]">{t("Weka chanzo cha haki na rejea ya ushahidi. Kuthibitisha pekee hakubadilishi ruhusa inayohitajika.", "Record the rights basis and evidence reference. A checkbox alone does not create permission.")}</p>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             <label className="studio-field">
               <span>{t("Msingi wa haki", "Rights basis")} *</span>
@@ -123,7 +123,7 @@ export default function MediaCreateForm() {
       )}
 
       <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[10px] text-[#899188]">{t("JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM au PDF. Hadi MB 25.", "JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM or PDF. Up to 25 MB.")}</p>
+        <p className="text-[10px] text-[var(--fpct-finance-muted-soft)]">{t("JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM au PDF. Hadi MB 25.", "JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM or PDF. Up to 25 MB.")}</p>
         <button disabled={busy} className="studio-primary">
           {busy ? <LoaderCircle className="animate-spin" size={15} /> : <FileUp size={15} />}
           {busy ? t("Inapakia...", "Uploading...") : t("Pakia rasilimali", "Upload resource")}

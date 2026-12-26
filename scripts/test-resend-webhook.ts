@@ -40,8 +40,17 @@ async function main() {
   assert.equal(isResendProviderSuppression(providerSuppression), true);
   assert.equal(isResendComplaintSuppression({ type: "email.suppressed", data: { email_id: "re_complaint", suppressed: { reason: "previous_complaint" } } }), true);
   const persistence = readFileSync("src/lib/email/persist-resend-event.ts", "utf8");
-  assert.ok(persistence.includes("email_delivery_suppressed_email = $4"));
+  assert.ok(persistence.includes("app.persist_resend_campaign_event($1,$2,$3,$4,$5,$6,$7,$8)"));
   assert.ok(persistence.includes("isResendComplaintSuppression(event)"));
+  assert.ok(persistence.includes("isPermanentResendBounce(event)"));
+  const webhookRoute = readFileSync("src/app/api/webhooks/resend/route.ts", "utf8");
+  assert.ok(webhookRoute.includes("getEmailWebhookDatabasePool"));
+  assert.ok(!webhookRoute.includes("databasePool"));
+  const leastPrivilege = readFileSync("database/migrations/0046_email_webhook_least_privilege.sql", "utf8");
+  assert.ok(leastPrivilege.includes("SECURITY DEFINER"));
+  assert.ok(leastPrivilege.includes("GRANT EXECUTE ON FUNCTION"));
+  assert.ok(readFileSync("scripts/provision-local-email-webhook-role.ts", "utf8").includes("NOLOGIN"));
+  assert.ok(leastPrivilege.includes("SET search_path = pg_catalog, app"));
   const migration = readFileSync("database/migrations/0045_email_campaign_tracking.sql", "utf8");
   assert.ok(migration.includes("email_delivery_suppressed_email text"));
   assert.ok(migration.includes("UPDATE (email_delivery_suppressed_at, email_delivery_suppressed_email"));

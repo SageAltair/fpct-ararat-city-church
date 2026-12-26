@@ -1,24 +1,17 @@
 import { NextResponse } from "next/server";
 import { databasePool } from "@/lib/auth";
+import { evaluateHealthChecks } from "@/lib/observability/health-check";
+import { persistOperationalFailure } from "@/lib/observability/operational-events";
+import { checkMediaStorageHealth } from "@/modules/media/infrastructure/storage";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  try {
-    await databasePool.query("SELECT 1");
-    return NextResponse.json({
-      status: "ok",
-      application: "fpct-ararat-city-church",
-      database: "connected",
-    });
-  } catch {
-    return NextResponse.json(
-      {
-        status: "degraded",
-        application: "fpct-ararat-city-church",
-        database: "unavailable",
-      },
-      { status: 503 },
-    );
-  }
+  const result = await evaluateHealthChecks(
+    () => databasePool.query("SELECT 1"),
+    checkMediaStorageHealth,
+    persistOperationalFailure,
+  );
+  const { httpStatus, ...body } = result;
+  return NextResponse.json(body, { status: httpStatus });
 }

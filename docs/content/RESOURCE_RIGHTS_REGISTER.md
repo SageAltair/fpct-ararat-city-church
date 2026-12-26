@@ -59,3 +59,12 @@ For each quarantined item, record:
 5. Person who reviewed and approved publication.
 
 **Current result:** 1 publication withdrawn, 10 static files quarantined, and the local database-backed library contains only the church logo. Public media publishing is now gated by a rights attestation and audit event. P0.1 remains **IN PROGRESS** until the quarantined items' evidence is reviewed, church leadership confirms the logo's ownership, and the staging media inventory is audited. The withdrawn PDF may still exist in older Git history; no history rewrite was performed.
+
+## Local re-verification - 2026-12-26
+
+- Rechecked the external quarantine directory: all 10 manifest entries exist and their SHA-256 hashes match (10 PASS, 0 FAIL). No quarantined file was restored.
+- Rechecked the repository public/ tree and tracked public files: no PDF, DOC/DOCX, ODT, EPUB, TXT, RTF, PPT/PPTX or XLS/XLSX publication file is present.
+- Removed the now-empty legacy static resource-card renderer from the public Resources page. The page continues to use the database-backed public media library.
+- The public media query now excludes any media asset currently referenced by church_settings.logo_url or favicon_url, so identity assets remain usable for site branding without being advertised as downloadable library publications.
+- The regression contract now checks the quarantined inventory, empty static catalogue, absence of legacy /Resources/ links, brand-asset exclusion query and public API wiring.
+- This is local source/inventory evidence. No staging media inventory or database-backed public API fixture was run. P0.1 remains IN PROGRESS pending rights-holder evidence for the 10 quarantined items, church leadership confirmation of logo ownership, and an authorized staging inventory.

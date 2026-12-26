@@ -34,6 +34,24 @@ export async function listMedia(publicOnly = false) {
   return result.rows;
 }
 
+/** Public resource listings must not treat the church's logo/favicon as downloadable publications. */
+export async function listPublicLibraryMedia() {
+  const result = await databasePool.query(
+    `SELECT media.*
+     FROM app.media_assets media
+     WHERE media.is_public=true
+       AND NOT EXISTS (
+         SELECT 1
+         FROM app.church_settings settings
+         WHERE settings.id=1
+           AND (settings.logo_url=media.file_url OR settings.favicon_url=media.file_url)
+       )
+     ORDER BY media.created_at DESC
+     LIMIT 300`,
+  );
+  return result.rows;
+}
+
 export async function createMedia(values: Record<string, unknown>, actor: string) {
   if (values.isPublic === true && (!values.rightsAttestation || typeof values.rightsAttestation !== "object")) {
     throw new Error("Rights evidence is required before public publishing.");

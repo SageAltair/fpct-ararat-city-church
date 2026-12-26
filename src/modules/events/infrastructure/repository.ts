@@ -2,6 +2,33 @@ import { databasePool } from "@/lib/auth";
 import { recordContentAudit } from "@/modules/content/infrastructure/audit";
 import { promoteAvailableEventWaitlist } from "@/modules/events/infrastructure/waitlist";
 
+export async function listAdminEventPages(requestedUpcomingPage=1,requestedPastPage=1) {
+  const pageSize=10;
+  const counts=await databasePool.query(
+    `SELECT (e.status IN ('draft','published') AND e.starts_at>=now()) AS is_upcoming,count(*)::int AS total
+     FROM app.church_events e GROUP BY 1`,
+  );
+  const totals={upcoming:0,past:0};
+  for(const row of counts.rows){if(row.is_upcoming)totals.upcoming=Number(row.total);else totals.past=Number(row.total);}
+  const upcomingTotalPages=Math.max(1,Math.ceil(totals.upcoming/pageSize));
+  const pastTotalPages=Math.max(1,Math.ceil(totals.past/pageSize));
+  const upcomingPage=Math.min(upcomingTotalPages,Math.max(1,Number.isInteger(requestedUpcomingPage)?requestedUpcomingPage:1));
+  const pastPage=Math.min(pastTotalPages,Math.max(1,Number.isInteger(requestedPastPage)?requestedPastPage:1));
+  const loadPage=async(isUpcoming:boolean,page:number)=>databasePool.query(
+    `SELECT e.*, (e.status IN ('draft','published') AND e.starts_at>=now()) AS is_upcoming,
+       count(r.id) FILTER (WHERE r.status<>'cancelled')::int AS registration_count
+     FROM app.church_events e LEFT JOIN app.event_registrations r ON r.event_id=e.id
+     WHERE (e.status IN ('draft','published') AND e.starts_at>=now())=$1
+     GROUP BY e.id ORDER BY e.starts_at DESC,e.created_at DESC,e.id DESC LIMIT $2 OFFSET $3`,
+    [isUpcoming,pageSize,(page-1)*pageSize],
+  );
+  const [upcomingResult,pastResult]=await Promise.all([loadPage(true,upcomingPage),loadPage(false,pastPage)]);
+  return {
+    upcoming:{items:upcomingResult.rows,page:upcomingPage,pageSize,total:totals.upcoming,totalPages:upcomingTotalPages},
+    past:{items:pastResult.rows,page:pastPage,pageSize,total:totals.past,totalPages:pastTotalPages},
+  };
+}
+
 export async function listEvents(publicOnly = false) {
   const result = await databasePool.query(
     `SELECT e.*, (e.status IN ('draft','published') AND e.starts_at >= now()) AS is_upcoming,

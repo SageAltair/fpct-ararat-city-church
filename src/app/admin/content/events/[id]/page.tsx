@@ -15,11 +15,11 @@ export default async function EventRegistrationsPage({params}:{params:Promise<{i
  const event=await getEvent(id);
  if(!event)notFound();
  const [registrations,total]=await Promise.all([listEventRegistrations(id),countEventRegistrations(id)]);
- return <main className="min-h-screen bg-[#f6f6f2] px-5 py-10 text-[#263b30] sm:px-8"><div className="mx-auto max-w-5xl">
-  <Link href="/admin/content" className="text-xs text-[#7b847c]"><AdminText sw="Matukio, mahubiri na midia" en="Events, sermons and media"/></Link>
-  <p className="mt-8 text-[10px] uppercase tracking-[.2em] text-[#a18450]">{event.event_number} · {event.status}</p>
+ return <main className="min-h-screen bg-[var(--fpct-admin-workspace-page)] px-5 py-10 text-[var(--fpct-admin-workspace-text)] sm:px-8"><div className="mx-auto max-w-5xl">
+  <Link href="/admin/content" className="text-xs text-[var(--fpct-admin-workspace-back-link)]"><AdminText sw="Matukio, mahubiri na midia" en="Events, sermons and media"/></Link>
+  <p className="mt-8 text-[10px] uppercase tracking-[.2em] text-[var(--fpct-admin-workspace-accent)]">{event.event_number} · {event.status}</p>
   <h1 className="mt-2 font-serif text-4xl">{event.title}</h1>
-  <p className="mt-2 text-sm text-[#6c766e]">{new Date(event.starts_at).toLocaleString("en-GB")} · {event.location||<AdminText sw="Mahali patatangazwa" en="Location to be announced"/>}</p>
+  <p className="mt-2 text-sm text-[var(--fpct-admin-workspace-muted)]">{new Date(event.starts_at).toLocaleString("en-GB")} · {event.location||<AdminText sw="Mahali patatangazwa" en="Location to be announced"/>}</p>
   <RegistrationRoster eventId={id} initial={registrations} total={total}/>
   <WaitlistManager eventId={id}/>
  </div></main>;

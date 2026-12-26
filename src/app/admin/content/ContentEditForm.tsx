@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import FeaturedImageUpload from "./FeaturedImageUpload";
+import ArticleRichTextEditor from "./ArticleRichTextEditor";
 import {useAdminLanguage} from "../AdminLanguage";
 
 type Item = {
@@ -17,6 +19,7 @@ type Item = {
   language: string;
   content_type: string;
   status: string;
+  featured_image_url?: string | null;
 };
 
 function dateInput(value: string | Date) {
@@ -34,6 +37,8 @@ export default function ContentEditForm({ item }: { item: Item }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [featuredImageUrl, setFeaturedImageUrl] = useState(item.featured_image_url || "");
+  const [content, setContent] = useState(item.content || "");
 
   async function submit(form: FormData) {
     setBusy(true);
@@ -49,6 +54,7 @@ export default function ContentEditForm({ item }: { item: Item }) {
           scripture: form.get("scripture"),
           summary: form.get("summary"),
           content: form.get("content"),
+          featuredImageUrl: featuredImageUrl || null,
           audioUrl: form.get("audio"),
           videoUrl: form.get("video"),
           sermonDate: form.get("date"),
@@ -69,12 +75,12 @@ export default function ContentEditForm({ item }: { item: Item }) {
   }
 
   return (
-    <div className="mt-4 border-t border-[#e1e3dc] pt-3">
-      <button type="button" onClick={() => setOpen(!open)} className="text-xs font-semibold text-[#526b58] underline">
+    <div className="mt-4 border-t border-[var(--fpct-ministry-border)] pt-3">
+      <button type="button" onClick={() => setOpen(!open)} className="text-xs font-semibold text-[var(--fpct-content-action-muted)] underline">
         {open ? t("Funga kihariri","Close editor") : t("Hariri chapisho","Edit publication")}
       </button>
       {open && (
-        <form action={submit} className="mt-3 grid gap-2 md:grid-cols-2">
+        <form action={submit} className="studio-edit-form mt-3 grid gap-2 md:grid-cols-2">
           <input name="title" required defaultValue={item.title} className="border p-2 text-sm" aria-label={t("Kichwa","Title")} />
           <input name="titleSw" defaultValue={item.title_sw || ""} className="border p-2 text-sm" aria-label={t("Kichwa kwa Kiswahili (hiari)","Swahili title (optional)")} placeholder={t("Kichwa kwa Kiswahili (hiari)","Swahili title (optional)")} />
           <select name="language" defaultValue={item.language === "en" ? "en" : "sw"} className="border p-2 text-sm" aria-label={t("Lugha","Language")}>
@@ -90,15 +96,18 @@ export default function ContentEditForm({ item }: { item: Item }) {
             <option value="published">{t("Imechapishwa","Published")}</option><option value="draft">{t("Rasimu","Draft")}</option><option value="archived">{t("Imewekwa kwenye kumbukumbu","Archived")}</option>
           </select>
           <textarea name="summary" rows={2} defaultValue={item.summary || ""} placeholder={t("Muhtasari kwa lugha iliyochaguliwa","Summary in selected language")} className="border p-2 text-sm md:col-span-2" />
-          <textarea name="content" rows={7} defaultValue={item.content || ""} placeholder={t("Maudhui kamili kwa lugha iliyochaguliwa","Full content in selected language")} className="border p-2 text-sm md:col-span-2" />
+          <input type="hidden" name="content" value={content} />
+          <ArticleRichTextEditor value={content} onChange={setContent} />
+          <input type="hidden" name="featuredImageUrl" value={featuredImageUrl} />
+          <FeaturedImageUpload value={featuredImageUrl} onChange={setFeaturedImageUrl} />
           <input name="audio" type="url" defaultValue={item.audio_url || ""} placeholder={t("Kiungo cha sauti","Audio URL")} className="border p-2 text-sm" />
           <input name="video" type="url" defaultValue={item.video_url || ""} placeholder={t("Kiungo cha video","Video URL")} className="border p-2 text-sm" />
-          <button disabled={busy} className="w-fit bg-[#263b30] px-4 py-2 text-xs text-white md:col-span-2">
+          <button disabled={busy} className="w-fit bg-[var(--fpct-admin-workspace-text)] px-4 py-2 text-xs text-white md:col-span-2">
             {busy ? t("Inahifadhi...","Saving…") : t("Hifadhi mabadiliko","Save changes")}
           </button>
         </form>
       )}
-      {message && <p role="status" className="mt-2 text-xs text-[#526b58]">{message}</p>}
+      {message && <p role="status" className="mt-2 text-xs text-[var(--fpct-content-action-muted)]">{message}</p>}
     </div>
   );
 }

@@ -24,4 +24,14 @@ for (const name of names) {
   assert.ok(register.includes(`\`${name}\``), `rights register must include ${name}`);
   assert.match(register, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') + '[\\s\\S]{0,160}QUARANTINED'));
 }
-console.log(`PUBLIC_RESOURCE_RIGHTS_PASS: ${names.length} items unavailable publicly and tracked in rights register`);
+const publicPage = fs.readFileSync(path.join(root, 'src/app/PublicPageContent.tsx'), 'utf8');
+assert.ok(!publicPage.includes('churchResourceCatalog'), 'public Resources page must not render the withdrawn static catalogue');
+assert.ok(!publicPage.includes('/Resources/'), 'public Resources page must not generate legacy static file links');
+const mediaRepository = fs.readFileSync(path.join(root, 'src/modules/media/infrastructure/repository.ts'), 'utf8');
+assert.match(mediaRepository, /export async function listPublicLibraryMedia\s*\(/, 'public library must use its dedicated safe query');
+assert.match(mediaRepository, /NOT EXISTS\s*\([\s\S]*settings\.logo_url=media\.file_url OR settings\.favicon_url=media\.file_url/, 'church identity media must be excluded from the downloadable resource library');
+const publicMediaRoute = fs.readFileSync(path.join(root, 'src/app/api/public/media/route.ts'), 'utf8');
+assert.match(publicMediaRoute, /listPublicLibraryMedia\(\)/, 'public media endpoint must use the brand-excluding query');
+assert.doesNotMatch(publicMediaRoute, /listMedia\(true\)/, 'public media endpoint must not expose every public media asset as a resource');
+assert.ok(fs.existsSync(path.join(root, 'public/assets/brand/fpct-logo.jpg')), 'the church logo must remain available as a public brand asset');
+console.log(`PUBLIC_RESOURCE_RIGHTS_PASS: ${names.length} quarantined items unavailable; legacy static catalogue removed; brand identity assets excluded from public library`);

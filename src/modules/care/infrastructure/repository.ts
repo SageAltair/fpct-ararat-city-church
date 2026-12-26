@@ -1,6 +1,33 @@
 import {databasePool} from "@/lib/auth";
 export async function getLinkedCareMember(userId:string){const r=await databasePool.query("SELECT id,concat_ws(' ',first_name,middle_name,last_name) AS name,member_number FROM app.members WHERE auth_user_id=$1 AND deleted_at IS NULL LIMIT 1",[userId]);return r.rows[0]??null}
 export async function listPrayerRequests(userId?:string,confidentiality?:string){const r=await databasePool.query(`SELECT p.id,p.request_number,p.requester_name,p.subject,p.request_text,p.confidentiality,p.status,CASE WHEN $1::text IS NULL THEN p.response_notes ELSE NULL END AS response_notes,p.member_response,p.created_at,p.closed_at,p.member_id,p.submitted_by,CASE WHEN $1::text IS NULL THEN p.assigned_to ELSE NULL END AS assigned_to,CASE WHEN $1::text IS NULL THEN u.name ELSE NULL END AS assigned_name,concat_ws(' ',m.first_name,m.middle_name,m.last_name) AS member_name FROM app.prayer_requests p LEFT JOIN public."user" u ON u.id=p.assigned_to LEFT JOIN app.members m ON m.id=p.member_id WHERE ($1::text IS NULL OR p.submitted_by=$1) AND ($2::text IS NULL OR p.confidentiality=$2) ORDER BY CASE p.status WHEN 'open' THEN 0 WHEN 'praying' THEN 1 WHEN 'answered' THEN 2 ELSE 3 END,p.created_at DESC LIMIT 300`,[userId??null,confidentiality??null]);return r.rows}
+export async function listPrayerRequestsPage(userId?:string,confidentiality?:string,requestedPage=1){
+ const pageSize=20;
+ const count=await databasePool.query(
+  "SELECT count(*)::int AS total FROM app.prayer_requests p WHERE ($1::text IS NULL OR p.submitted_by=$1) AND ($2::text IS NULL OR p.confidentiality=$2)",
+  [userId??null,confidentiality??null],
+ );
+ const total=Number(count.rows[0]?.total??0);
+ const totalPages=Math.max(1,Math.ceil(total/pageSize));
+ const page=Math.min(totalPages,Math.max(1,Number.isFinite(requestedPage)?Math.floor(requestedPage):1));
+ const result=await databasePool.query(
+  `SELECT p.id,p.request_number,p.requester_name,p.subject,p.request_text,p.confidentiality,p.status,
+   CASE WHEN $1::text IS NULL THEN p.response_notes ELSE NULL END AS response_notes,
+   p.member_response,p.created_at,p.closed_at,p.member_id,p.submitted_by,
+   CASE WHEN $1::text IS NULL THEN p.assigned_to ELSE NULL END AS assigned_to,
+   CASE WHEN $1::text IS NULL THEN u.name ELSE NULL END AS assigned_name,
+   concat_ws(' ',m.first_name,m.middle_name,m.last_name) AS member_name
+   FROM app.prayer_requests p
+   LEFT JOIN public."user" u ON u.id=p.assigned_to
+   LEFT JOIN app.members m ON m.id=p.member_id
+   WHERE ($1::text IS NULL OR p.submitted_by=$1) AND ($2::text IS NULL OR p.confidentiality=$2)
+   ORDER BY CASE p.status WHEN 'open' THEN 0 WHEN 'praying' THEN 1 WHEN 'answered' THEN 2 ELSE 3 END,p.created_at DESC,p.id DESC
+   LIMIT $3 OFFSET $4`,
+  [userId??null,confidentiality??null,pageSize,(page-1)*pageSize],
+ );
+ return {items:result.rows,total,page,pageSize,totalPages};
+}
+
 export async function getMyPrayerRequestsPage(userId:string,requestedPage=1,pageSize=25) {
  const size=Math.min(100,Math.max(1,Math.floor(pageSize)||25));
  const count=await databasePool.query("SELECT count(*)::int AS total FROM app.prayer_requests WHERE submitted_by=$1",[userId]);
@@ -46,6 +73,32 @@ export async function listCareStaff(){const r=await databasePool.query(`SELECT i
 export async function isCareStaff(userId:string){const r=await databasePool.query(`SELECT 1 FROM public."user" WHERE id=$1 AND role IN ('super_admin','pastor') LIMIT 1`,[userId]);return Boolean(r.rowCount)}
 export async function listCareMembers(){const r=await databasePool.query("SELECT id,member_number,concat_ws(' ',first_name,middle_name,last_name) AS name FROM app.members WHERE deleted_at IS NULL AND membership_status='active' ORDER BY first_name,last_name LIMIT 500");return r.rows}
 export async function listPastoralCases(actorUserId:string){const r=await databasePool.query(`SELECT c.id,c.case_number,c.member_id,c.assigned_to,c.case_type,c.priority,c.status,c.summary,to_char(c.due_date,'YYYY-MM-DD') AS due_date,c.created_at,concat_ws(' ',m.first_name,m.middle_name,m.last_name) AS member_name,m.member_number,u.name AS assigned_name,coalesce(n.notes,'[]'::json) AS notes FROM app.pastoral_cases c JOIN app.members m ON m.id=c.member_id LEFT JOIN public."user" u ON u.id=c.assigned_to LEFT JOIN LATERAL (SELECT json_agg(json_build_object('id',x.id,'note',x.note,'visibility',x.visibility,'created_at',x.created_at,'created_by_name',nu.name) ORDER BY x.created_at DESC) AS notes FROM app.pastoral_case_notes x LEFT JOIN public."user" nu ON nu.id=x.created_by WHERE x.case_id=c.id AND (x.visibility='pastoral' OR c.assigned_to=$1 OR c.opened_by=$1 OR x.created_by=$1)) n ON true ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,c.created_at DESC LIMIT 300`,[actorUserId]);return r.rows}
+export async function listPastoralCasesPage(actorUserId:string,requestedPage=1){
+ const pageSize=20;
+ const count=await databasePool.query("SELECT count(*)::int AS total FROM app.pastoral_cases");
+ const total=Number(count.rows[0]?.total??0);
+ const totalPages=Math.max(1,Math.ceil(total/pageSize));
+ const page=Math.min(totalPages,Math.max(1,Number.isFinite(requestedPage)?Math.floor(requestedPage):1));
+ const result=await databasePool.query(
+  `SELECT c.id,c.case_number,c.member_id,c.assigned_to,c.case_type,c.priority,c.status,c.summary,
+   to_char(c.due_date,'YYYY-MM-DD') AS due_date,c.created_at,
+   concat_ws(' ',m.first_name,m.middle_name,m.last_name) AS member_name,m.member_number,
+   u.name AS assigned_name,coalesce(n.notes,'[]'::json) AS notes
+   FROM app.pastoral_cases c
+   JOIN app.members m ON m.id=c.member_id
+   LEFT JOIN public."user" u ON u.id=c.assigned_to
+   LEFT JOIN LATERAL (
+    SELECT json_agg(json_build_object('id',x.id,'note',x.note,'visibility',x.visibility,'created_at',x.created_at,'created_by_name',nu.name) ORDER BY x.created_at DESC) AS notes
+    FROM app.pastoral_case_notes x
+    LEFT JOIN public."user" nu ON nu.id=x.created_by
+    WHERE x.case_id=c.id AND (x.visibility='pastoral' OR c.assigned_to=$1 OR c.opened_by=$1 OR x.created_by=$1)
+   ) n ON true
+   ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,c.created_at DESC,c.id DESC
+   LIMIT $2 OFFSET $3`,
+  [actorUserId,pageSize,(page-1)*pageSize],
+ );
+ return {items:result.rows,total,page,pageSize,totalPages};
+}
 export async function createPastoralCase(input:{memberId:string;caseType:string;priority:string;summary:string;assignedTo?:string|null;dueDate?:string|null},actor:string){
  const c=await databasePool.connect();
  try{

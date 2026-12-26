@@ -48,17 +48,17 @@ export default function MediaVisibilityButton({ id, isPublic }: { id: string; is
   return (
     <div className="mt-3">
       {!visible && !showRights && (
-        <button type="button" disabled={busy} onClick={() => setShowRights(true)} className="border border-[#dfe3da] px-3 py-2 text-xs font-semibold">
+        <button type="button" disabled={busy} onClick={() => setShowRights(true)} className="border border-[var(--fpct-content-media-control-border)] px-3 py-2 text-xs font-semibold">
           {t("Chapisha kwa umma", "Publish publicly")}
         </button>
       )}
       {visible && (
-        <button type="button" disabled={busy} onClick={() => void updateVisibility(false)} className="border border-[#dfe3da] px-3 py-2 text-xs font-semibold">
+        <button type="button" disabled={busy} onClick={() => void updateVisibility(false)} className="border border-[var(--fpct-content-media-control-border)] px-3 py-2 text-xs font-semibold">
           {busy ? t("Inasasisha...", "Updating...") : t("Weka kuwa ya faragha", "Make private")}
         </button>
       )}
       {showRights && (
-        <form onSubmit={submitRights} className="mt-3 grid gap-3 border border-[#e7d8b7] bg-[#fffdf7] p-3">
+        <form onSubmit={submitRights} className="mt-3 grid gap-3 border border-[var(--fpct-content-rights-border)] bg-[var(--fpct-content-rights-surface)] p-3">
           <p className="text-xs font-semibold">{t("Thibitisha haki kabla ya kuchapisha", "Verify rights before publishing")}</p>
           <label className="studio-field">
             <span>{t("Msingi wa haki", "Rights basis")} *</span>
@@ -92,7 +92,7 @@ export default function MediaVisibilityButton({ id, isPublic }: { id: string; is
           </label>
           <div className="flex gap-2">
             <button type="submit" disabled={busy} className="studio-primary">{busy ? t("Inasasisha...", "Publishing...") : t("Thibitisha na uchapishe", "Confirm and publish")}</button>
-            <button type="button" disabled={busy} onClick={() => setShowRights(false)} className="border border-[#dfe3da] px-3 py-2 text-xs">{t("Ghairi", "Cancel")}</button>
+            <button type="button" disabled={busy} onClick={() => setShowRights(false)} className="border border-[var(--fpct-content-media-control-border)] px-3 py-2 text-xs">{t("Ghairi", "Cancel")}</button>
           </div>
         </form>
       )}

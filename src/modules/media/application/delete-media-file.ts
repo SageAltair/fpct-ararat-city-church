@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { deleteMedia, getMediaAssetById, withMediaMutationLock } from "@/modules/media/infrastructure/repository";
+import { persistOperationalFailure } from "@/lib/observability/operational-events";
 import {
   deleteQuarantinedMedia,
   moveMediaToQuarantine,
@@ -37,9 +38,9 @@ async function deleteMediaFileUnlocked(id: string, actor: string, client: PoolCl
   } catch (error) {
     let restored = true;
     if (moved) {
-      await restoreMediaFromQuarantine(filename, quarantineFilename, isPublic).catch((restoreError) => {
+      await restoreMediaFromQuarantine(filename, quarantineFilename, isPublic).catch(async () => {
         restored = false;
-        console.error("Could not restore quarantined media after failed deletion", restoreError);
+        await persistOperationalFailure({ event: "media_storage_failed", operation: "restore" });
       });
     }
     if (!restored) throw new Error("Media deletion failed and the original file could not be restored automatically.");
@@ -58,12 +59,8 @@ export async function deleteMediaFile(id: string, actor: string) {
   try {
     await deleteQuarantinedMedia(pending.quarantineFilename, pending.isPublic);
     return { recordRemoved: true, fileCleanupPending: false };
-  } catch (error) {
-    console.error("Media record was deleted but quarantine cleanup is pending.", {
-      mediaId: id,
-      quarantineFilename: pending.quarantineFilename,
-      error,
-    });
+  } catch {
+    await persistOperationalFailure({ event: "media_storage_failed", operation: "delete" });
     return { recordRemoved: true, fileCleanupPending: true };
   }
 }

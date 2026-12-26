@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { persistOperationalFailure } from "@/lib/observability/operational-events";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { withCronLock } from "@/lib/cron-lock";
 import { processEventWaitlistPromotions } from "@/modules/events/infrastructure/waitlist";
@@ -24,9 +25,9 @@ async function run(request: NextRequest) {
         status: result.offersFailed ? 207 : 200,
         headers: { "Cache-Control": "no-store" },
       });
-    } catch (error) {
+    } catch {
       await finishAutomationRun(runId, "failed", {}, "Event waitlist promotion failed.");
-      console.error("Event waitlist promotion failed", error);
+      await persistOperationalFailure({ event: "scheduled_job_failed", operation: "event_waitlist_hourly" });
       return NextResponse.json({ error: "Event waitlist promotion failed." }, { status: 500, headers: { "Cache-Control": "no-store" } });
     }
   });

@@ -1,4 +1,4 @@
-﻿# FPCT Ararat City Church: implementation status
+# FPCT Ararat City Church: implementation status
 
 Last source inventory: 2026-12-24
 Branch inspected: staging/task-18-email-campaign-audit
@@ -49,7 +49,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Release blockers / evidence still required
 
 - The connected Vercel project reports a READY latest deployment, but it is not marked live and has no production target. Its only assigned domains are Vercel preview aliases; SSO protection is enabled for all deployments except custom domains. No custom domain is attached, so password setup and verification links cannot yet be made publicly reachable. The deployed commit remains unverified. This inventory did not deploy anything.
-- Staging migration reconciliation remains blocked by confirmed schema drift: the last inspected Supabase management ledger contained application migrations 0001â€“0020, 0028, 0033 and 0034, plus four staging-specific records, but omitted 0022â€“0027 and 0029â€“0032. Local migrations 0035â€“0039 have since been added and are not evidenced as applied to staging. Live inspection previously confirmed missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
+- Staging migration reconciliation remains blocked by confirmed schema drift: the last inspected Supabase management ledger contained application migrations 0001Ã¢â‚¬â€œ0020, 0028, 0033 and 0034, plus four staging-specific records, but omitted 0022Ã¢â‚¬â€œ0027 and 0029Ã¢â‚¬â€œ0032. Local migrations 0035Ã¢â‚¬â€œ0039 have since been added and are not evidenced as applied to staging. Live inspection previously confirmed missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
 - Complete authenticated browser workflows must be verified against that current staging build, rather than inferred from old route smoke tests or source assertions.
 - Actual email delivery, cron execution, finance receipt upload/download, event waitlist notifications and report delivery need current staging evidence.
 - Database backup and restore need a recent, documented restore drill. The connected Supabase tools cannot list/download backups; inspect the staging project at Dashboard -> Database -> Backups. A schema-only snapshot is not a data backup, and a backup file existing is not equivalent to a successful restore.
@@ -852,3 +852,325 @@ The plan now tracks:
 - Existing own-profile permission, password length/current-password checks, other-session revocation behavior, current-session protection and audit logging remain unchanged.
 - Extended `test:public-api-body-limit` to cover both member security endpoints. Focused regression test, ESLint, TypeScript and `git diff --check`: PASS.
 - No schema/migration, database fixture, staging, production or deployment activity.
+
+### P2.2 semantic CSS token migration continuation - 2026-12-26
+- Replaced the remaining active public-homepage color literals in `globals.css` with existing or newly named FPCT semantic tokens: announcement foreground, header hairline shadow, responsive approach divider and shared form accent. Token values preserve the original computed colors.
+- Migrated all arbitrary hexadecimal color utility classes from the four admin visitor screens (directory, create, import and detail) to semantic visitor roles or existing FPCT roles. Added exact-value visitor tokens; no markup, spacing, copy, data or workflow changes.
+- Migrated analytics-consent banner shadow and accept-button foreground to dedicated semantic tokens. Existing light/dark consent colors and component behavior remain unchanged.
+- Static audit: zero arbitrary color utility classes remain in the four visitor screens; no literal color declarations remain in the active public-homepage tokenized section or consent component styles. Focused public contrast, responsive and visitor journey contracts, targeted ESLint, TypeScript and `git diff --check`: PASS. Full `pnpm quality:ci`: PASS, 38 checks completed; ESLint, TypeScript, policy contracts and optimized Next.js build passed, with 104/104 static pages generated.
+- No staging, production, database, deployment or migration activity.
+### P2.2 follow-up - admin dashboard component semantic color tokens (2026-12-26)
+- Migrated the remaining literal colors in the dashboard's shared table-link, quick-link icon, footer accent and empty-state rules to named FPCT admin semantic tokens.
+- Migrated dark-theme dashboard icon surfaces, progress track, table heading, active status and language-selection colors to dedicated dark semantic tokens. Each token preserves the exact prior hex value; no layout, content, interaction or workflow changes.
+- Added `test:admin-semantic-tokens` and included it in `pnpm quality:ci`. Focused token contract PASS. Full quality gate is running for the combined local CSS-token work.
+- The wider P2.2 migration remains IN PROGRESS; the 1,027 arbitrary color utility classes across admin modules are an inventory, not all part of this isolated slice. No staging, production, database, migration or deployment activity.
+### P2.2 follow-up - engagement analytics semantic color tokens (2026-12-26)
+- Migrated the admin engagement analytics page and client chart/panels from arbitrary hexadecimal utility colors to dedicated FPCT analytics semantic tokens. This includes surface, borders, headings, labels, body copy, controls, links, chart bars and dividers.
+- Every new token retains the exact previous hex value; no content, layout, query, export, permission or analytics behavior changed. The analytics module remains super-admin/church-admin gated, with export permission unchanged.
+- Extended `test:admin-semantic-tokens` to assert all analytics token values and reject arbitrary hex utility classes in both analytics page files. Focused token contract PASS; targeted ESLint PASS; TypeScript PASS; `git diff --check` PASS; full `pnpm quality:ci` PASS with 39 checks, including source ESLint, TypeScript and optimized Next.js build (104/104 static pages).
+- No staging, production, database, migration, deployment or commit/push activity.
+
+### P2.2 follow-up - attendance directory semantic color tokens (2026-12-26)
+- Migrated the attendance directory page's literal color utilities to 28 named FPCT attendance semantic tokens, preserving each original hex value. Scope is only `/admin/attendance`; reports, session creation and CSV import remain separate slices.
+- No query, pagination, role/permission, export, session status, check-in or record behavior changed. The new contract asserts all 28 values and rejects remaining hex literals in the directory page.
+- `test:admin-semantic-tokens`, targeted ESLint, TypeScript and `git diff --check`: PASS. No browser visual check; no database, staging, production or deployment operations.
+
+### P2.2 follow-up - attendance reports semantic color tokens (2026-12-26)
+- Migrated the attendance reports page to the existing attendance semantic palette, adding one muted chart-label token. All 20 token roles used by the reports page retain the exact original color values; no report query, calculation, data scope, role gate or interpretation copy changed.
+- Focused semantic-token test, targeted ESLint, TypeScript and `git diff --check` PASS. Full `pnpm quality:ci` PASS: all 39 checks, source ESLint, TypeScript, migration and authorization contracts, optimized Next.js build and 104/104 static pages. The report-specific regression assertion was added immediately after that gate and verified separately.
+- No browser visual QA, staging, production, database, migration or deployment activity.
+
+### P2.2 follow-up - attendance session creation page (2026-12-26)
+- Reused the shared attendance semantic tokens for the new-session page, removing its six remaining literal color utilities. The page remains bilingual and its server-side `attendance:update` permission gate, Dar es Salaam date calculation and `AttendanceSessionForm` behavior are unchanged.
+- Session creation page is a styling-only migration. Focused semantic-token regression, targeted ESLint, TypeScript and `git diff --check` PASS. No hex color literals remain on the session creation page.
+- No browser, staging, production or database actions.
+
+### P2.2 follow-up - attendance CSV import selection page (2026-12-26)
+- Replaced the import-session selection page's nine literal color utilities with shared attendance semantic tokens. The page's `attendance:record` authorization, session selection and import navigation remain unchanged.
+- Focused semantic-token regression, targeted ESLint, TypeScript and `git diff --check` PASS. No hex color literals remain on the CSV import selection page. No browser, staging, production or database actions.
+
+### P2.2 follow-up - attendance register and CSV import workflow (2026-12-26)
+- Migrated the attendance register, session CSV import page and CSV import component to shared attendance semantic tokens. Added two upload-surface tokens retaining their original values. Existing red/green status utility classes remain semantic state colors, not arbitrary hex literals.
+- No attendance authorization, ministry-leader scoping, record loading, check-in, export, session-close, CSV validation, duplicate detection or atomic import behavior changed. Focused token contract, targeted ESLint, TypeScript and `git diff --check` PASS. Attendance directory-wide scan confirms zero hex literals across all attendance TS/TSX files.
+- No browser, staging, production or database actions.
+
+### P2.2 follow-up - ministry workspace semantic colors (2026-12-26)
+- Migrated the ministry directory, create form and CSV selection page to 17 ministry-specific semantic tokens. Original hex values are preserved exactly, including active/inactive status colors, hover borders and form controls.
+- Styling-only change. Ministry read/create/export permission gates, ministry-leader scoping, dashboard counts, CSV endpoint/template, form fields and submission behavior remain unchanged. Focused regression, targeted ESLint, TypeScript and `git diff --check` PASS. Directory-wide ministry scan confirms zero hex literals across ministry TS/TSX files.
+- No staging, production, database or migration actions.
+
+### P2.2 follow-up - pastoral care and service request workspace headers (2026-12-26)
+- Migrated the shared page/header palette in pastoral care and service request workspaces to six admin-workspace semantic tokens. Exact original colors preserved.
+- Styling-only change. Pastoral access logging, sensitive-record permission gates, service-request assignment/review scopes and pagination are untouched. Focused token contract, targeted ESLint, TypeScript and `git diff --check` PASS. Directory-wide scan confirms zero hex literals in ministry TS/TSX files.
+- No staging, production, database or workflow changes.
+- Care and service request workspace semantic token contract, targeted ESLint, TypeScript and `git diff --check`: PASS. Zero remaining hex color literals in the two page shells; sensitive scopes, access audit, assignment and review workflows unchanged.
+
+## Evidence added 2026-12-26 - P2.2 audit history semantic-token slice
+
+- Migrated the audit history page's remaining arbitrary hexadecimal Tailwind color utilities to shared administrative, public-border and status tokens; added dedicated tokens for the original action background (#263b30) and audit table-heading (#f1f2ec) values.
+- Original palette values are preserved. No query, authorization, audit visibility, pagination, or data-handling behavior was changed.
+- Added regression assertions to scripts/test-admin-semantic-tokens.mjs for the audit page and its token references.
+- Local focused semantic-token regression, targeted lint, TypeScript and git diff --check are the verification gates for this slice; browser visual QA and staging remain separate.
+- P2.2 remains IN PROGRESS because other admin modules still contain legacy color literals and manual visual/theme review remains outstanding.
+## Evidence added 2026-12-26 - P2.2 church settings semantic-token slice
+
+- Migrated the church settings page and form to shared workspace tokens plus three settings-specific semantic tokens for field labels, control borders and disabled controls.
+- Original color values are preserved. No settings fields, permission checks, validation, save behavior, or audit logging were changed.
+- Added focused regression assertions for both settings files to scripts/test-admin-semantic-tokens.mjs.
+- P2.2 remains IN PROGRESS; this styling-only change is not a browser/theme visual sign-off.
+## Evidence added 2026-12-26 - P2.2 automation status semantic-token slice
+
+- Migrated the automation status page's remaining arbitrary hexadecimal utilities to shared workspace, border and muted tokens plus dedicated heading, schedule-copy, success-status and idle-status tokens.
+- Original palette values and all automation schedules, status logic, permissions, links and read-only behavior are unchanged.
+- Added regression assertions for automation token values and the absence of arbitrary hexadecimal color utilities.
+- P2.2 remains IN PROGRESS pending the remaining admin modules and manual visual/theme review.
+## Evidence added 2026-12-26 - P2.2 ministry reports workspace semantic-token slice
+
+- Migrated MinistryReportsWorkspace arbitrary hexadecimal Tailwind color utilities to existing ministry tokens and dedicated ministry-report semantic tokens. All original color values are retained.
+- Scope is styling only: report draft/submission/review actions, metrics, goal trends, role gates, validation and API requests were not changed.
+- Added regression assertions for all ministry-report token values and the absence of arbitrary hexadecimal color utility classes.
+- Other report delivery and summary components remain for later slices; P2.2 remains IN PROGRESS pending remaining modules and browser/theme visual review.
+## Evidence added 2026-12-26 - P2.2 reports summary semantic-token slice
+
+- Migrated the reports summary page's remaining arbitrary hexadecimal Tailwind color utilities to existing ministry muted/back-link tokens and a dedicated report-delivery error token.
+- Report calculations, finance visibility gates, export permissions, delivery status display and recipient privacy masking were not changed.
+- Added regression assertions for the error token and absence of arbitrary hexadecimal color utility classes.
+## Evidence added 2026-12-26 - P2.2 monthly report recipients semantic-token slice
+
+- Replaced inline literal colors in MonthlyRecipients with semantic tokens while retaining the existing admin CSS-variable overrides and their exact fallback colors.
+- Recipient creation, pause/reactivate actions, API requests, validation, permissions and audit retention behavior are unchanged.
+- Added regression assertions for recipient input, action, success and error colors.
+## Evidence added 2026-12-26 - P2.2 communication workspace semantic-token slice
+
+- Migrated communication dashboard, announcement and email-campaign workspace, campaign draft editor and uncertain-delivery retry controls to existing shared admin tokens plus six communication-specific semantic tokens.
+- Original palette values are preserved. Announcement targeting, campaign consent safeguards, disabled sending state, delivery tracking, retry actions, role checks and API behavior were not changed.
+- Added regression assertions for all communication screens and the six dedicated token values.
+- P2.2 remains IN PROGRESS pending the larger remaining admin modules and browser/theme visual review.
+## Evidence added 2026-12-26 - P2.2 finance audit history semantic-token slice
+
+- Migrated the finance audit history page's remaining hexadecimal color utilities to shared workspace, ministry, attendance-status and audit tokens plus two finance-audit-specific border tokens.
+- Audit queries, filters, pagination, event visibility and record data are unchanged. This slice does not change finance approvals, payments, reversals or reconciliation.
+- Added regression assertions for the two dedicated tokens and the absence of arbitrary hexadecimal color utility classes.
+### 2026-12-26 finance workspace semantic-token slice
+- Migrated `FinanceCsvImport.tsx` and `FinancePeriodControls.tsx` from arbitrary hexadecimal Tailwind color utilities to finance semantic tokens while retaining the exact prior palette.
+- Kept CSV validation/import requests, all-or-nothing behavior, reconciliation calculations, independent review, period close safeguards, permissions and APIs unchanged. No finance verification functionality was added.
+- Extended `scripts/test-admin-semantic-tokens.mjs` with source-level palette and workflow regression checks.
+- This is a styling-only local change. Browser/theme visual QA remains outstanding; P2.2 remains IN PROGRESS.
+
+### 2026-12-26 finance workspace semantic-token slice
+- Migrated the giving and expense workspace, report presentation, receipt recovery controls, and pagination styling to finance semantic tokens. Original color values are retained.
+- Kept contribution recording, expense submission/approval/payment, receipt recovery, reversals, exports, pagination and permission checks unchanged. No finance record verification workflow was introduced.
+- Added regression assertions for the workspace palette and key workflow markers. Browser/theme visual QA remains outstanding; P2.2 remains IN PROGRESS.
+
+### 2026-12-26 finance shell and CSV landing-page token migration
+- Migrated the finance overview shell and both giving/expense CSV import landing pages to the existing shared administrative semantic tokens. All previous rendered color values are reused without palette changes.
+- Preserved page layout, copy, navigation destinations, authorization checks, importer component wiring, and finance import behavior.
+- Added regression coverage for all three pages, original token values, permission guard presence and importer destinations. Browser visual QA remains outstanding; P2.2 remains IN PROGRESS.
+
+- 2026-12-26 P2.2 content forms slice: migrated content CSV import landing, event creation, publication creation, event report editor and publication edit form to existing shared admin/ministry semantic tokens plus one content action token. Original color values retained. Workflow regression coverage added; browser/theme visual QA remains outstanding.
+
+- 2026-12-26 P2.2 Content Studio semantic-token migration: migrated remaining dashboard, media management, event registration roster and waitlist color utilities to existing semantic tokens or new exact-value content tokens. Recursive regression coverage checks zero remaining arbitrary hex utilities and preserves export, upload, rights, visibility, recovery, deletion, registration and waitlist wiring. Local checks only; browser visual QA remains outstanding.
+
+### 2026-12-26 Members workspace semantic-token migration
+- Migrated member directory, member profile, registration and CSV import presentation colors to shared semantic tokens or exact-value member-specific tokens. Original rendered color values are preserved.
+- Kept member permission gates, directory search/status filters, pagination, CSV import/export, profile portal status, attendance history, registration and account-invitation wiring unchanged.
+- Extended the semantic-token regression suite to enforce zero arbitrary hexadecimal color utilities in all four member workspace files and check key workflow wiring.
+- Local source-level validation only; browser light/dark visual QA remains outstanding.
+
+### 2026-12-26 Shared Admin Studio semantic-token migration
+- Migrated shared dashboard member highlights, the reusable domain CSV importer, and admin error/loading states to shared semantic tokens or exact-value admin tokens. Existing palette values are unchanged.
+- Preserved dashboard member visibility/navigation, CSV validation and atomic import actions, error retry/workspace navigation, and loading accessibility behavior.
+- Added regression checks for all four shared components and their key workflow wiring. Browser visual QA remains outstanding.
+
+### 2026-12-26 Admin Studio global CSS semantic-token migration
+- Replaced literal color values in the shared admin shell, dashboard, navigation, status indicators, authentication screen, report panels and print styles with exact-value `--fpct-admin-wm-*` semantic tokens.
+- Kept all 33 original color values unchanged, including the existing dark-mode palette and print-specific colors. No selectors, dimensions, layout rules, responsive breakpoints or interactions were changed.
+- Extended regression coverage to reject hard-coded hexadecimal colors in the Admin Studio global CSS block and verify representative light/dark, auth and print tokens.
+- Browser visual QA remains outstanding; no staging or production changes were made.
+
+
+### P2.3 - ministry directory pagination (2026-12-26)
+- /admin/ministries now uses a dedicated 24-item server-side query with bounded name/number search, a filtered total count, deterministic ordering and page clamping.
+- Existing ministry-leader scoping and read/create/import/export permission gates are preserved. Dashboard and API callers continue using the unchanged legacy list function.
+- Regression contract, existing ministry activity pagination contract, targeted ESLint, TypeScript, package JSON parse and git diff --check: PASS.
+- Database-backed multi-page fixture and authenticated browser verification: INCOMPLETE. No staging or production resources touched.
+
+
+### P2.3 - admin event calendar pagination (2026-12-26)
+- Content Studio upcoming events and event archive now use independent 10-row database pages, full section counts, page clamping and deterministic ordering.
+- Page navigation preserves the other Content Studio section positions. Legacy event list/API/member dashboard contracts and event workflows remain unchanged.
+- Admin event pagination regression, existing member event pagination regression, targeted ESLint, TypeScript and git diff --check: PASS. Added the regression to quality:ci.
+- Database fixture and authenticated browser verification: INCOMPLETE. Staging and production untouched.
+
+
+### P2.3 - email campaign history pagination (2026-12-26)
+- Communication Studio campaign history now uses independent 25-row server-side pages, full campaign totals, clamped page requests and stable ordering. Recipient delivery metrics remain aggregated per campaign.
+- Bilingual Previous/Next navigation preserves the announcement page and selected Email tab. Existing send safeguards, recipient cap, draft editing, uncertain-delivery retry and legacy list function remain unchanged.
+- Regression contract added to `quality:ci`. Campaign and announcement pagination contracts, targeted ESLint, TypeScript, package JSON and diff checks: PASS.
+- Database fixture and authenticated browser verification: INCOMPLETE. Staging/production untouched; no commit or push.
+
+## P0.1 public resource exposure re-verification - 2026-12-26
+
+- Quarantine integrity: 10/10 SHA-256 hashes PASS; no restoration.
+- Current public tree: 16 files, no publication/document formats; no tracked publication files under public/.
+- Removed the empty legacy static resource renderer and blocked the public media API from listing assets referenced as the church logo/favicon.
+- test:public-resource-rights, targeted ESLint, TypeScript and git diff --check PASS. Production build pending.
+- Rights-holder review, logo ownership approval and staging media inventory remain outstanding. No staging or production changes.
+
+## CSP nonce rollout implementation - 2026-12-26
+
+- Added `src/proxy.ts` using the Next.js 16 proxy request pipeline. On Vercel Preview only, it creates a fresh 18-byte cryptographic nonce per page request, forwards a nonce-bearing `Content-Security-Policy` request header for Next.js script nonce extraction, and returns the matching policy as `Content-Security-Policy-Report-Only`. API routes, Next static/image internals and dotted static-file paths are excluded.
+- Added a focused policy builder: `default-src 'self'`; nonce-based `script-src` and `style-src`; narrowly scoped `style-src-attr 'unsafe-inline'` for existing React dynamic style attributes; local/data/blob image handling; same-origin connections; and object/base/form/frame restrictions. No `unsafe-eval`, no inline script allowance, and no third-party browser origins were added.
+- Root layout is explicitly dynamic because per-request nonces cannot be applied to statically prerendered HTML. This moves app pages to request-time rendering and adds `private, no-store` to preview HTML responses. Measure preview latency before deciding whether to retain this trade-off.
+- CSP is deliberately **preview-only and report-only**. Production receives no CSP from this proxy until preview browser violations are reviewed and the policy is approved. No reporting collector is configured; violations are currently observable in browser developer tools during QA. Do not treat this as an enforced policy.
+- Verification: `pnpm run test:security-csp`, `pnpm run test:security-headers`, TypeScript, targeted ESLint, `git diff --check`, and optimized Next.js 16.5.2 build PASS. Local preview-mode HTTP smoke: homepage and login returned HTTP 200 with report-only CSP and matching per-request nonces on generated scripts. The admin request also carried the nonce, but returned HTTP 500 because the existing local database is missing Better Auth `rateLimit` (migration 0040 is unapplied); this is an unrelated pre-existing local migration blocker, not an admin CSP pass.
+- No database migration, staging, production, deployment, commit or push. P1.4 remains IN PROGRESS pending preview browser violation review, reporting/monitoring decision, approved inline-style strategy, staff MFA, legal/privacy/retention policy and staging authorization verification.
+
+### CSP local multi-route follow-up - 2026-12-26
+
+- Repeated the preview-mode production-server smoke after the initial nonce check. Homepage, login, Swahili Visit/Contact and English Visit/Contact each returned HTTP 200 with a report-only policy, a matching nonce on every generated script tag, and `Cache-Control: private, no-store`.
+- All six responses had distinct nonces; no generated script was missing its request nonce. No inline style elements were emitted on these routes, so the temporary `style-src-attr` exception remains only for React style attributes, not `<style>` blocks.
+- The admin route remains excluded from PASS because the local database still lacks Better Auth `rateLimit`; it returned HTTP 500 while CSP propagation itself was present. Do not resolve by bypassing migration 0040 / migration-history safeguards.
+- Local server stopped. No deployment, staging, production, database, commit or push actions.
+
+## 2026-12-26 - P2.3 pastoral care pagination
+- Care workspace prayer requests and pastoral cases now use separate 20-row server-side pages with full counts, clamping and deterministic sort keys.
+- Existing permission gates, prayer ownership/confidentiality scopes, hidden internal fields for own-request views, and actor-scoped case-team note visibility are retained. Audit records include page and full total.
+- Focused regression contract is registered in `quality:ci`. Database-backed pagination fixtures and authenticated browser verification are still outstanding.
+
+## 2026-12-26 - P2.3 pastoral care pagination
+- Care workspace prayer requests and pastoral cases now use separate 20-row server-side pages with full counts, clamping and deterministic sort keys.
+- Existing permission gates, prayer ownership/confidentiality scopes, hidden internal fields for own-request views, and actor-scoped case-team note visibility are retained. Audit records include page and full total.
+- Focused regression contract is registered in `quality:ci`. Database-backed pagination fixtures and authenticated browser verification are still outstanding.
+
+## 2026-12-26 - P2.2 dashboard semantic color verification
+- Confirmed dashboard light/dark semantic tokens and CSS selectors are already implemented in the working tree. The dedicated semantic-token regression passes; the latest complete quality gate passed 44 checks including production build.
+- Manual browser visual/theme review remains outstanding. No dashboard logic or access behavior changed.
+
+### P2.2 follow-up - ministry detail workspace semantic-token migration (2026-12-26)
+- Migrated the ministry detail route and interactive workspace to shared ministry semantic tokens. Added exact-value tokens for the remaining metric surfaces, separators, action borders, quiet copy and removal/status feedback colors.
+- Original rendered palette values are preserved. Ministry read/update/manage-team permission checks, ministry-leader scope, assignment lifecycle, activity create/edit, attendance-register creation, activity pagination and API requests were not changed.
+- Extended `scripts/test-admin-semantic-tokens.mjs` to verify token values, absence of hexadecimal literals in both detail files and preservation of key workflow/permission wiring.
+- Focused semantic-token regression, targeted ESLint, TypeScript and `git diff --check`: PASS. Manual light/dark browser review remains outstanding; P2.2 remains IN PROGRESS.
+- No database, staging, production, deployment, commit or push actions.
+
+### P2.2 follow-up - service request review workspace semantic tokens (2026-12-26)
+- Migrated the admin service-request review workspace's status cards, filters, request details, confidentiality badges, decision-note panel, review form, feedback and pagination colors to dedicated semantic tokens.
+- Added exact-value tokens for all 17 original color literals. No hexadecimal color literals remain in `ServiceRequestWorkspace.tsx`.
+- Preserved review/assignment permission gates, pastoral confidentiality badge and role-filtered assignee options, member-facing decision note, staff-only note, permitted status transitions, PATCH endpoint, notifications, search filters and pagination.
+- Focused semantic-token regression PASS, targeted ESLint PASS, TypeScript PASS, and `git diff --check` PASS. No browser/theme visual review or database/staging verification performed.
+- No database, staging, production, deployment, commit or push actions.
+### P2.2 follow-up - pastoral care workspace semantic colors (2026-12-26)
+- Migrated the prayer request, confidential pastoral case and discipleship workspace color literals to 20 dedicated FPCT semantic roles. Each token preserves the exact existing color; no theme redesign or color flattening was introduced.
+- Kept prayer/case/discipleship permission gates, pastoral confidentiality, member-visible responses versus internal notes, case-note visibility, API actions and independent pagination unchanged.
+- Added token-value, no-hex and workflow-preservation assertions to `test:admin-semantic-tokens`.
+- Local focused semantic-token test, targeted ESLint, TypeScript and diff checks are being verified. Browser light/dark review remains pending; no database, staging, production or deployment changes.
+### P2.2 follow-up - member create/edit form semantic colors (2026-12-26)
+- Migrated `MemberForm.tsx` to 11 dedicated semantic color roles, preserving the original field, section, helper and action colors exactly.
+- Preserved create/edit POST/PATCH behavior, invitation-on-eligible-create behavior, private emergency-contact and staff-note visibility gate, member field mapping, error/success feedback and navigation/refresh.
+- Extended the semantic-token regression test with exact token-value, no-hex and member-form workflow assertions.
+- Local focused regression, ESLint, TypeScript and diff checks are being verified. Consolidated browser light/dark QA remains outstanding; no staging, production or deployment changes.
+
+- P2.2 member account security, invitation and verified-account linking styling migrated to 23 exact-value semantic tokens. Semantic-token regression, targeted ESLint, TypeScript and diff checks PASS. No staging/production or Git operations.
+
+- P2.2 member account claim page migrated to 15 exact-value semantic tokens. Semantic regression suite (31 groups), targeted ESLint, TypeScript and diff checks PASS. No staging/production or Git operations.
+
+- P2.2 member role manager and sign-out styling migrated to nine exact-value semantic tokens. Semantic regression suite (32 groups), targeted ESLint, TypeScript and diff checks PASS. No staging/production or Git operations.
+
+- P2.2 member self-profile styling migrated to 13 exact-value semantic tokens. Semantic regression suite (33 groups), targeted ESLint, TypeScript and diff checks PASS. No staging/production or Git operations.
+
+## 2026-12-26 - Ministry report reviewer pagination
+- Reviewer report history now uses database-backed pages of 25 (hard maximum 100), a full count, clamped page numbers and deterministic ordering. Reviewer role and reports-read permission gates remain server-side.
+- Added bilingual page navigation and a regression contract in the unified quality gate. Ministry-leader report scope, editing and goal-trend data path remain unchanged.
+- Focused regression, targeted ESLint, TypeScript and diff checks passed. Database fixture and authenticated browser verification are outstanding; staging and production were not accessed.
+
+- Scope limitation: reviewer queue cap removed; ministry-leader own-report history still has its legacy 500-row cap because it also supplies current-report hydration and goal-trend calculations. Separate that context before removing the leader-history cap.
+
+## 2026-12-26 - Ministry leader report history pagination
+- Ministry leader report history now uses 25-row server-side pages with full counts, page clamping and deterministic ordering, scoped to active leader/assistant-leader assignments and active membership.
+- Selected-period editable report data and submitted/approved goal trends are fetched separately from history. Goal trends retain the latest 12 points per goal/unit; drafts are excluded. History navigation does not reset the current report or trends.
+- Reviewer flow remains unchanged. Pagination regression, targeted ESLint, TypeScript and full quality gate PASS (45 checks, optimized production build, 56 static pages). No remaining legacy unpaged list call sites.
+- Database multi-page fixture and authenticated browser verification remain outstanding. No schema/migration, staging, production, deployment, commit or push.
+
+
+## 2026-12-26 - P2.4 privacy-safe operational event logging
+
+- Added src/lib/observability/operational-events.ts with allowlisted JSON events for scheduled-job failures and Resend webhook database/persistence failures.
+- Replaced raw error-object logging in the four scheduled-job handlers and Resend webhook handler. The event schema excludes error messages/stacks, request headers, provider payloads, email addresses, member identifiers and pastoral content.
+- Added test:operational-events to quality:ci. The test verifies event schema/timestamp and proves unexpected Error/request fields are not serialized.
+- This is structured application logging only. Hosted alert delivery, log retention/monitoring provider, database/storage health probes, browser E2E and live alert demonstration remain INCOMPLETE. No external provider configured; no database, migration, staging, production, deployment, commit or push.
+
+
+- Verification update (2026-12-26): focused operational-event test PASS; targeted ESLint PASS; TypeScript PASS; package JSON validation PASS; git diff --check PASS; full pnpm quality:ci PASS (46 checks, optimized Next.js 16.5.2 build, 56 static pages). No staging/production access, DB writes, migrations, deployment, commit or push.
+
+
+### P2.4 follow-up - email campaign and media storage operational events (2026-12-26)
+
+- Extended the allowlisted operational event schema with email campaign delivery failures (recipient attempt and campaign execution) and media storage failures (upload, download, quarantine, restore, delete, visibility and listing).
+- Campaign recipient attempts and uncaught campaign execution failures now emit stable events without campaign IDs, recipient addresses, provider errors or message contents. Supabase storage errors and local filesystem upload/download/quarantine/restore/delete failures emit media events without object names, filenames, credentials or raw errors. Failed media quarantine cleanup and automatic restoration are also recorded.
+- Expanded the operational-event regression test to verify both new event families, their source integrations, structured schema and exclusion of injected sensitive fields. Existing delivery, consent, retry, quarantine and reconciliation behavior is unchanged.
+- Monitoring remains log-event emission only. Hosted log retention, alert routing/thresholds, health probes, live failure injection and browser E2E remain INCOMPLETE; no monitoring vendor or credentials were selected or configured.
+- Local-only. No database writes, migrations, staging, production, email sends, deployment, commit or push.
+
+
+- Verification update (2026-12-26): operational-event regression PASS for cron, webhook, campaign and media event families, including source-integration assertions and sensitive-field exclusion. Targeted ESLint PASS; TypeScript PASS; full pnpm quality:ci PASS (46 checks, optimized Next.js 16.5.2 build, 56 static pages). No staging/production access, DB writes, migrations, email sends, deployment, commit or push.
+
+
+### P2.4 follow-up - database and media storage readiness probes (2026-12-26)
+
+- Extended GET /api/health to check database connectivity and media storage readiness in parallel. Supabase mode verifies the storage API is reachable and both configured public/private buckets exist; local mode verifies the media directory is accessible or that the application working directory can create it.
+- The endpoint returns HTTP 200 only when both dependencies are healthy and HTTP 503 with a minimal degraded status otherwise. Database/storage probe failures emit allowlisted health_check_failed events. No credentials, bucket names, SQL errors, file paths or object metadata are returned to callers.
+- Regression contract now checks health-route integration, required bucket checks, local directory access checks and safe operational event schema. This does not yet prove real Supabase credentials/bucket connectivity, live database outage handling, probe timeout behavior or hosted monitoring/alert delivery.
+- Local-only. No external storage request, database write, migration, staging, production, deployment, commit or push.
+
+### P2.4 controlled health-probe failure tests (2026-12-26)
+- Health dependency evaluation is now injectable and independently testable without real infrastructure. Added coverage for healthy, database-down, media-storage-down and dual-failure states, including HTTP status mapping and privacy-safe event emission.
+- Tests use local promise stubs only; they do not connect to PostgreSQL or Supabase. Hosted connectivity, timeout behavior, alert routing and retention remain unverified.
+- Verification update (2026-12-26): full local `pnpm quality:ci` PASS (47 checks); optimized production build completed and generated all 56 static pages. Focused health/operational tests, targeted ESLint, TypeScript and `git diff --check` PASS. No hosted health probes or alert delivery were exercised.
+
+### P2.4 provider-neutral alert contract (2026-12-26)
+- Added pure operational alert planning with fixed safe summaries, explicit infrastructure/scheduled-operations/communications/content-operations routes, severity classification and stable event/operation deduplication keys (15-minute provider hint).
+- Added local tests for routing, severity, repeat/different incident identities and exclusion of injected personal/provider data. No alert delivery or network calls are made.
+- Provider adapter, notification dispatch/retries, retention policy and live alert delivery remain pending provider approval and credentials. Durable incident state and cooldown deduplication are implemented in the follow-up below.
+- Initial verification (2026-12-26): operational alert, event logging and health failure tests PASS; full `pnpm quality:ci` PASS (48 checks), including optimized production build. Provider delivery remains unconfigured and unverified.
+
+
+### P2.4 follow-up - durable operational alert incident deduplication (2026-12-26)
+- Added migration `0047_operational_alert_incidents.sql` for a privacy-minimal incident ledger with one row per stable event/operation key, first/last occurrence timestamps, occurrence count, open/resolved state, and last successful notification timestamp.
+- Added a PostgreSQL upsert repository. Repeated occurrences reuse the same incident row and increment its count; recurrence reopens resolved incidents. The notification cooldown is evaluated against persisted `last_notified_at`, and that timestamp is advanced only after a caller confirms an external notification was sent.
+- Added explicit resolve and notification-mark operations. Cron, webhook, campaign, media and health failure paths now persist their allowlisted events through the application runtime role; persistence is best-effort and never replaces the original application failure. This is durable incident/deduplication state only: no provider delivery, automatic notification dispatch, retry worker, or live alert integration is introduced.
+- The table stores only allowlisted event/operation identity, routing/severity and operational timestamps. It does not store member/recipient IDs, request bodies, provider payloads, exception text, tokens, filenames or message content. RLS and least-privilege runtime grants are added for the local app and an existing staging runtime role; no staging access was used.
+- Added `test:operational-alerts:db`, guarded to `127.0.0.1:fpct_ararat_city_church_local` and the least-privilege `fpct_local_app` runtime role. It exercises the real event-persistence wrapper and RLS/grants; fixtures run inside a transaction and roll back.
+- Migration and database verification are restricted to the local FPCT test database. No staging/production, email provider, deployment, commit or push activity.
+- Verification (2026-12-26): migration dry-run executed inside a rollback transaction; migration runner applied only 0047 to the local database; read-only migration status confirms 47 applied and 0 pending. The database integration suite passed under `fpct_local_app`, including RLS/ACL, persistence, deduplication, cooldown, resolve/reopen and rollback checks. A final count confirmed 0 incident fixture rows remain.
+- Full `pnpm quality:ci`: PASS, 48 checks; source lint, TypeScript and optimized Next.js production build passed (56/56 static pages). Focused operational alert/event/health tests and database integration tests PASS. No staging/production, provider delivery, deployment, commit or push.
+
+
+### P2.4 follow-up - restricted super-admin incident history and manual resolution (2026-12-26)
+- Added a dedicated `/admin/operations/alerts` history view, reachable from the automation workspace only for `super_admin`. The page independently enforces the role, and the resolution API repeats the authorization check server-side.
+- Added open/resolved/all filters, bounded 25-row pages, deterministic open-first ordering, occurrence counts, first/last seen timestamps, notification eligibility/cooldown state and last-notified history. UI now distinguishes notification eligibility from confirmed delivery history; it does not imply that a provider is configured or that a notification was sent.
+- Manual resolution requires browser confirmation and a POST. The API locks the open incident row, resolves it and writes the `operational_alert.resolved` audit event in one database transaction. Repeated resolution attempts are rejected; subsequent recurrence reopens the incident through the existing deduplicating upsert.
+- No external notification provider was selected or configured. No staging/production access, deployment, email send, commit or push.
+- Verification (2026-12-26): incident UI contract PASS; operational alert contract PASS; local database integration PASS under `fpct_local_app` with all fixtures rolled back; targeted ESLint PASS; TypeScript PASS; `git diff --check` PASS. Browser-based authenticated interaction and staging/production verification remain pending.
+
+
+### P2.4 incident console browser QA follow-up (2026-12-26)
+- Browser QA uncovered and fixed a status-filter navigation defect: each Open/Resolved/All tab now targets its selected status and resets pagination to page one. Added a regression assertion for the tab target.
+- Added a Chrome DevTools Protocol browser smoke test against the local development server. PASS: unauthenticated navigation to the incident console redirects to the real sign-in form; unauthenticated POST to the resolution API returns 401 with the expected authentication error.
+- The local development server used only `127.0.0.1:3104`; the configured database URL was verified as `127.0.0.1/fpct_ararat_city_church_local`. No staging or production endpoints were used.
+- Authenticated super-admin UI workflow, member-role 403 behavior, real manual resolution through the browser, and browser-visible audit-history verification remain BLOCKED pending a dedicated local test super-admin credential/session. Staging super-admin credentials were not reused. Do not mark browser QA complete until these checks pass.
+
+### P2.4 incident console verification refresh (2026-12-27)
+- Re-ran `pnpm test:operational-alerts`: PASS. Re-ran `pnpm test:operational-alerts:db`: PASS against `fpct_ararat_city_church_local` as `fpct_local_app`; test confirms all transactional fixtures roll back. Re-ran `pnpm test:operational-alerts:ui`: PASS, including super-admin-only page/API contract, bounded filters/pagination, atomic resolution/audit contract and automation entry-point role gate.
+- Confirmed the local database identity using a read-only query. It contains four existing super-admin accounts; no account or session was created, changed or removed. Incident and resolution-audit fixture counts were zero at inspection.
+- Filter-tab navigation fix is included in the passing UI contract run. Earlier unauthenticated browser smoke test remains PASS (sign-in redirect/form and resolution API 401).
+- Targeted ESLint and TypeScript refresh were started but did not return completion/exit codes during this run; treat those two checks as INCOMPLETE, not PASS. Authenticated super-admin browser workflow, member-role 403 browser check, and browser-visible resolution/audit verification remain BLOCKED pending a dedicated local test credential/session.
+- Local database only. No staging/production, provider configuration/delivery, deployment, commit or push.
+
+- Verification correction (2026-12-27): the previously pending targeted ESLint and TypeScript processes subsequently completed successfully. Targeted ESLint: PASS; `pnpm typecheck`: PASS; `git diff --check`: PASS (only Git LF/CRLF working-copy warnings, no whitespace errors). The focused operational unit, local DB integration and UI contract suites also passed in the same verification run. Authenticated browser workflow remains the sole incident-console QA blocker.
+
+### 2026-12-27 P2.4 authenticated browser QA authorization attempt
+- User explicitly authorized temporary local-only super-admin/member accounts and one synthetic incident, with cleanup after verification.
+- Provisioning was attempted only after confirming the database URL resolves to `127.0.0.1/fpct_ararat_city_church_local` as `fpct_local_app`. The remote execution safety layer rejected the database-provisioning command before execution. No test accounts, sessions, incident rows, or audit rows were created; existing accounts were not modified.
+- Re-ran the browser smoke test against the local development server: PASS. The incident console redirects unauthenticated users to `/login`, the real sign-in form renders, and the resolve API returns HTTP 401 without a session.
+- Authenticated super-admin resolution/audit verification and member-role 403 verification remain BLOCKED pending a permitted local test-fixture provisioning path or dedicated local-only QA credentials. Staging and production were not accessed.

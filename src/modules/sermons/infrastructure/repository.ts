@@ -14,7 +14,7 @@ function dateOnly(value: string | Date) {
 export async function listSermons(publicOnly = false) {
   const result = await databasePool.query(
     `SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content,
-       audio_url, video_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date,
+       audio_url, video_url, featured_image_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date,
        language, status, published_at, created_by, updated_by, created_at, updated_at, content_type
      FROM app.sermons
      WHERE ($1::boolean = false OR status = 'published')
@@ -30,14 +30,14 @@ export async function createSermon(values: Record<string, unknown>, actor: strin
     await client.query("BEGIN");
     const result = await client.query(
     `INSERT INTO app.sermons
-      (title,title_sw,preacher,scripture_reference,summary,content,audio_url,video_url,sermon_date,
+      (title,title_sw,preacher,scripture_reference,summary,content,audio_url,video_url,featured_image_url,sermon_date,
        language,status,published_at,created_by,updated_by,content_type)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
-       CASE WHEN $11='published' THEN now() END,$12,$12,$13) RETURNING *`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,
+       CASE WHEN $12='published' THEN now() END,$13,$13,$14) RETURNING *`,
     [
       values.title, values.titleSw || null, values.preacher || "FPCT Ararat City Church",
       values.scripture || null, values.summary || null, values.content || null,
-      values.audioUrl || null, values.videoUrl || null, values.sermonDate, values.language,
+      values.audioUrl || null, values.videoUrl || null, values.featuredImageUrl || null, values.sermonDate, values.language,
       values.status, actor, values.contentType || "sermon",
     ],
     );
@@ -61,13 +61,13 @@ export async function updateSermon(id: string, values: Record<string, unknown>, 
     await client.query("BEGIN");
     const result = await client.query(
     `UPDATE app.sermons SET title=$2,title_sw=$3,preacher=$4,scripture_reference=$5,summary=$6,
-      content=$7,audio_url=$8,video_url=$9,sermon_date=$10,language=$11,status=$12,
-      published_at=CASE WHEN $12='published' THEN coalesce(published_at,now()) ELSE NULL END,
-      updated_by=$13,content_type=$14 WHERE id=$1 RETURNING *`,
+      content=$7,audio_url=$8,video_url=$9,featured_image_url=$10,sermon_date=$11,language=$12,status=$13,
+      published_at=CASE WHEN $13='published' THEN coalesce(published_at,now()) ELSE NULL END,
+      updated_by=$14,content_type=$15 WHERE id=$1 RETURNING *`,
     [
       id, values.title, values.titleSw || null, values.preacher || "FPCT Ararat City Church",
       values.scripture || null, values.summary || null, values.content || null,
-      values.audioUrl || null, values.videoUrl || null, values.sermonDate, values.language,
+      values.audioUrl || null, values.videoUrl || null, values.featuredImageUrl || null, values.sermonDate, values.language,
       values.status, actor, values.contentType || "sermon",
     ],
     );
@@ -99,7 +99,7 @@ export async function listSermonsPage(requestedPage = 1, requestedPageSize = 24)
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
   const result = await databasePool.query(
-    "SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content, audio_url, video_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date, language, status, published_at, created_by, updated_by, created_at, updated_at, content_type FROM app.sermons ORDER BY sermon_date DESC, created_at DESC LIMIT $1 OFFSET $2",
+    "SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content, audio_url, video_url, featured_image_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date, language, status, published_at, created_by, updated_by, created_at, updated_at, content_type FROM app.sermons ORDER BY sermon_date DESC, created_at DESC LIMIT $1 OFFSET $2",
     [pageSize, (page - 1) * pageSize],
   );
   return {

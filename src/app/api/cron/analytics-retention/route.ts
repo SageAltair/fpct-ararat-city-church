@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { persistOperationalFailure } from "@/lib/observability/operational-events";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { withCronLock } from "@/lib/cron-lock";
 import { beginAutomationRun, finishAutomationRun } from "@/modules/website/infrastructure/automation-runs";
@@ -24,9 +25,9 @@ async function run(request: NextRequest) {
       const result = { deleted, expiredRateLimitCountersDeleted, retentionDays: 180 };
       await finishAutomationRun(runId, "succeeded", result);
       return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
-    } catch (error) {
+    } catch {
       await finishAutomationRun(runId, "failed", {}, "Analytics and rate-limit retention cleanup failed.");
-      console.error("Analytics and rate-limit retention cleanup failed", error);
+      await persistOperationalFailure({ event: "scheduled_job_failed", operation: "analytics_retention_daily" });
       return NextResponse.json({ error: "Retention cleanup failed." }, { status: 500, headers: { "Cache-Control": "no-store" } });
     }
   });

@@ -3,6 +3,10 @@ import "./globals.css";
 import "./fpct-design-overrides.css";
 import PublicSiteChrome from "./components/PublicSiteChrome";
 import { ThemeProvider } from "./ThemeProvider";
+
+// Per-request CSP nonces cannot be attached to statically prerendered HTML.
+export const dynamic = "force-dynamic";
+
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 export const metadata: Metadata = {
  title:{default:"FPCT Ararat City Church | Wafikie. Wabadilishe. Wawezeshe.",template:"%s | FPCT Ararat City Church"},

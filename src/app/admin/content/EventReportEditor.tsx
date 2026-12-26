@@ -53,7 +53,7 @@ export default function EventReportEditor({ event }: Props) {
 
   return (
     <div className="mt-3">
-      <button type="button" onClick={() => setOpen(!open)} className="text-xs font-semibold text-[#526b58] underline">
+      <button type="button" onClick={() => setOpen(!open)} className="text-xs font-semibold text-[var(--fpct-content-action-muted)] underline">
         {open ? t("Funga kihariri cha taarifa","Close report editor") : t("Ongeza / sasisha taarifa ya tukio","Add / update event report")}
       </button>
       {open && (
@@ -63,14 +63,14 @@ export default function EventReportEditor({ event }: Props) {
             rows={5}
             defaultValue={event.description || ""}
             placeholder={t("Nini kilitokea? Shiriki mambo muhimu, mahudhurio, ushuhuda, matokeo na hatua zinazofuata.","What happened? Share highlights, attendance milestones, testimonies, outcomes and next steps.")}
-            className="w-full border border-[#e1e3dc] p-3 text-sm"
+            className="w-full border border-[var(--fpct-ministry-border)] p-3 text-sm"
           />
-          <button disabled={busy} className="w-fit bg-[#263b30] px-4 py-2 text-xs text-white">
+          <button disabled={busy} className="w-fit bg-[var(--fpct-admin-workspace-text)] px-4 py-2 text-xs text-white">
             {busy ? t("Inahifadhi...","Saving…") : t("Hifadhi taarifa ya tukio","Save event report")}
           </button>
         </form>
       )}
-      {message && <p role="status" className="mt-2 text-xs text-[#526b58]">{message}</p>}
+      {message && <p role="status" className="mt-2 text-xs text-[var(--fpct-content-action-muted)]">{message}</p>}
     </div>
   );
 }

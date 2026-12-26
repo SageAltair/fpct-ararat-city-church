@@ -21,6 +21,8 @@ EMAIL_FROM=FPCT Ararat City Church <your-controlled-mailbox@gmail.com>
 4. Restart the Next.js development server after changing environment variables.
 5. Run \`pnpm email:test\`. The test is sent only to \`EMAIL_TEST_TO\` if set, otherwise \`CONTACT_EMAIL\`.
 
+For local sign-in and password-reset testing, run the app on http://localhost:3000 (the default trusted local origin) and open that exact host in the browser. If you use another port, add its exact origin to BETTER_AUTH_TRUSTED_ORIGINS. In development only, password-reset and verification emails may use a loopback BETTER_AUTH_URL; open the link on the same computer. Production still requires FPCT_PUBLIC_APP_URL to be a public HTTPS domain.
+
 Gmail SMTP is suitable for controlled development/testing, not bulk church campaigns. Gmail sending limits and anti-abuse controls apply.
 
 ## 2. Production Resend setup
@@ -37,7 +39,7 @@ Set `EMAIL_PROVIDER=resend` when Resend webhooks and idempotent campaign deliver
 
 1. Ensure the member record has the correct email address.
 2. Sign in as the super administrator.
-3. Open Admin → Members → the member profile.
+3. Open Admin â†’ Members â†’ the member profile.
 4. Select **Invite member to portal**.
 5. The member receives password setup and email verification messages.
 6. The member sets a password, verifies the email, and can then sign in.
@@ -72,3 +74,30 @@ Invitations create member-role accounts only. The invitation endpoint is restric
 - The webhook stores provider event IDs and message IDs, deduplicates repeated event deliveries, and stores only the clicked link's hostname, not its full URL or query string. Complaint events revoke the matched member's email consent and create an audit entry.
 - Migration `0045_email_campaign_tracking.sql` is pending. Do not apply it while the local migration checksum gate is blocked by historical migrations 0024 and 0037.
 - The endpoint has not been registered or tested against a live Resend account. Do not enable campaigns based only on the local signature tests.
+
+
+## 7. Dedicated Resend webhook database role
+
+The Resend callback must not use the general `DATABASE_URL` / `fpct_local_app` credentials. The webhook now requires a separate `EMAIL_WEBHOOK_DATABASE_URL` login.
+
+- Migration `0046_email_webhook_least_privilege.sql` creates a fixed-search-path `SECURITY DEFINER` function, `app.persist_resend_campaign_event(...)`. PostgreSQL role creation is deliberately separate because the migration account has no `CREATEROLE` privilege.
+- A database administrator provisions the non-login `fpct_email_webhook` group and `fpct_email_webhook_login` login, then grants the login membership in the group. The group receives schema USAGE and EXECUTE on that one function only. It receives no direct SELECT, INSERT, UPDATE or DELETE privileges on campaign recipients, members, audit history or event history.
+- The function owner is `fpct_local_migrator`; its SQL validates the event arguments and performs event deduplication, recipient matching, tracking updates, address suppression, complaint consent withdrawal and audit writes as one atomic database statement.
+- Create a separate login named `fpct_email_webhook_login` and grant it membership in `fpct_email_webhook`. Do not reuse the church application or migration credentials. The login must be non-superuser, non-owner, non-creator and must not bypass RLS.
+- For local development, apply migration 0046, then add the local PostgreSQL administrator connection string as `EMAIL_WEBHOOK_ADMIN_DATABASE_URL` in ignored `.env.local`. Run `pnpm db:provision:email-webhook:local`. The command refuses non-local databases, generates a fresh password, and stores the dedicated connection URL only in ignored `.env.local`. Restart Next.js afterward.
+- In hosted environments, provision the login and membership through the approved database secret-management procedure, then set `EMAIL_WEBHOOK_DATABASE_URL` in the application secret manager. Never put the password in source control or use `DATABASE_URL` as a fallback.
+- Verify with `pnpm test:resend-webhook:db`. This test refuses non-local database URLs, creates uniquely named synthetic local fixtures, tests the dedicated login and event flows, then removes its fixtures.
+
+The campaign feature flag remains off until the full release checklist, including staging verification, is approved. This local change does not authorize staging or production role provisioning.
+
+For a hosted database, an authorized database administrator provisions the roles before granting the application secret:
+
+```sql
+CREATE ROLE fpct_email_webhook NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+CREATE ROLE fpct_email_webhook_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 3;
+GRANT fpct_email_webhook TO fpct_email_webhook_login WITH INHERIT TRUE, SET FALSE;
+GRANT USAGE ON SCHEMA app TO fpct_email_webhook;
+GRANT EXECUTE ON FUNCTION app.persist_resend_campaign_event(text,text,text,timestamptz,text,text,text,boolean) TO fpct_email_webhook;
+```
+
+Set the login password through the database secret manager or a secure provisioning session. Do not grant this role membership in `fpct_local_app`, table privileges, schema CREATE, or ownership of application objects.

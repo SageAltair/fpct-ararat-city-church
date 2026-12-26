@@ -63,3 +63,46 @@ This approach proves the expected schema postconditions, not the exact historica
 ## Gate
 
 **BLOCKED pending explicit approval of the catalog-attested alternative or exact recovery of the original SQL.** Do not execute the proposal automatically.
+
+## Implementation addendum - catalog attestation gate prepared
+
+Date: 2026-12-26
+Status: IMPLEMENTED LOCALLY; EXACT MANIFEST APPROVED 2026-12-26
+
+The approved catalog-attested approach has been implemented as a fail-closed verification gate in the local migration runner.
+
+- The historical 0024 SQL file and the recorded migration ledger row remain unchanged.
+- The runner permits the 0024 checksum exception only for the exact migration name, ledger checksum and canonical SQL checksum pinned in the manifest.
+- A read-only catalog fingerprint covers all 13 columns and defaults/nullability, all constraints and foreign keys, indexes, both function definitions, all three trigger definitions and enabled states, RLS flags, policy command/roles/expressions, and table grants visible to the migration connection role.
+- The fingerprint is pinned to DATABASE_MIGRATION_URL's catalog view. The application connection role sees fewer grant records, so it is not an interchangeable evidence source.
+- Any SQL hash, ledger hash, or catalog fingerprint difference fails closed. All other migration checksum mismatches retain the original strict behavior.
+- --status reaches the approval gate after the catalog fingerprint passes. No migration has been applied.
+
+Manifest SHA-256 (approval value):
+
+3c3f46210f3778454d573eee17e64fdfca54d54f1af379e93c7eb336b2f79f50
+
+Set FPCT_APPROVE_0024_CATALOG_ATTESTATION to that exact value only when the reviewer accepts the residual limitation: the attestation proves the pinned current schema/security state, not byte-for-byte historical SQL equivalence. This environment approval is deliberately not written automatically by the implementation.
+
+Catalog fingerprint SHA-256:
+
+9486fcb6960b078035b7504b47e988cbff80edfff0ae81c3bcb700a184cd89e9
+
+### Verification
+
+- **PASS:** read-only catalog query against the migration connection; repeat query returned a stable fingerprint.
+- **PASS:** runner verified the catalog fingerprint and stopped at the explicit manifest approval gate.
+- **PASS:** historical SQL and ledger were not changed.
+- **NOT RUN:** migration apply; 0042 and later migrations remain unapplied.
+- **NOT TOUCHED:** staging and production.
+
+
+### Approval and local verification update - 2026-12-26
+
+The user explicitly approved the exact manifest hash above. The approval value is stored only in the ignored local .env.local file, not committed or added to tracked project configuration. A fresh migration-status process loaded that approval and accepted the catalog attestation. The status command is read-only and returns before runtime grant synchronization.
+
+- **PASS:** local database host verified as 127.0.0.1, database fpct_ararat_city_church_local.
+- **PASS:** 39 migrations applied; 6 pending (0040-0045).
+- **PASS:** 0024 catalog attestation accepted with the approved manifest.
+- **NOT RUN:** migration apply; 0042 and all six pending migrations remain unapplied.
+- **NOT TOUCHED:** staging and production.

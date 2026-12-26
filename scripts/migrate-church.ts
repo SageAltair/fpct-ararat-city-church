@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { isMigrationChecksumCompatible, migrationChecksum, normalizeMigrationSql } from "./migration-checksum";
+import { FINANCE_0024_MANIFEST_HASH, isFinance0024ApprovalValid, verifyFinance0024CatalogAttestation } from "./migration-0024-catalog-attestation";
 import { Pool, type PoolClient } from "pg";
 
 const selectedEnvFile = process.env.FPCT_ENV_FILE ?? ".env.local";
@@ -48,7 +49,17 @@ async function verifyLedger(client: PoolClient, migrations: Migration[]) {
     const migration = known.get(row.name);
     if (!migration) throw new Error("Unknown migration in database ledger: " + row.name);
     if (!isMigrationChecksumCompatible(row.name, migration.checksum, row.checksum)) {
-      throw new Error("Checksum mismatch for " + row.name + ". Never edit an applied migration; create a new migration.");
+      if (row.name !== "0024_financial_period_controls.sql") {
+        throw new Error("Checksum mismatch for " + row.name + ". Never edit an applied migration; create a new migration.");
+      }
+      await verifyFinance0024CatalogAttestation(client, migration.checksum, row.checksum);
+      if (!isFinance0024ApprovalValid(process.env.FPCT_APPROVE_0024_CATALOG_ATTESTATION)) {
+        throw new Error(
+          "0024 schema attestation passed, but migration history remains blocked pending explicit approval. " +
+          "Set FPCT_APPROVE_0024_CATALOG_ATTESTATION=" + FINANCE_0024_MANIFEST_HASH +
+          " only after accepting that catalog evidence does not prove the exact historical SQL source."
+        );
+      }
     }
     appliedVersions.add(Number(row.name.slice(0, 4)));
   }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import FeaturedImageUpload from "./FeaturedImageUpload";
+import ArticleRichTextEditor from "./ArticleRichTextEditor";
 import { BookOpenText, LoaderCircle, Send } from "lucide-react";
 import { useAdminLanguage } from "../AdminLanguage";
 
@@ -18,6 +20,8 @@ export default function SermonCreateForm() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
+  const [featuredImageUrl, setFeaturedImageUrl] = useState("");
+  const [content, setContent] = useState("");
 
   async function submit(form: FormData) {
     setBusy(true);
@@ -33,6 +37,7 @@ export default function SermonCreateForm() {
           scripture: form.get("scripture"),
           summary: form.get("summary"),
           content: form.get("content"),
+          featuredImageUrl: featuredImageUrl || null,
           audioUrl: form.get("audio") || null,
           videoUrl: form.get("video") || null,
           sermonDate: form.get("date"),
@@ -54,12 +59,12 @@ export default function SermonCreateForm() {
   }
 
   return (
-    <form action={submit} className="studio-form grid gap-4 rounded-xl border border-[#e1e3dc] bg-white p-5 md:grid-cols-2">
+    <form action={submit} className="studio-form grid gap-4 rounded-xl border border-[var(--fpct-ministry-border)] bg-white p-5 md:grid-cols-2">
       <div className="md:col-span-2 flex items-start gap-3">
         <span className="studio-form-icon"><BookOpenText size={19} /></span>
         <div>
-          <p className="text-sm font-semibold text-[#263b30]">{t("Andaa chapisho jipya", "Create a publication")}</p>
-          <p className="mt-1 text-xs leading-5 text-[#6c766e]">{t("Chagua lugha ya chapisho. Kwa tafsiri, tengeneza chapisho tofauti kwa lugha nyingine.", "Choose the publication language. Create a separate publication for its translation.")}</p>
+          <p className="text-sm font-semibold text-[var(--fpct-admin-workspace-text)]">{t("Andaa chapisho jipya", "Create a publication")}</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--fpct-admin-workspace-muted)]">{t("Chagua lugha ya chapisho. Kwa tafsiri, tengeneza chapisho tofauti kwa lugha nyingine.", "Choose the publication language. Create a separate publication for its translation.")}</p>
         </div>
       </div>
       <label className="studio-field md:col-span-2">
@@ -102,10 +107,10 @@ export default function SermonCreateForm() {
         <span>{t("Muhtasari mfupi", "Short summary")}</span>
         <textarea name="summary" rows={2} placeholder={t("Utangulizi mfupi kwa lugha uliyochagua...", "A short introduction in the selected language...")} />
       </label>
-      <label className="studio-field md:col-span-2">
-        <span>{t("Maudhui kamili", "Full content")}</span>
-        <textarea name="content" rows={8} placeholder={t("Andika makala, fundisho au mahubiri hapa...", "Write the article, teaching or sermon here...")} />
-      </label>
+      <input type="hidden" name="content" value={content} />
+      <ArticleRichTextEditor value={content} onChange={setContent} />
+      <input type="hidden" name="featuredImageUrl" value={featuredImageUrl} />
+      <FeaturedImageUpload value={featuredImageUrl} onChange={setFeaturedImageUrl} />
       <label className="studio-field">
         <span>{t("Kiungo cha sauti (hiari)", "Audio URL (optional)")}</span>
         <input name="audio" type="url" placeholder="https://..." />

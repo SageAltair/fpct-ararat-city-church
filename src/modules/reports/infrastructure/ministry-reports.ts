@@ -16,9 +16,29 @@ export async function getMinistryPeriodMetrics(ministryId:string,period:string,u
  FROM app.ministry_activities a LEFT JOIN app.attendance_sessions s ON s.ministry_activity_id=a.id
  WHERE a.ministry_id=$1 AND a.activity_date BETWEEN $2::date AND $3::date AND a.status='completed'`,[ministryId,start,end]);return r.rows[0];
 }
-export async function listMinistryMonthlyReports(userId:string,reviewer:boolean){
- const params:unknown[]=[];const scope=reviewer?"":"AND EXISTS(SELECT 1 FROM app.ministry_assignments a JOIN app.members p ON p.id=a.member_id WHERE a.ministry_id=r.ministry_id AND p.auth_user_id=$1 AND p.deleted_at IS NULL AND p.membership_status='active' AND a.status='active' AND a.assignment_role IN ('leader','assistant_leader'))";if(!reviewer)params.push(userId);
- return(await databasePool.query(`SELECT r.id,r.ministry_id,m.name AS ministry_name,r.period_start,r.period_end,r.activity_count,r.attendance_count,r.unique_participants,r.goals,r.highlights,r.challenges,r.support_needed,r.next_month_plan,r.status,r.reviewer_feedback,r.submitted_at,r.reviewed_at,r.created_at,r.updated_at,coalesce(u.name,'') AS submitted_by_name,coalesce(v.name,'') AS reviewed_by_name FROM app.ministry_monthly_reports r JOIN app.ministries m ON m.id=r.ministry_id LEFT JOIN public."user" u ON u.id=r.submitted_by LEFT JOIN public."user" v ON v.id=r.reviewed_by WHERE true ${scope} ORDER BY r.period_start DESC,m.name LIMIT 500`,params)).rows;
+export async function listLeaderMinistryMonthlyReportsPage(userId:string,requestedPage=1,requestedPageSize=25){
+ const pageSize=Math.max(1,Math.min(100,Math.floor(requestedPageSize)||25));
+ const scope="EXISTS(SELECT 1 FROM app.ministry_assignments a JOIN app.members p ON p.id=a.member_id WHERE a.ministry_id=r.ministry_id AND p.auth_user_id=$1 AND p.deleted_at IS NULL AND p.membership_status='active' AND a.status='active' AND a.assignment_role IN ('leader','assistant_leader'))";
+ const count=await databasePool.query("SELECT count(*)::int AS total FROM app.ministry_monthly_reports r WHERE "+scope,[userId]);
+ const total=Number(count.rows[0]?.total??0),totalPages=Math.max(1,Math.ceil(total/pageSize));
+ const page=Math.min(totalPages,Math.max(1,Math.floor(requestedPage)||1));
+ const reports=await databasePool.query("SELECT r.id,r.ministry_id,m.name AS ministry_name,r.period_start,r.period_end,r.activity_count,r.attendance_count,r.unique_participants,r.goals,r.highlights,r.challenges,r.support_needed,r.next_month_plan,r.status,r.reviewer_feedback,r.submitted_at,r.reviewed_at,r.created_at,r.updated_at,coalesce(u.name,'') AS submitted_by_name,coalesce(v.name,'') AS reviewed_by_name FROM app.ministry_monthly_reports r JOIN app.ministries m ON m.id=r.ministry_id LEFT JOIN public.\"user\" u ON u.id=r.submitted_by LEFT JOIN public.\"user\" v ON v.id=r.reviewed_by WHERE "+scope+" ORDER BY r.period_start DESC,m.name ASC,r.id DESC LIMIT $2 OFFSET $3",[userId,pageSize,(page-1)*pageSize]);
+ return {reports:reports.rows,total,page,pageSize,totalPages};
+}
+export async function getLeaderMinistryReportContext(userId:string,ministryId:string,period:string){
+ const {start}=periodDates(period);
+ if(!(await canLead(ministryId,userId)))throw new Error("MINISTRY_FORBIDDEN");
+ const [current,trends]=await Promise.all([
+  databasePool.query("SELECT r.id,r.ministry_id,m.name AS ministry_name,r.period_start,r.period_end,r.activity_count,r.attendance_count,r.unique_participants,r.goals,r.highlights,r.challenges,r.support_needed,r.next_month_plan,r.status,r.reviewer_feedback,r.submitted_at,r.reviewed_at,r.created_at,r.updated_at,coalesce(u.name,'') AS submitted_by_name,coalesce(v.name,'') AS reviewed_by_name FROM app.ministry_monthly_reports r JOIN app.ministries m ON m.id=r.ministry_id LEFT JOIN public.\"user\" u ON u.id=r.submitted_by LEFT JOIN public.\"user\" v ON v.id=r.reviewed_by WHERE r.ministry_id=$1 AND r.period_start=$2::date LIMIT 1",[ministryId,start]),
+  databasePool.query("WITH goal_points AS (SELECT r.period_start,r.status,trim(g.value->>'name') AS name,coalesce(nullif(trim(g.value->>'unit'),''),'people') AS unit,CASE WHEN jsonb_typeof(g.value->'target')='number' THEN (g.value->>'target')::numeric ELSE 0 END AS target,CASE WHEN jsonb_typeof(g.value->'actual')='number' THEN (g.value->>'actual')::numeric ELSE 0 END AS actual,row_number() OVER(PARTITION BY lower(trim(g.value->>'name')),lower(coalesce(nullif(trim(g.value->>'unit'),''),'people')) ORDER BY r.period_start DESC,r.id DESC) AS position FROM app.ministry_monthly_reports r CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.goals)='array' THEN r.goals ELSE '[]'::jsonb END) AS g(value) WHERE r.ministry_id=$1 AND r.status IN ('submitted','approved') AND trim(coalesce(g.value->>'name',''))<>'' ) SELECT name,unit,to_char(period_start,'YYYY-MM') AS month,target,actual,status FROM goal_points WHERE position<=12 ORDER BY lower(name),lower(unit),period_start ASC",[ministryId])
+ ]);
+ const goalTrends=trends.rows.reduce((groups: {name:string;unit:string;points:{month:string;target:number;actual:number;status:string}[]}[],row:Record<string,unknown>)=>{
+  const name=String(row.name),unit=String(row.unit),key=name.toLocaleLowerCase()+"|"+unit.toLocaleLowerCase();
+  let group=groups.find(item=>item.name.toLocaleLowerCase()+"|"+item.unit.toLocaleLowerCase()===key);
+  if(!group){group={name,unit,points:[]};groups.push(group);}
+  group.points.push({month:String(row.month),target:Number(row.target),actual:Number(row.actual),status:String(row.status)});return groups;
+ },[]).sort((x:{name:string;unit:string;points:{month:string;target:number;actual:number;status:string}[]},y:{name:string;unit:string;points:{month:string;target:number;actual:number;status:string}[]})=>x.name.localeCompare(y.name));
+ return {report:current.rows[0]??null,goalTrends};
 }
 export async function saveMinistryMonthlyReport(input:MinistryReportInput,userId:string,submit:boolean){
  const {start,end}=periodDates(input.period);const now=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Dar_es_Salaam",year:"numeric",month:"2-digit"}).format(new Date());if(input.period>now)throw new Error("INVALID_PERIOD");if(!(await canLead(input.ministryId,userId)))throw new Error("MINISTRY_FORBIDDEN");
@@ -72,4 +92,20 @@ export async function getLeadershipMinistrySnapshot(asOf: string) {
   supportRequested:rows.filter((row)=>row.support_requested).length,
   declining:rows.filter((row)=>row.previous_checkins>0&&row.participation_change!==null&&row.participation_change<0).length,
  };
+}
+
+export async function listMinistryMonthlyReportsPage(requestedPage=1,requestedPageSize=25){
+ const pageSize=Math.max(1,Math.min(100,Math.floor(requestedPageSize)||25));
+ const count=await databasePool.query("SELECT count(*)::int AS total FROM app.ministry_monthly_reports");
+ const total=Number(count.rows[0]?.total??0);
+ const totalPages=Math.max(1,Math.ceil(total/pageSize));
+ const page=Math.min(totalPages,Math.max(1,Math.floor(requestedPage)||1));
+ const reports=await databasePool.query(`SELECT r.id,r.ministry_id,m.name AS ministry_name,r.period_start,r.period_end,r.activity_count,r.attendance_count,r.unique_participants,r.goals,r.highlights,r.challenges,r.support_needed,r.next_month_plan,r.status,r.reviewer_feedback,r.submitted_at,r.reviewed_at,r.created_at,r.updated_at,coalesce(u.name,'') AS submitted_by_name,coalesce(v.name,'') AS reviewed_by_name
+  FROM app.ministry_monthly_reports r
+  JOIN app.ministries m ON m.id=r.ministry_id
+  LEFT JOIN public."user" u ON u.id=r.submitted_by
+  LEFT JOIN public."user" v ON v.id=r.reviewed_by
+  ORDER BY r.period_start DESC,m.name ASC,r.id DESC
+  LIMIT $1 OFFSET $2`,[pageSize,(page-1)*pageSize]);
+ return {reports:reports.rows,total,page,pageSize,totalPages};
 }

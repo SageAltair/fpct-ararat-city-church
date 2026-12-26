@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { churchRoles } from "../src/lib/auth/permissions";
@@ -140,7 +140,7 @@ const prayerUpdateRoute = source("src/app/api/care/prayer/[id]/route.ts");
 assert.match(prayerUpdateRoute, /readBoundedJson\(request, 8192\)/);
 const carePage = source("src/app/admin/care/page.tsx");
 assert.match(carePage, /ownPrayerWorkspace=s\.user\.role!==\"member\"&&prayerReadOwn/);
-assert.match(carePage, /ownPrayerWorkspace\?listPrayerRequests\(s\.user\.id\)/);
+assert.match(carePage, /ownPrayerWorkspace\s*\?\s*listPrayerRequestsPage\(s\.user\.id,undefined,prayerPage\)/);
 assert.match(carePage, /access_scope:prayerRead\?\"authorized_staff\":\"own_requests\"/);
 const prayerDataRepository = source("src/modules/care/infrastructure/repository.ts");
 assert.match(prayerDataRepository, /WHERE \(\$1::text IS NULL OR p\.submitted_by=\$1\)/);

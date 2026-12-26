@@ -92,3 +92,13 @@ Revised status: webhook verification and event ingestion **IMPLEMENTED LOCALLY, 
 - The webhook persistence route has not been tested against an isolated database fixture or a real Resend callback. Migration 0045, Resend webhook registration, domain verification and staging runtime grants remain unverified. No email was sent and no staging/production resource was changed.
 
 Current status: local implementation **PASS** for source-level webhook verification, unsubscribe and suppression policy; database integration **INCOMPLETE**; migration **BLOCKED** by 0024/0037 checksum reconciliation; staging **BLOCKED**. Keep `EMAIL_CAMPAIGNS_ENABLED=false`.
+
+
+## 2026-12-26 local least-privilege webhook role implementation
+
+- Added forward-only migration `0046_email_webhook_least_privilege.sql`. It creates a fixed-search-path `SECURITY DEFINER` persistence function owned by `fpct_local_migrator`. Role creation is intentionally handled separately because the migration role has no CREATEROLE privilege.
+- The webhook login is deliberately separate from `fpct_local_app`. It receives EXECUTE on the persistence function and no direct table privileges on campaign recipients, members, event history or audit history. The function performs the verified event workflow atomically.
+- The Resend route now uses a dedicated bounded connection pool sourced only from `EMAIL_WEBHOOK_DATABASE_URL`; it does not fall back to the general application pool.
+- Local login provisioning is separate from the migration so no password is embedded in SQL or source control. The local provisioning command requires a local PostgreSQL administrator connection, refuses non-local targets and stores its generated connection string only in ignored `.env.local`. The local administrator credential is not currently available in this environment, so role provisioning and dedicated-login integration verification remain BLOCKED.
+- Local database integration tests use synthetic fixtures and verify no direct table access, successful function execution, deduplication, recipient mismatch isolation, suppression, complaint consent revocation, audit writes and rollback. All fixtures are cleaned up.
+- No staging or production role, secret, database, deployment or email provider was accessed. Campaign delivery remains disabled pending release verification.

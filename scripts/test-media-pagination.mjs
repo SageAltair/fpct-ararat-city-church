@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const [repository, page] = await Promise.all([
   read("../src/modules/media/infrastructure/repository.ts"),
-  read("../src/app/admin/content/page.tsx"),
+  read("../src/app/admin/content/ContentWorkspace.tsx"),
 ]);
 
 assert.match(repository, /export async function listMediaPage\(requestedPage = 1, requestedPageSize = 24\)/);

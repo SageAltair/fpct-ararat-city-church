@@ -17,5 +17,5 @@ export default function MediaDeleteButton({id}:{id:string}) {
   }catch(error){setMessage(error instanceof Error?error.message:t("Hitilafu ya mtandao.","Network error."));}
   finally{setBusy(false);}
  }
- return <div className="mt-3"><button type="button" disabled={busy} onClick={()=>void remove()} className="border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">{busy?t("Inafuta...","Deleting..."):t("Futa rasilimali","Delete resource")}</button>{message&&<p role="status" className="mt-2 text-xs text-[#6c766e]">{message}</p>}</div>;
+ return <div className="mt-3"><button type="button" disabled={busy} onClick={()=>void remove()} className="border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50">{busy?t("Inafuta...","Deleting..."):t("Futa rasilimali","Delete resource")}</button>{message&&<p role="status" className="mt-2 text-xs text-[var(--fpct-admin-workspace-muted)]">{message}</p>}</div>;
 }

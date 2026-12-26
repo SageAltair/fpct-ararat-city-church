@@ -81,10 +81,10 @@ export default function RegistrationRoster({
   return (
     <div className="mt-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#6c766e]">
+        <p className="text-sm text-[var(--fpct-admin-workspace-muted)]">
           {rows.length} / {loadedTotal} {t("usajili", "registrations")}
         </p>
-        <p className="text-xs text-[#899188]">
+        <p className="text-xs text-[var(--fpct-finance-muted-soft)]">
           {t(
             "Weka alama ya waliohudhuria baada ya kuthibitisha mahudhurio.",
             "Mark attendees as present after check-in.",
@@ -92,25 +92,25 @@ export default function RegistrationRoster({
         </p>
       </div>
       {error && <p role="alert" className="mb-3 border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      <div className="overflow-hidden border border-[#e1e3dc] bg-white">
-        <div className="divide-y divide-[#edf0ea] sm:hidden">
+      <div className="overflow-hidden border border-[var(--fpct-ministry-border)] bg-white">
+        <div className="divide-y divide-[var(--fpct-finance-divider)] sm:hidden">
           {rows.map((row) => (
             <article key={row.id} className="space-y-3 p-4">
               <div className="flex items-start justify-between gap-3">
-                <p className="font-semibold text-[#263b30]">{row.attendee_name}</p>
-                <span className="shrink-0 border border-[#dce5dc] bg-[#f2f6f1] px-2 py-1 text-[10px] font-semibold uppercase text-[#41634a]">{statusLabel(row.status)}</span>
+                <p className="font-semibold text-[var(--fpct-admin-workspace-text)]">{row.attendee_name}</p>
+                <span className="shrink-0 border border-[var(--fpct-attendance-status-border)] bg-[var(--fpct-attendance-status-surface)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--fpct-ministry-status-active)]">{statusLabel(row.status)}</span>
               </div>
-              <p className="break-all text-xs text-[#6c766e]">{row.phone_number || row.email || t("Haijatolewa", "Not supplied")}</p>
+              <p className="break-all text-xs text-[var(--fpct-admin-workspace-muted)]">{row.phone_number || row.email || t("Haijatolewa", "Not supplied")}</p>
               <div className="flex flex-wrap gap-2">
-                <button disabled={busy === row.id || row.status !== "registered"} onClick={() => update(row.id, "attended")} className="min-h-10 border border-[#d8e2d8] px-3 py-2 text-xs disabled:opacity-40">{t("Amehudhuriwa", "Present")}</button>
-                <button disabled={busy === row.id || row.status !== "registered"} onClick={() => update(row.id, "cancelled")} className="min-h-10 border border-[#eadede] px-3 py-2 text-xs disabled:opacity-40">{t("Ghairi", "Cancel")}</button>
+                <button disabled={busy === row.id || row.status !== "registered"} onClick={() => update(row.id, "attended")} className="min-h-10 border border-[var(--fpct-content-waitlist-border)] px-3 py-2 text-xs disabled:opacity-40">{t("Amehudhuriwa", "Present")}</button>
+                <button disabled={busy === row.id || row.status !== "registered"} onClick={() => update(row.id, "cancelled")} className="min-h-10 border border-[var(--fpct-finance-reversal-border)] px-3 py-2 text-xs disabled:opacity-40">{t("Ghairi", "Cancel")}</button>
               </div>
             </article>
           ))}
         </div>
         <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#f1f2ec] text-[10px] uppercase tracking-widest text-[#6c766e]">
+          <thead className="bg-[var(--fpct-audit-table-head)] text-[10px] uppercase tracking-widest text-[var(--fpct-admin-workspace-muted)]">
             <tr>
               <th className="p-3">{t("Mshiriki", "Attendee")}</th>
               <th className="p-3">{t("Mawasiliano", "Contact")}</th>
@@ -120,9 +120,9 @@ export default function RegistrationRoster({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-t border-[#edf0ea]">
+              <tr key={row.id} className="border-t border-[var(--fpct-finance-divider)]">
                 <td className="p-3 font-medium">{row.attendee_name}</td>
-                <td className="p-3 text-xs text-[#6c766e]">
+                <td className="p-3 text-xs text-[var(--fpct-admin-workspace-muted)]">
                   {row.phone_number || row.email || t("Haijatolewa", "Not supplied")}
                 </td>
                 <td className="p-3 capitalize">{statusLabel(row.status)}</td>
@@ -131,14 +131,14 @@ export default function RegistrationRoster({
                     <button
                       disabled={busy === row.id || row.status !== "registered"}
                       onClick={() => update(row.id, "attended")}
-                      className="border border-[#d8e2d8] px-2 py-1 text-xs disabled:opacity-40"
+                      className="border border-[var(--fpct-content-waitlist-border)] px-2 py-1 text-xs disabled:opacity-40"
                     >
                       {t("Amehudhuriwa", "Present")}
                     </button>
                     <button
                       disabled={busy === row.id || row.status !== "registered"}
                       onClick={() => update(row.id, "cancelled")}
-                      className="border border-[#eadede] px-2 py-1 text-xs disabled:opacity-40"
+                      className="border border-[var(--fpct-finance-reversal-border)] px-2 py-1 text-xs disabled:opacity-40"
                     >
                       {t("Ghairi", "Cancel")}
                     </button>
@@ -150,7 +150,7 @@ export default function RegistrationRoster({
         </table>
         </div>
         {rows.length === 0 && (
-          <p className="p-8 text-sm text-[#6c766e]">
+          <p className="p-8 text-sm text-[var(--fpct-admin-workspace-muted)]">
             {t("Bado hakuna usajili.", "No registrations yet.")}
           </p>
         )}
@@ -160,7 +160,7 @@ export default function RegistrationRoster({
           type="button"
           disabled={loadingMore}
           onClick={loadMore}
-          className="mt-4 border border-[#d8e2d8] px-4 py-2 text-sm disabled:opacity-50"
+          className="mt-4 border border-[var(--fpct-content-waitlist-border)] px-4 py-2 text-sm disabled:opacity-50"
         >
           {loadingMore
             ? t("Inapakia...", "Loading...")

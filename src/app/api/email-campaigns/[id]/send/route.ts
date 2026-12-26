@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/auth/guards";
 import { readBoundedJson } from "@/lib/security/read-bounded-json";
 import { emailCampaignsEnabled, emailDeliveryConfigured } from "@/lib/email/resend";
 import { CampaignDeliveryError, deliverEmailCampaign } from "@/modules/communication/application/deliver-email-campaign";
+import { persistOperationalFailure } from "@/lib/observability/operational-events";
 
 export const runtime = "nodejs";
 
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     return NextResponse.json(await deliverEmailCampaign(id, session.user.id, undefined, { retryUncertain }));
   } catch (error) {
     if (error instanceof CampaignDeliveryError) return NextResponse.json({ error: error.message }, { status: error.status });
-    console.error("Email campaign delivery failed", error);
+    await persistOperationalFailure({ event: "email_campaign_delivery_failed", operation: "campaign_execution" });
     return NextResponse.json({ error: "Campaign delivery failed. Check delivery records before retrying." }, { status: 502 });
   }
 }

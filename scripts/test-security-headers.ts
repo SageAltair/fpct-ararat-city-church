@@ -20,4 +20,4 @@ for (const [key, value] of required) assert.equal(production.get(key), value);
 assert.equal(production.get("Strict-Transport-Security"), "max-age=31536000");
 assert.equal(production.has("Content-Security-Policy"), false, "Do not ship an unreviewed CSP that could break auth, media or external integrations.");
 
-console.log("Security header policy: PASS (baseline headers everywhere, HSTS only on Vercel production, CSP deliberately deferred)");
+console.log("Security header policy: PASS (baseline headers everywhere, HSTS only on Vercel production, request-scoped CSP handled by preview proxy)");

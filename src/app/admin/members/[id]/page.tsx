@@ -50,26 +50,26 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
   const attendanceHistory = canReadAttendance ? await getMemberAttendanceHistory(id) : [];
 
   return (
-    <main className="min-h-screen bg-[#f6f6f2] px-5 py-10 text-[#263b30] sm:px-8">
+    <main className="min-h-screen bg-[var(--fpct-member-page)] px-5 py-10 text-[var(--fpct-member-text)] sm:px-8">
       <div className="mx-auto max-w-5xl">
-        <Link href="/admin/members" className="text-xs text-[#7b847c] hover:text-[#173d30]">
+        <Link href="/admin/members" className="text-xs text-[var(--fpct-member-back-link)] hover:text-[var(--fpct-member-brand)]">
           ← <AdminText sw="Rudi kwa washirika" en="Back to members" />
         </Link>
 
         <div className="mt-7 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#a18450]">
+            <p className="text-[10px] font-bold uppercase tracking-[.22em] text-[var(--fpct-member-accent)]">
               <AdminText sw="Wasifu wa mshirika" en="Member profile" /> · {member.member_number}
             </p>
-            <h1 className="mt-2 font-serif text-5xl tracking-tight text-[#203b30]">
+            <h1 className="mt-2 font-serif text-5xl tracking-tight text-[var(--fpct-member-heading)]">
               {member.first_name} {member.middle_name ? member.middle_name + " " : ""}{member.last_name}
             </h1>
-            <p className="mt-3 text-sm text-[#6c766e]">
+            <p className="mt-3 text-sm text-[var(--fpct-member-muted)]">
               {member.email ?? <AdminText sw="Hakuna barua pepe iliyorekodiwa" en="No email recorded" />}
               {member.phone_number ? " · " + member.phone_number : ""}
             </p>
           </div>
-          <span className="border border-[#dce5dc] bg-[#f2f6f1] px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-[#41634a]">
+          <span className="border border-[var(--fpct-member-status-border)] bg-[var(--fpct-member-status-surface)] px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-[var(--fpct-member-status-text)]">
             {({ active: <AdminText sw="Hai" en="Active" />, inactive: <AdminText sw="Sio hai" en="Inactive" />, transferred: <AdminText sw="Amehamia" en="Transferred" />, deceased: <AdminText sw="Amefariki" en="Deceased" /> } as Record<string, React.ReactNode>)[member.membership_status] || member.membership_status}
           </span>
         </div>
@@ -80,9 +80,9 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
           </p>
         )}
 
-        {portalStatus && <section className="mt-6 border border-[#e1e3dc] bg-white p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#8a927f]"><AdminText sw="HALI YA AKAUNTI YA MTANDAONI" en="MEMBER PORTAL STATUS"/></p>
-          <p className="mt-2 text-sm font-semibold text-[#334a3b]">{!portalStatus.linked
+        {portalStatus && <section className="mt-6 border border-[var(--fpct-member-border)] bg-white p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[var(--fpct-member-portal-label)]"><AdminText sw="HALI YA AKAUNTI YA MTANDAONI" en="MEMBER PORTAL STATUS"/></p>
+          <p className="mt-2 text-sm font-semibold text-[var(--fpct-member-portal-status-text)]">{!portalStatus.linked
             ? portalStatus.latestInvitationAction === "member.portal_invitation_orphaned"
               ? <AdminText sw="Inahitaji ukaguzi wa msimamizi mkuu" en="Needs super administrator review"/>
               : <AdminText sw="Hakuna akaunti iliyounganishwa" en="No portal account linked"/>
@@ -100,8 +100,8 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
         </section>}
 
         {!member.auth_user_id && member.membership_status === "active" && ["super_admin", "church_admin"].includes(session.user.role ?? "") && (
-          <div className="mt-6 border border-[#e1e3dc] bg-white p-5">
-            <p className="text-xs leading-5 text-[#748075]">
+          <div className="mt-6 border border-[var(--fpct-member-border)] bg-white p-5">
+            <p className="text-xs leading-5 text-[var(--fpct-member-profile-help)]">
               <AdminText sw="Mshirika anaweza kujisajili mwenyewe kupitia /register kwa kutumia barua pepe hii. Baada ya kuthibitisha barua pepe, anaweza kuunganisha rekodi yake bila msaada wa msimamizi. Njia za kuunganisha au kutuma mwaliko hapa zinabaki kama msaada wa ofisi." en="Members can register themselves using this email, or the church office can create their portal access here. Office-created accounts receive a password setup email." />
             </p>
             <LinkMemberAccountButton memberId={member.id} />
@@ -110,14 +110,14 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
         )}
 
         {!member.auth_user_id && member.membership_status !== "active" && (
-          <p className="mt-6 border border-[#e8e5d8] bg-[#faf9f4] p-4 text-xs leading-5 text-[#766d55]">
+          <p className="mt-6 border border-[var(--fpct-member-notice-border)] bg-[var(--fpct-member-notice-surface)] p-4 text-xs leading-5 text-[var(--fpct-member-notice-text)]">
             <AdminText sw="Ufikiaji wa akaunti ya mshirika unapatikana kwa washirika walio hai pekee." en="Member portal access is available to active members only." />
           </p>
         )}
 
         {member.auth_user_id && (
           <>
-            <p className="mt-5 text-xs text-[#758075]">
+            <p className="mt-5 text-xs text-[var(--fpct-member-profile-muted)]">
               <AdminText sw="Akaunti ya mshirika imeunganishwa." en="A member account is linked." />
             </p>
             {member.membership_status !== "active" && (
@@ -126,7 +126,7 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
               </p>
             )}
             {member.membership_status === "active" && ["super_admin", "church_admin"].includes(session.user.role ?? "") && (
-              <div className="mt-4 border border-[#e1e3dc] bg-white p-5">
+              <div className="mt-4 border border-[var(--fpct-member-border)] bg-white p-5">
                 <InviteMemberAccountButton memberId={member.id} linked />
               </div>
             )}
@@ -136,11 +136,11 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
         {member.auth_user_id && member.membership_status === "active" && session.user.role === "super_admin" && <MemberRoleManager memberId={member.id} currentRole={linkedRole} />}
 
         {canEdit ? (
-          <div className="mt-9 border border-[#e1e3dc] bg-white p-5 sm:p-8">
+          <div className="mt-9 border border-[var(--fpct-member-border)] bg-white p-5 sm:p-8">
             <MemberForm mode="edit" initial={member} canManagePrivateFields={["super_admin", "church_admin", "pastor"].includes(session.user.role ?? "")} />
           </div>
         ) : (
-          <div className="mt-9 grid gap-px border border-[#e1e3dc] bg-[#e1e3dc] sm:grid-cols-2">
+          <div className="mt-9 grid gap-px border border-[var(--fpct-member-border)] bg-[var(--fpct-member-border)] sm:grid-cols-2">
             {[
               ["Member number", member.member_number], ["Preferred name", member.preferred_name], ["Date of birth", member.date_of_birth],
               ["Gender", member.gender], ["Marital status", member.marital_status], ["Phone", member.phone_number], ["Email", member.email],
@@ -149,50 +149,50 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
               ["Ministry interests", member.ministry_interests?.join(", ")],
             ].map(([label, value]) => (
               <div key={String(label)} className="bg-white p-5">
-                <p className="text-[10px] uppercase tracking-[.14em] text-[#858d83]">
+                <p className="text-[10px] uppercase tracking-[.14em] text-[var(--fpct-member-label-muted)]">
                   <AdminText sw={({ "Member number": "Nambari ya mshirika", "Preferred name": "Jina analopendelea", "Date of birth": "Tarehe ya kuzaliwa", Gender: "Jinsia", Phone: "Simu", Email: "Barua pepe", Address: "Anuani", "Ward / District": "Kata / Wilaya", Region: "Mkoa", "Membership date": "Tarehe ya kujiunga", Baptism: "Ubatizo", "Ministry interests": "Huduma anazopenda" } as Record<string, string>)[String(label)] || String(label)} en={String(label)} />
                 </p>
-                <p className="mt-2 text-sm text-[#294333]">{memberProfileValue(String(label), value)}</p>
+                <p className="mt-2 text-sm text-[var(--fpct-member-heading-deep)]">{memberProfileValue(String(label), value)}</p>
               </div>
             ))}
           </div>
         )}
 
         {canReadAttendance && (
-          <section className="mt-9 overflow-hidden border border-[#e1e3dc] bg-white">
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e8eae4] px-5 py-4">
+          <section className="mt-9 overflow-hidden border border-[var(--fpct-member-border)] bg-white">
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--fpct-member-divider-soft)] px-5 py-4">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a18450]">
+                <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[var(--fpct-member-accent)]">
                   <AdminText sw="Rekodi ya ushiriki" en="Participation record" />
                 </p>
-                <h2 className="mt-1 font-serif text-2xl text-[#203b30]">
+                <h2 className="mt-1 font-serif text-2xl text-[var(--fpct-member-heading)]">
                   <AdminText sw="Historia ya mahudhurio" en="Attendance history" />
                 </h2>
               </div>
-              <p className="text-xs text-[#7b847c]"><AdminText sw="Vipindi 100 vya hivi karibuni" en="Latest 100 sessions" /></p>
+              <p className="text-xs text-[var(--fpct-member-back-link)]"><AdminText sw="Vipindi 100 vya hivi karibuni" en="Latest 100 sessions" /></p>
             </div>
             {attendanceHistory.length === 0 ? (
-              <p className="px-5 py-10 text-sm text-[#778078]">
+              <p className="px-5 py-10 text-sm text-[var(--fpct-member-empty)]">
                 <AdminText sw="Bado hakuna mahudhurio yaliyorekodiwa kwa mshirika huyu." en="No attendance has been recorded for this member yet." />
               </p>
             ) : (
               <>
-              <div className="divide-y divide-[#edf0ea] sm:hidden">
+              <div className="divide-y divide-[var(--fpct-member-divider)] sm:hidden">
                 {attendanceHistory.map((row) => (
                   <article key={row.id} className="space-y-2 p-4">
-                    <p className="font-semibold text-[#263b30]">{row.title}</p>
-                    <p className="text-xs text-[#6c766e]">{row.venue}</p>
+                    <p className="font-semibold text-[var(--fpct-member-text)]">{row.title}</p>
+                    <p className="text-xs text-[var(--fpct-member-muted)]">{row.venue}</p>
                     <dl className="grid grid-cols-2 gap-3 text-xs">
-                      <div><dt className="text-[#899188]"><AdminText sw="Tarehe" en="Date"/></dt><dd className="mt-1 text-[#667168]">{row.session_date}</dd></div>
-                      <div><dt className="text-[#899188]"><AdminText sw="Kipindi" en="Session"/></dt><dd className="mt-1 break-all font-mono text-[#667168]">{row.session_number}</dd></div>
-                      <div className="col-span-2"><dt className="text-[#899188]"><AdminText sw="Uthibitisho wa mahudhurio" en="Check-in"/></dt><dd className="mt-1 text-[#667168]"><AdminDate value={row.checked_in_at} format="time" /></dd></div>
+                      <div><dt className="text-[var(--fpct-member-label-secondary)]"><AdminText sw="Tarehe" en="Date"/></dt><dd className="mt-1 text-[var(--fpct-member-copy)]">{row.session_date}</dd></div>
+                      <div><dt className="text-[var(--fpct-member-label-secondary)]"><AdminText sw="Kipindi" en="Session"/></dt><dd className="mt-1 break-all font-mono text-[var(--fpct-member-copy)]">{row.session_number}</dd></div>
+                      <div className="col-span-2"><dt className="text-[var(--fpct-member-label-secondary)]"><AdminText sw="Uthibitisho wa mahudhurio" en="Check-in"/></dt><dd className="mt-1 text-[var(--fpct-member-copy)]"><AdminDate value={row.checked_in_at} format="time" /></dd></div>
                     </dl>
                   </article>
                 ))}
               </div>
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[520px] text-left text-sm">
-                  <thead className="bg-[#f8f8f4] text-[10px] uppercase tracking-[.13em] text-[#7b847c]">
+                  <thead className="bg-[var(--fpct-member-table-head)] text-[10px] uppercase tracking-[.13em] text-[var(--fpct-member-back-link)]">
                     <tr>
                       <th className="px-5 py-4"><AdminText sw="Ibada / tukio" en="Service / event" /></th>
                       <th className="px-5 py-4"><AdminText sw="Tarehe" en="Date" /></th>
@@ -202,11 +202,11 @@ export default async function MemberProfilePage({ params, searchParams }: Props)
                   </thead>
                   <tbody>
                     {attendanceHistory.map((row) => (
-                      <tr key={row.id} className="border-t border-[#edf0ea]">
-                        <td className="px-5 py-4 font-semibold">{row.title}<span className="mt-1 block text-[10px] font-normal text-[#7b847c]">{row.venue}</span></td>
+                      <tr key={row.id} className="border-t border-[var(--fpct-member-divider)]">
+                        <td className="px-5 py-4 font-semibold">{row.title}<span className="mt-1 block text-[10px] font-normal text-[var(--fpct-member-back-link)]">{row.venue}</span></td>
                         <td className="px-5 py-4 text-xs">{row.session_date}</td>
-                        <td className="px-5 py-4 font-mono text-xs text-[#667168]">{row.session_number}</td>
-                        <td className="px-5 py-4 text-xs text-[#667168]"><AdminDate value={row.checked_in_at} format="time" /></td>
+                        <td className="px-5 py-4 font-mono text-xs text-[var(--fpct-member-copy)]">{row.session_number}</td>
+                        <td className="px-5 py-4 text-xs text-[var(--fpct-member-copy)]"><AdminDate value={row.checked_in_at} format="time" /></td>
                       </tr>
                     ))}
                   </tbody>

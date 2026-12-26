@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { readBoundedJson } from "../src/lib/security/read-bounded-json";
 
@@ -27,7 +28,13 @@ async function main() {
   const missing = await readBoundedJson(new NextRequest("http://localhost/api", { method: "POST" }), 128);
   assert.deepEqual(missing, { ok: false, status: 400 });
 
-  console.log("PASS bounded JSON parsing: valid, declared-size, streamed-size, malformed and empty bodies");
+  const pastoralCaseRoute = readFileSync("src/app/api/care/cases/route.ts", "utf8");
+  assert.match(pastoralCaseRoute, /readBoundedJson\(r,\s*8192\)/);
+  assert.match(pastoralCaseRoute, /parsed\.status===413\s*\?\s*"Request body is too large\."\s*:\s*"Invalid JSON\."/);
+  assert.match(pastoralCaseRoute, /!parsed\.value\s*\|\|\s*typeof parsed\.value!=="object"\s*\|\|\s*Array\.isArray\(parsed\.value\)/);
+  assert.doesNotMatch(pastoralCaseRoute, /await r\.json\(\)/);
+
+  console.log("PASS bounded JSON parsing: valid, declared-size, streamed-size, malformed and empty bodies; pastoral case POST integration");
 }
 
 void main().catch((error) => { console.error(error); process.exitCode = 1; });

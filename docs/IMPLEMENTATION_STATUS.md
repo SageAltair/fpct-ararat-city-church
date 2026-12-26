@@ -817,3 +817,10 @@ The plan now tracks:
 - Added Swahili Previous/Next navigation and visible range/total/page indicators. Existing authenticated API response and its legacy list method remain unchanged to avoid breaking clients.
 - Added `test:member-announcement-pagination` to the unified quality gate. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full `pnpm quality:ci`: PASS, 38 checks including optimized Next.js build and 104/104 static pages.
 - Database-backed multi-page fixtures and authenticated member browser verification remain pending for the coordinated final QA batch. No schema/migration, staging, production or deployment activity.
+
+
+### P2.4 follow-up - pastoral case request body protection (2026-12-26)
+- Pastoral case creation now uses the shared bounded JSON reader with an 8 KiB request limit, matching the existing prayer-request endpoint. Oversized bodies return HTTP 413; malformed or empty/non-object bodies are rejected before validation or database work.
+- Existing authentication, pastoral-care create permission, case field validation, assigned-staff authorization and transactional creation flow are unchanged.
+- Extended `test:public-api-body-limit` to assert the pastoral-case endpoint uses the shared reader and no longer calls unbounded `request.json()`. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate remains pending.
+- No schema/migration, database fixture, staging, production or deployment activity.

@@ -34,7 +34,16 @@ async function main() {
   assert.match(pastoralCaseRoute, /!parsed\.value\s*\|\|\s*typeof parsed\.value!=="object"\s*\|\|\s*Array\.isArray\(parsed\.value\)/);
   assert.doesNotMatch(pastoralCaseRoute, /await r\.json\(\)/);
 
-  console.log("PASS bounded JSON parsing: valid, declared-size, streamed-size, malformed and empty bodies; pastoral case POST integration");
+  const discipleshipRoute = readFileSync("src/app/api/care/discipleship/route.ts", "utf8");
+  assert.match(discipleshipRoute, /readBoundedJson\(r,8192\)/);
+  assert.doesNotMatch(discipleshipRoute, /await r\.json\(\)/);
+
+  const enrollmentRoute = readFileSync("src/app/api/care/discipleship/enrollments/route.ts", "utf8");
+  assert.match(enrollmentRoute, /readBoundedJson\(r,8192\)/);
+  assert.match(enrollmentRoute, /b\.notes!==undefined&&\(typeof b\.notes!=="string"\|\|b\.notes\.length>2000\)/);
+  assert.doesNotMatch(enrollmentRoute, /await r\.json\(\)/);
+
+  console.log("PASS bounded JSON parsing: valid, declared-size, streamed-size, malformed and empty bodies; pastoral case, discipleship path and enrollment POST integration");
 }
 
 void main().catch((error) => { console.error(error); process.exitCode = 1; });

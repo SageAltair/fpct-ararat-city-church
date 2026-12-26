@@ -824,3 +824,10 @@ The plan now tracks:
 - Existing authentication, pastoral-care create permission, case field validation, assigned-staff authorization and transactional creation flow are unchanged.
 - Extended `test:public-api-body-limit` to assert the pastoral-case endpoint uses the shared reader and no longer calls unbounded `request.json()`. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate remains pending.
 - No schema/migration, database fixture, staging, production or deployment activity.
+
+
+### P2.4 follow-up - discipleship mutation request protection (2026-12-26)
+- Discipleship pathway creation and member enrollment now use the shared bounded JSON reader with an 8 KiB request limit. Malformed, empty and non-object payloads are rejected before business logic; oversized bodies return HTTP 413.
+- Enrollment notes are now limited to 2,000 characters, matching the pathway description limit and preventing oversized free-text values from reaching persistence. Existing permission checks, mentor authorization, duplicate-enrollment handling and transactional repository flow remain unchanged.
+- Extended `test:public-api-body-limit` to cover both endpoints and enrollment-note validation. Focused contract, ESLint, TypeScript and `git diff --check`: PASS. Full quality gate is not rerun because the immediately preceding full gate passed and this change is isolated to these two handlers plus the existing regression test.
+- No schema/migration, database fixture, staging, production or deployment activity.

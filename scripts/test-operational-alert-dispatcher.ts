@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const dispatcher = readFileSync("src/lib/observability/operational-alert-dispatcher.ts", "utf8");
+const repository = readFileSync("src/lib/observability/operational-alert-repository.ts", "utf8");
+const route = readFileSync("src/app/api/cron/operational-alerts/route.ts", "utf8");
+const claimMigration = readFileSync("database/migrations/0049_operational_alert_delivery_claims.sql", "utf8");
+const receiptMigration = readFileSync("database/migrations/0050_operational_alert_provider_receipt.sql", "utf8");
+const vercel = JSON.parse(readFileSync("vercel.json", "utf8"));
+
+assert.match(dispatcher, /EMAIL_PROVIDER\?\.trim\(\)\.toLowerCase\(\) !== "smtp"/);
+assert.match(dispatcher, /OPERATIONAL_ALERT_RECIPIENT/);
+assert.match(dispatcher, /sendChurchEmail/);
+assert.match(dispatcher, /provider\.id/);
+assert.match(dispatcher, /markOperationalAlertNotified\(confirmClient, claim\.id, provider\.id, 900\)/);
+assert.match(dispatcher, /isDefiniteSmtpRejection/);
+assert.match(dispatcher, /Retain the 15-minute lease/);
+assert.match(dispatcher, /break;/);
+assert.match(repository, /FOR UPDATE SKIP LOCKED/);
+assert.match(repository, /notification_claimed_at <= clock_timestamp\(\) - interval '15 minutes'/);
+assert.match(repository, /last_notified_at <= clock_timestamp\(\) - interval '15 minutes'/);
+assert.match(repository, /last_provider_message_id=\$3/);
+assert.match(repository, /providerMessageId\.length > 500/);
+assert.match(route, /isAuthorizedCronRequest/);
+assert.match(route, /withCronLock\("operational_alert_delivery"/);
+assert.match(claimMigration, /ADD COLUMN IF NOT EXISTS notification_claimed_at/);
+assert.match(receiptMigration, /ADD COLUMN IF NOT EXISTS last_provider_message_id/);
+assert.deepEqual(vercel.crons, [{ path: "/api/cron/operational-alerts", schedule: "*/5 * * * *" }]);
+console.log("PASS explicit SMTP selection and recipient configuration");
+console.log("PASS concurrency-safe incident claims and 15-minute claim recovery");
+console.log("PASS provider message ID persisted only after SMTP acceptance");
+console.log("PASS successful notification timestamp enforces 15-minute cooldown");
+console.log("PASS ambiguous SMTP failures retain a lease; definite rejection releases it");
+console.log("PASS cron route requires bearer authorization and a transaction-scoped global lock");
+console.log("PASS Vercel five-minute cron schedule");

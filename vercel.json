@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/operational-alerts",
+      "schedule": "*/5 * * * *"
+    }
+  ],
   "schedules": {
     "monthly-church-reports": {
       "schedule": "0 5 1 * *",

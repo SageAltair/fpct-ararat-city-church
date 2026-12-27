@@ -72,8 +72,9 @@ async function main() {
       assert.ok(Date.parse(duplicate.lastSeenAt) >= Date.parse(first.last_seen_at));
       assert.equal(duplicate.notificationEligible, true, "eligibility is observational until a send is confirmed");
 
-      assert.equal(await markOperationalAlertNotified(client, first.id), true);
-      assert.equal(await markOperationalAlertNotified(client, first.id), false, "notification cooldown must be durable");
+      await client.query("UPDATE app.operational_alert_incidents SET notification_claimed_at=clock_timestamp() WHERE id=$1", [first.id]);
+      assert.equal(await markOperationalAlertNotified(client, first.id, "test-provider-message-id"), true);
+      assert.equal(await markOperationalAlertNotified(client, first.id, "test-provider-message-id"), false, "notification cooldown must be durable");
       const suppressed = await recordOperationalAlert(client, planned);
       assert.equal(suppressed.id, first.id);
       assert.equal(suppressed.occurrenceCount, 3);
@@ -122,7 +123,7 @@ async function main() {
       assert.equal(audit.rowCount, 1, "runtime role must be able to write a resolution audit event");
 
       const stored = await client.query(
-        "SELECT event_name, operation, deduplication_key, occurrence_count FROM app.operational_alert_incidents WHERE id=$1",
+        "SELECT event_name, operation, deduplication_key, occurrence_count, last_provider_message_id FROM app.operational_alert_incidents WHERE id=$1",
         [first.id],
       );
       assert.deepEqual(stored.rows[0], {
@@ -130,6 +131,7 @@ async function main() {
         operation: "database",
         deduplication_key: "fpct-ararat-city-church:health_check_failed:database",
         occurrence_count: "5",
+        last_provider_message_id: "test-provider-message-id",
       });
       const columns = await client.query(
         "SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='operational_alert_incidents'",

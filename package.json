@@ -122,6 +122,7 @@
     "test:operational-events": "tsx scripts/test-operational-events.ts",
     "test:health-checks": "tsx scripts/test-health-checks.ts",
     "test:operational-alerts": "tsx scripts/test-operational-alerts.ts",
+    "test:operational-alert-dispatcher": "tsx scripts/test-operational-alert-dispatcher.ts",
     "test:operational-alerts:db": "tsx scripts/test-operational-alerts-db.ts",
     "test:operational-alerts:ui": "tsx scripts/test-operational-alerts-ui.ts",
     "test:operational-alerts:browser:local": "tsx scripts/test-operational-alerts-authenticated-browser.mjs"

@@ -85,11 +85,7 @@ export async function listOperationalAlertIncidents(
   return { incidents: result.rows.map(toIncident), total, page, pageSize };
 }
 
-/**
- * Persist an allowlisted alert as one durable incident per stable event/operation key.
- * Concurrent occurrences are serialized by the unique key's PostgreSQL upsert.
- * This records incident state only; it does not send or claim an external notification.
- */
+/** Persist an allowlisted alert as one durable incident per stable event/operation key. */
 export async function recordOperationalAlert(
   client: Pick<PoolClient, "query">,
   alert: OperationalAlert,
@@ -114,44 +110,99 @@ export async function recordOperationalAlert(
        first_seen_at, last_seen_at, occurrence_count, status, resolved_at, last_notified_at,
        (last_notified_at IS NULL OR last_notified_at <= clock_timestamp() - ($7::integer * interval '1 second'))
          AS notification_eligible`,
-    [
-      alert.deduplicationKey,
-      alert.event,
-      alert.operation,
-      alert.route,
-      alert.severity,
-      occurredAt,
-      alert.deduplicationWindowSeconds,
-    ],
+    [alert.deduplicationKey, alert.event, alert.operation, alert.route, alert.severity, occurredAt, alert.deduplicationWindowSeconds],
   );
-
   const row = result.rows[0];
   if (!row) throw new Error("Operational alert incident could not be persisted.");
   return toIncident(row);
 }
 
-/** Mark a notification as sent only after the external provider confirms delivery. */
+export type ClaimedOperationalAlert = {
+  id: string;
+  event: OperationalAlert["event"];
+  operation: OperationalAlert["operation"];
+  route: OperationalAlert["route"];
+  severity: OperationalAlert["severity"];
+  firstSeenAt: string;
+  lastSeenAt: string;
+  occurrenceCount: number;
+};
+
+/**
+ * Atomically claim one eligible incident. SKIP LOCKED and a durable lease
+ * prevent parallel workers from sending the same incident concurrently.
+ * Claims expire after 15 minutes to recover from a crashed worker.
+ */
+export async function claimNextOperationalAlert(
+  client: Pick<PoolClient, "query">,
+): Promise<ClaimedOperationalAlert | null> {
+  const result = await client.query<IncidentRow>(
+    `WITH candidate AS (
+       SELECT id
+       FROM app.operational_alert_incidents
+       WHERE status='open'
+         AND (last_notified_at IS NULL OR last_notified_at <= clock_timestamp() - interval '15 minutes')
+         AND (notification_claimed_at IS NULL OR notification_claimed_at <= clock_timestamp() - interval '15 minutes')
+       ORDER BY CASE WHEN severity='critical' THEN 0 ELSE 1 END, last_seen_at ASC, id ASC
+       FOR UPDATE SKIP LOCKED
+       LIMIT 1
+     )
+     UPDATE app.operational_alert_incidents incident
+       SET notification_claimed_at=clock_timestamp(), updated_at=clock_timestamp()
+     FROM candidate
+     WHERE incident.id=candidate.id
+     RETURNING incident.id, incident.deduplication_key, incident.event_name, incident.operation,
+       incident.route, incident.severity, incident.first_seen_at, incident.last_seen_at,
+       incident.occurrence_count, incident.status, incident.resolved_at, incident.last_notified_at,
+       true AS notification_eligible`,
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    event: row.event_name,
+    operation: row.operation,
+    route: row.route,
+    severity: row.severity,
+    firstSeenAt: new Date(row.first_seen_at).toISOString(),
+    lastSeenAt: new Date(row.last_seen_at).toISOString(),
+    occurrenceCount: Number(row.occurrence_count),
+  };
+}
+
+/** Complete a claim only after SMTP returns a provider message ID. */
 export async function markOperationalAlertNotified(
   client: Pick<PoolClient, "query">,
   incidentId: string,
+  providerMessageId: string,
   deduplicationWindowSeconds = 900,
 ): Promise<boolean> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incidentId)) {
     throw new Error("Operational alert incident ID is invalid.");
   }
+  if (!providerMessageId.trim() || providerMessageId.length > 500) {
+    throw new Error("Operational alert provider message ID is invalid.");
+  }
   if (!Number.isInteger(deduplicationWindowSeconds) || deduplicationWindowSeconds < 1 || deduplicationWindowSeconds > 86_400) {
     throw new Error("Operational alert deduplication window is invalid.");
   }
-
+  const result = await client.query(
+    "UPDATE app.operational_alert_incidents SET last_notified_at=clock_timestamp(), last_provider_message_id=$3, notification_claimed_at=NULL, updated_at=clock_timestamp() WHERE id=$1 AND status='open' AND notification_claimed_at IS NOT NULL AND (last_notified_at IS NULL OR last_notified_at <= clock_timestamp() - ($2::integer * interval '1 second')) RETURNING id",
+    [incidentId, deduplicationWindowSeconds, providerMessageId],
+  );
+  return result.rowCount === 1;
+}
+/** Release a claim after a definite pre-acceptance failure. */
+export async function releaseOperationalAlertClaim(
+  client: Pick<PoolClient, "query">,
+  incidentId: string,
+): Promise<boolean> {
   const result = await client.query(
     `UPDATE app.operational_alert_incidents
-       SET last_notified_at = clock_timestamp(), updated_at = clock_timestamp()
-     WHERE id = $1
-       AND status = 'open'
-       AND (last_notified_at IS NULL
-         OR last_notified_at <= clock_timestamp() - ($2::integer * interval '1 second'))
+       SET notification_claimed_at=NULL, updated_at=clock_timestamp()
+     WHERE id=$1 AND status='open' AND notification_claimed_at IS NOT NULL
      RETURNING id`,
-    [incidentId, deduplicationWindowSeconds],
+    [incidentId],
   );
   return result.rowCount === 1;
 }
@@ -166,8 +217,8 @@ export async function resolveOperationalAlert(
   }
   const result = await client.query(
     `UPDATE app.operational_alert_incidents
-       SET status = 'resolved', resolved_at = clock_timestamp(), updated_at = clock_timestamp()
-     WHERE deduplication_key = $1 AND status = 'open'
+       SET status='resolved', resolved_at=clock_timestamp(), notification_claimed_at=NULL, updated_at=clock_timestamp()
+     WHERE deduplication_key=$1 AND status='open'
      RETURNING id`,
     [deduplicationKey],
   );

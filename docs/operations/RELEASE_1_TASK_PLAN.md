@@ -1362,3 +1362,9 @@
 - Verified three-page activity history, full counts, no overlap, deterministic date/time/ID ordering, ministry isolation, page clamping, empty result behavior and summary aggregates using 45 activities in the primary ministry plus five in a second ministry.
 - Result: PASS. Cleanup PASS: both temporary ministries and all 50 activity rows were removed and verified absent.
 - Direct database fixtures bypassed activity creation workflows, so no notifications, attendance sessions or audit events were generated. Local database only.
+
+### Local church default-language correction (2026-12-27)
+- Inspection of the authenticated local admin settings page and `app.church_settings` found persisted `default_locale='en'`, contrary to the approved Swahili default.
+- Corrected only `default_locale` to `sw` using the same transactional `updateChurchSettings` repository path as the admin API and the active local super-admin actor. Existing church settings were loaded and passed through unchanged.
+- Verification: settings re-read as `sw`; every other editable setting matched its pre-update value; exactly one `church_settings.updated` audit row was added with `default_locale` in its field list; local homepage returned HTTP 200 with `<html lang="sw">` and Swahili content.
+- Local database only. No staging/production settings changed.

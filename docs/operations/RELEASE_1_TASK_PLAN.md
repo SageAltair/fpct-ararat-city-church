@@ -1318,3 +1318,15 @@
 - Verified pastoral case pagination, full counts, no-overlap traversal and actor-scoped note visibility: assigned case owners and case openers see case-team notes; unrelated staff do not; a note author retains access to their own case-team note; pastoral notes remain visible to authorized pastoral staff.
 - Result: PASS. Cleanup PASS: all 45 prayer requests, 25 pastoral cases, five notes, two member records and five temporary auth users were removed and verified absent.
 - Local database only. No existing pastoral/prayer records, staging or production data changed.
+
+### P2.3 admin service-request queue pagination database verification (2026-12-27)
+- Added `pnpm test:admin-service-request-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified assigned-staff scope, standard versus pastoral confidentiality, unassigned standard queue visibility, pastor-wide scope, server-side search/status/type filters, scoped status summaries, deterministic priority/timestamp/ID ordering, page clamping and empty results using 45 synthetic requests across two members and two pastor identities.
+- Result: PASS. Cleanup PASS: all 45 requests, two member records and four temporary auth users were removed and verified absent.
+- Local database only. No existing service requests, member accounts or staging/production data changed.
+
+### P2.3 admin email campaign history pagination database verification (2026-12-27)
+- Added `pnpm test:admin-email-campaign-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified complete campaign history traversal and deterministic ordering using 30 temporary campaigns with 180 recipient outcomes. Confirmed delivered/delayed/bounced/complained/opened/clicked metrics, ordinary failures versus uncertain and skipped outcomes, recent sending count, attempt totals, earliest start, latest delivery error, clamping and page-size bounds.
+- Result: PASS. Cleanup PASS: all 30 campaigns, 180 recipient rows and six temporary members were removed and verified absent.
+- No email provider, webhook, queue, send/retry action or external delivery was invoked. Local database only.

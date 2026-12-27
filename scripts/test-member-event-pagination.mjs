@@ -8,7 +8,7 @@ const method = repository.split("export async function getMemberEventOverview")[
 assert.ok(method, "member event overview query exists");
 assert.ok(method.includes("SELECT count(*)::int AS total FROM app.church_events WHERE status='published' AND starts_at>=now() AND registration_required=true"));
 assert.ok(method.includes("SELECT count(*)::int AS total FROM app.event_registrations r JOIN app.church_events e ON e.id=r.event_id WHERE r.member_id=$1"));
-assert.ok(method.includes("ORDER BY e.starts_at ASC LIMIT $2 OFFSET $3"));
+assert.ok(method.includes("ORDER BY e.starts_at ASC,e.created_at ASC,e.id ASC LIMIT $2 OFFSET $3"));
 assert.ok(method.includes("WHERE r.member_id=$1 ORDER BY r.created_at DESC,r.id DESC LIMIT $2 OFFSET $3"));
 assert.ok(method.includes("[member.id, pageSize, (upcomingPage - 1) * pageSize]"));
 assert.ok(method.includes("[member.id, pageSize, (registrationPage - 1) * pageSize]"));

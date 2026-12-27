@@ -42,7 +42,7 @@ export async function getMemberEventOverview(userId: string, requestedUpcomingPa
        LEFT JOIN app.event_waitlist mywait ON mywait.event_id=e.id AND mywait.member_id=$1 AND (mywait.status='waiting' OR (mywait.status='offered' AND mywait.offer_expires_at>now()) OR mywait.status='confirmed')
        WHERE e.status='published' AND e.starts_at>=now() AND e.registration_required=true
        GROUP BY e.id,mine.id,mine.status,mywait.status,mywait.offer_expires_at
-       ORDER BY e.starts_at ASC LIMIT $2 OFFSET $3`,
+       ORDER BY e.starts_at ASC,e.created_at ASC,e.id ASC LIMIT $2 OFFSET $3`,
       [member.id, pageSize, (upcomingPage - 1) * pageSize],
     ),
     databasePool.query(

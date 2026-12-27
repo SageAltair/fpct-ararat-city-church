@@ -1337,3 +1337,16 @@
 - Verified recipient ownership on mutation: cross-member mark-as-read is rejected, while the owner can mark their own notification read and unread counts update accordingly.
 - Result: PASS. Cleanup PASS: all 75 notification rows and two temporary auth users were removed and verified absent.
 - Local database only. No existing notification or member account changed.
+
+### P2.3 member event and registration history pagination database verification (2026-12-27)
+- Stabilized upcoming event pagination with a deterministic `starts_at ASC, created_at ASC, id ASC` order so equal-start events cannot shift between pages.
+- Added `pnpm test:member-event-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified independent upcoming-event and member-registration pages, published/future/registration-required eligibility, cancelled-registration history, active registration counts, per-member registration isolation, tie-break ordering, page clamping and missing-member behavior using two temporary member identities.
+- Result: PASS. Cleanup PASS: all 36 events, 37 registrations, two member records and two temporary auth users were removed and verified absent.
+- Local database only. No event notifications, email, waitlist offers, staging or production actions were triggered.
+
+### P2.3 announcement history pagination database verification (2026-12-27)
+- Added `pnpm test:announcement-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified admin history versus public eligibility using 60 temporary announcements: drafts and archived rows remain in admin history; expired published rows remain in history but are excluded publicly; only currently eligible published rows appear in the public query. Verified full traversal, no overlap, totals, page clamping and maximum page size.
+- Result: PASS. Cleanup PASS: all 60 temporary announcements and any target rows were removed and verified absent.
+- Direct database fixtures bypassed `createAnnouncement`, so no member notifications or audit events were generated. Local database only.

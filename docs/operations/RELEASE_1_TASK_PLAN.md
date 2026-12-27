@@ -1330,3 +1330,10 @@
 - Verified complete campaign history traversal and deterministic ordering using 30 temporary campaigns with 180 recipient outcomes. Confirmed delivered/delayed/bounced/complained/opened/clicked metrics, ordinary failures versus uncertain and skipped outcomes, recent sending count, attempt totals, earliest start, latest delivery error, clamping and page-size bounds.
 - Result: PASS. Cleanup PASS: all 30 campaigns, 180 recipient rows and six temporary members were removed and verified absent.
 - No email provider, webhook, queue, send/retry action or external delivery was invoked. Local database only.
+
+### P2.3 member notification pagination database verification (2026-12-27)
+- Added `pnpm test:member-notification-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified 75 synthetic notifications across two temporary members: three-page traversal, recipient isolation, unread/read/all filters, unread badge count, stable timestamp/ID ordering, invalid-filter fallback, clamping, page-size bounds and empty results.
+- Verified recipient ownership on mutation: cross-member mark-as-read is rejected, while the owner can mark their own notification read and unread counts update accordingly.
+- Result: PASS. Cleanup PASS: all 75 notification rows and two temporary auth users were removed and verified absent.
+- Local database only. No existing notification or member account changed.

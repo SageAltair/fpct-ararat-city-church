@@ -1350,3 +1350,15 @@
 - Verified admin history versus public eligibility using 60 temporary announcements: drafts and archived rows remain in admin history; expired published rows remain in history but are excluded publicly; only currently eligible published rows appear in the public query. Verified full traversal, no overlap, totals, page clamping and maximum page size.
 - Result: PASS. Cleanup PASS: all 60 temporary announcements and any target rows were removed and verified absent.
 - Direct database fixtures bypassed `createAnnouncement`, so no member notifications or audit events were generated. Local database only.
+
+### P2.3 member announcement pagination database verification (2026-12-27)
+- Added `pnpm test:member-announcement-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified member-scoped announcement pages across four temporary members: all-member targeting, selected-ministry targeting, active ministry/assignment requirements, excluded inactive ministry targets, full counts, offset page boundaries, stable ordering and unchanged legacy list API behavior.
+- Result: PASS. Cleanup PASS: all 45 announcements, 25 target links, three ministries, three assignments, four member records and four temporary auth users were removed and verified absent.
+- Direct fixture inserts bypassed announcement publication workflows, so no notifications or audit events were generated. Local database only.
+
+### P2.3 ministry activity history pagination database verification (2026-12-27)
+- Added `pnpm test:ministry-activity-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified three-page activity history, full counts, no overlap, deterministic date/time/ID ordering, ministry isolation, page clamping, empty result behavior and summary aggregates using 45 activities in the primary ministry plus five in a second ministry.
+- Result: PASS. Cleanup PASS: both temporary ministries and all 50 activity rows were removed and verified absent.
+- Direct database fixtures bypassed activity creation workflows, so no notifications, attendance sessions or audit events were generated. Local database only.

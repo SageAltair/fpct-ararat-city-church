@@ -1252,3 +1252,10 @@
 - Browser UI resolution through the visible Resolve incident control: PASS. Member resolution API authorization: HTTP 403 PASS. Resolved-filter browser visibility: PASS. Exactly one `operational_alert.resolved` audit row and persisted resolved state: PASS.
 - Cleanup: PASS. Temporary users and sessions, synthetic incident and its audit row were deleted; browser cookies and temporary target were cleared/closed. The script rejects any database URL other than `fpct_ararat_city_church_local` with the expected local runtime/migrator roles.
 - No production/staging access, external email, deployment, schema migration, commit or push during the QA run. P2.4 authenticated browser verification blocker is cleared; hosted alert delivery/provider, monitoring retention/routing and live external alert demonstration remain INCOMPLETE.
+
+### P2.3 ministry report pagination database verification (2026-12-27)
+- Added `pnpm test:ministry-report-pagination:db`, guarded to the approved local database `fpct_ararat_city_church_local` and the `fpct_local_app` / `fpct_local_migrator` roles. It refuses non-local hosts, any other database, or unexpected roles before connecting.
+- Executed real PostgreSQL fixtures for reviewer and ministry-leader history: full counts, page boundaries, no overlap, descending deterministic ordering, page clamping, page-size bounds, active leader assignment scope, cross-ministry isolation, selected-period report hydration and latest-12 submitted/approved goal trends.
+- Result: PASS. Cleanup PASS: temporary Better Auth user, member, two ministries, assignment and all 35 report fixtures were removed; the test verified no user/member/report leftovers.
+- Direct `node` execution is not supported because the application TypeScript imports require the `tsx` loader; the registered package script uses `tsx`.
+- Local database only. No staging/production, deployment, email, or production data changes.

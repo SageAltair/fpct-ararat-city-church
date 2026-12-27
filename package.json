@@ -102,6 +102,7 @@
     "db:provision:email-webhook:local": "tsx scripts/provision-local-email-webhook-role.ts",
     "test:resend-webhook:function:local": "tsx scripts/test-resend-webhook-function-local.ts",
     "test:ministry-report-pagination": "node scripts/test-ministry-report-pagination.mjs",
+    "test:ministry-report-pagination:db": "tsx scripts/test-ministry-report-pagination-db.mjs",
     "test:operational-events": "tsx scripts/test-operational-events.ts",
     "test:health-checks": "tsx scripts/test-health-checks.ts",
     "test:operational-alerts": "tsx scripts/test-operational-alerts.ts",

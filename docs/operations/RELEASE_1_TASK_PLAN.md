@@ -1259,3 +1259,62 @@
 - Result: PASS. Cleanup PASS: temporary Better Auth user, member, two ministries, assignment and all 35 report fixtures were removed; the test verified no user/member/report leftovers.
 - Direct `node` execution is not supported because the application TypeScript imports require the `tsx` loader; the registered package script uses `tsx`.
 - Local database only. No staging/production, deployment, email, or production data changes.
+
+### P2.3 visitor directory pagination database verification (2026-12-27)
+- Added `pnpm test:visitor-pagination:db`, guarded to `fpct_ararat_city_church_local` and the expected local app/migrator roles. It rejects non-loopback hosts, another database, or unexpected roles before connecting.
+- Exercised the real repository query against 65 temporary PostgreSQL visitor records: six-page traversal, no duplicate/missing rows, search matching, status filters, due-follow-up and archived filters, global due count, deterministic due-first ordering, empty results, page clamping and page-size bounds.
+- Result: PASS. Cleanup PASS: all 65 temporary visitor records were deleted and the remaining fixture count was verified as zero.
+- Local database only. No staging/production, external email, deployment or production data changes.
+
+### P2.3 media library pagination database verification (2026-12-27)
+- Stabilized the admin media-library page query with a unique secondary `id DESC` ordering after `created_at DESC`, preventing rows with equal timestamps from shifting unpredictably across page boundaries.
+- Added `pnpm test:media-pagination:db`, guarded to the local FPCT test database and expected app/migrator roles. It inserts private metadata fixtures only; it does not create, upload, publish or modify stored files.
+- Verified real database page sizes, total and public counts, three-page traversal, no overlap, fixture coverage, descending timestamp/ID tie-break ordering, page clamping and maximum page size.
+- Result: PASS. Cleanup PASS: all 60 private metadata fixtures were removed and verified absent.
+- Local database only. No public files, storage objects, staging, production or deployment were changed.
+
+### P2.3 ministry directory pagination database verification (2026-12-27)
+- Added `pnpm test:ministry-directory-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Exercised the real ministry page query with 52 temporary ministry rows, a linked temporary ministry-leader identity/member and an active leader assignment. Verified three-page traversal, no overlap, full counts, active/inactive/archive behavior, active-first/name ordering, page clamping, leader assignment scope, unassigned-user exclusion, member count and leader name hydration.
+- Result: PASS. Cleanup PASS: all 52 ministries, the temporary member, assignment and auth user were removed; cleanup verification found no leftovers.
+- Local database only. No staging/production access or existing account changes.
+
+### P2.3 publication library pagination database verification (2026-12-27)
+- Stabilized publication pagination with a unique `id DESC` tie-breaker after sermon date and creation timestamp, preventing equal-date/equal-time records from shifting between pages.
+- Added `pnpm test:sermon-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified full and published totals, three-page traversal, no overlap, fixture coverage, descending sermon-date/creation-time/ID ordering, page clamping and maximum page size using 60 temporary sermon records.
+- Result: PASS. Cleanup PASS: all 60 temporary sermon records were removed and verified absent.
+- Local database only. No publication content, external media, staging, production or deployment was changed.
+
+### P2.3 admin event pagination database verification (2026-12-27)
+- Added `pnpm test:admin-event-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified the independent upcoming and past event queues against 60 temporary events: separate totals/pages, status/date classification, four-page past traversal, no overlap, stable ID tie-break ordering, clamping and registration counts that exclude cancelled registrations.
+- Result: PASS. Cleanup PASS: all 60 temporary events and their related registration rows were deleted and verified absent.
+- Local database only. No notification dispatch, external email, staging, production or deployment was triggered.
+
+### P2.3 attendance session pagination database verification (2026-12-27)
+- Added `pnpm test:attendance-pagination:db`, guarded to the local FPCT database and expected app/migrator roles. Before invoking the repository, the test verifies there are no pre-existing expired open sessions that its read-path expiry hook would close; the count was zero. All fixtures use closed/cancelled status.
+- Verified three-page traversal, full counts, no overlap, deterministic ordering for equal session dates/creation timestamps, search isolation, attendance counts, QR availability state, empty results, clamping and page-size bounds using 60 temporary sessions and three attendance records.
+- Fixed two defects exposed by the real database test: the page query now uses `id DESC` as a unique tie-breaker, and PostgreSQL date values are formatted using local calendar components rather than UTC components, preventing a one-day display shift in UTC+3.
+- Result: PASS. Cleanup PASS: all 60 temporary sessions and three attendance records were removed and verified.
+- Local database only. No existing expired session was changed, no audit event was generated, and no staging/production activity occurred.
+
+### P2.3 member attendance history pagination database verification (2026-12-27)
+- Added `pnpm test:member-attendance-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified real member-scoped attendance history with 67 temporary sessions/records across two linked member identities: three-page traversal, full count, cancelled-session exclusion, latest-session date, deterministic ordering, page clamping, page-size cap, empty results and strict member-to-member isolation.
+- Result: PASS. Cleanup PASS: all 67 sessions, all 67 attendance rows, two temporary member records and two temporary auth users were removed and verified absent.
+- Local database only. No existing member or attendance records were changed; no staging/production access.
+
+### P2.3 member service-request history pagination database verification (2026-12-27)
+- Added `pnpm test:member-service-request-pagination:db`, guarded to the local FPCT database and expected app/migrator roles.
+- Verified real member history pagination with 67 synthetic requests across two linked member identities: three-page traversal, count, no overlap, newest-first ordering with ID tie-break, page clamping, maximum page size, empty results and strict `submitted_by` isolation.
+- Added a unique staff-note sentinel to every fixture and confirmed the member projection does not return `staff_note`, assignee identity or member-name fields and never serializes the sentinel.
+- Result: PASS. Cleanup PASS: all 67 requests, two member records and two temporary auth users were removed and verified absent.
+- Local database only. No existing member/request records or staging/production data changed.
+
+### P2.3 pastoral care and prayer pagination database verification (2026-12-27)
+- Added `pnpm test:pastoral-care-pagination:db`, guarded to the local FPCT database and expected app/migrator roles. All fixture text and identities are synthetic.
+- Verified member prayer history across two members, staff confidentiality filters (`pastoral` versus `leadership`), member submitter isolation, staff response/assignment field protection and member page bounds.
+- Verified pastoral case pagination, full counts, no-overlap traversal and actor-scoped note visibility: assigned case owners and case openers see case-team notes; unrelated staff do not; a note author retains access to their own case-team note; pastoral notes remain visible to authorized pastoral staff.
+- Result: PASS. Cleanup PASS: all 45 prayer requests, 25 pastoral cases, five notes, two member records and five temporary auth users were removed and verified absent.
+- Local database only. No existing pastoral/prayer records, staging or production data changed.

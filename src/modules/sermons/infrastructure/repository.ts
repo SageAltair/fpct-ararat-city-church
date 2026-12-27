@@ -99,7 +99,7 @@ export async function listSermonsPage(requestedPage = 1, requestedPageSize = 24)
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(Math.max(1, Math.floor(requestedPage) || 1), totalPages);
   const result = await databasePool.query(
-    "SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content, audio_url, video_url, featured_image_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date, language, status, published_at, created_by, updated_by, created_at, updated_at, content_type FROM app.sermons ORDER BY sermon_date DESC, created_at DESC LIMIT $1 OFFSET $2",
+    "SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content, audio_url, video_url, featured_image_url, to_char(sermon_date, 'YYYY-MM-DD') AS sermon_date, language, status, published_at, created_by, updated_by, created_at, updated_at, content_type FROM app.sermons ORDER BY sermon_date DESC, created_at DESC, id DESC LIMIT $1 OFFSET $2",
     [pageSize, (page - 1) * pageSize],
   );
   return {

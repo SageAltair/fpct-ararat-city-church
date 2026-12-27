@@ -12,7 +12,7 @@ assert.match(repository, /export async function listSermonsPage\(requestedPage =
 assert.match(repository, /count\(\*\)::int AS total/);
 assert.match(repository, /count\(\*\) FILTER \(WHERE status='published'\)::int AS published_total/);
 assert.match(repository, /Math\.min\(100, Math\.floor\(requestedPageSize\) \|\| 24\)/);
-assert.match(repository, /ORDER BY sermon_date DESC, created_at DESC LIMIT \$1 OFFSET \$2/);
+assert.match(repository, /ORDER BY sermon_date DESC, created_at DESC, id DESC LIMIT \$1 OFFSET \$2/);
 assert.match(repository, /\[pageSize, \(page - 1\) \* pageSize\]/);
 assert.match(page, /sermonPage\?:string/);
 assert.match(page, /listSermonsPage\(requestedSermonPage,24\)/);

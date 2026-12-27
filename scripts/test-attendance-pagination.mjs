@@ -5,8 +5,12 @@ const repository = fs.readFileSync("src/modules/attendance/infrastructure/reposi
 const page = fs.readFileSync("src/app/admin/attendance/page.tsx", "utf8");
 
 assert.match(repository, /listAttendanceSessionsPage/);
+assert.match(repository, /value\.getFullYear\(\)/);
+assert.match(repository, /value\.getMonth\(\)/);
+assert.match(repository, /value\.getDate\(\)/);
 assert.match(repository, /SELECT count\(\*\)::int AS total FROM app\.attendance_sessions/);
 assert.match(repository, /LIMIT \$2 OFFSET \$3/);
+assert.match(repository, /ORDER BY s\.session_date DESC,s\.created_at DESC,s\.id DESC LIMIT \$2 OFFSET \$3/);
 assert.match(repository, /Math\.min\(100,Math\.floor\(requestedPageSize\)\|\|25\)/);
 assert.match(repository, /expireStaleAttendanceSessions\(\)/);
 assert.match(repository, /s\.title ILIKE '%'\|\|\$1\|\|'%'/);

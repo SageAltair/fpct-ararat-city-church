@@ -1,5 +1,5 @@
 import { planOperationalAlert } from "@/lib/observability/operational-alerts";
-import { recordOperationalAlert } from "@/lib/observability/operational-alert-repository";
+import { recordOperationalAlert, resolveOperationalAlert } from "@/lib/observability/operational-alert-repository";
 import type { PoolClient } from "pg";
 
 export type OperationalFailure =
@@ -27,6 +27,11 @@ export type OperationalFailure =
       event: "health_check_failed";
       operation: "database" | "media_storage";
     };
+
+export type OperationalHealthRecovery = {
+  event: "health_check_failed";
+  operation: "database" | "media_storage";
+};
 
 export type OperationalEventRecord = {
   schemaVersion: 1;
@@ -88,4 +93,28 @@ export async function persistOperationalFailure(
     }));
   }
   return record;
+}
+
+/** Resolve a dependency incident only after its corresponding health probe succeeds. */
+export async function resolveOperationalRecovery(input: OperationalHealthRecovery): Promise<void> {
+  try {
+    const { databasePool } = await import("@/lib/auth");
+    const client = await databasePool.connect();
+    try {
+      await resolveOperationalAlert(
+        client,
+        `fpct-ararat-city-church:${input.event}:${input.operation}`,
+      );
+    } finally {
+      client.release();
+    }
+  } catch {
+    // Recovery bookkeeping must never turn a successful dependency probe into a failed health check.
+    console.error(JSON.stringify({
+      event: "operational_alert_resolution_failed",
+      operation: "resolve_incident",
+      dependency: input.operation,
+      service: "fpct-ararat-city-church",
+    }));
+  }
 }

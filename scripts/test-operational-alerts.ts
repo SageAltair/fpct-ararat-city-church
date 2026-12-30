@@ -33,7 +33,6 @@ for (const item of cases) {
   assert.equal(alert.route, item.route);
   assert.equal(alert.severity, item.severity);
   assert.equal(alert.title, item.title);
-  assert.equal(alert.deduplicationWindowSeconds, 900);
   assert.equal(alert.occurredAt, timestamp);
   assert.equal(alert.service, "fpct-ararat-city-church");
   assert.equal(alert.deduplicationKey, `fpct-ararat-city-church:${item.input.event}:${item.input.operation}`);

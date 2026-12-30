@@ -74,18 +74,11 @@ async function main() {
 
       await client.query("UPDATE app.operational_alert_incidents SET notification_claimed_at=clock_timestamp() WHERE id=$1", [first.id]);
       assert.equal(await markOperationalAlertNotified(client, first.id, "test-provider-message-id"), true);
-      assert.equal(await markOperationalAlertNotified(client, first.id, "test-provider-message-id"), false, "notification cooldown must be durable");
+      assert.equal(await markOperationalAlertNotified(client, first.id, "test-provider-message-id"), false, "a confirmed notification must not be sent again for the same open incident");
       const suppressed = await recordOperationalAlert(client, planned);
       assert.equal(suppressed.id, first.id);
       assert.equal(suppressed.occurrenceCount, 3);
       assert.equal(suppressed.notificationEligible, false);
-
-      await client.query(
-        "UPDATE app.operational_alert_incidents SET last_notified_at = clock_timestamp() - interval '16 minutes' WHERE id=$1",
-        [first.id],
-      );
-      const eligibleAgain = await recordOperationalAlert(client, planned);
-      assert.equal(eligibleAgain.notificationEligible, true, "cooldown expiry must allow a later notification");
 
       assert.equal(await resolveOperationalAlert(client, planned.deduplicationKey), true);
       assert.equal(await resolveOperationalAlert(client, planned.deduplicationKey), false);
@@ -93,7 +86,9 @@ async function main() {
       assert.equal(reopened.id, first.id);
       assert.equal(reopened.status, "open");
       assert.equal(reopened.resolvedAt, null);
-      assert.equal(reopened.occurrenceCount, 5);
+      assert.equal(reopened.occurrenceCount, 4);
+      assert.equal(reopened.lastNotifiedAt, null, "a genuinely reopened incident must be eligible for one new notification");
+      assert.equal(reopened.notificationEligible, true);
 
       const separate = await recordOperationalAlert(
         client,
@@ -130,7 +125,7 @@ async function main() {
         event_name: "health_check_failed",
         operation: "database",
         deduplication_key: "fpct-ararat-city-church:health_check_failed:database",
-        occurrence_count: "5",
+        occurrence_count: "4",
         last_provider_message_id: "test-provider-message-id",
       });
       const columns = await client.query(
@@ -146,7 +141,7 @@ async function main() {
       console.log("PASS application runtime role can select/insert/update but cannot delete incidents");
       console.log("PASS operational failure logger persists through the application runtime role");
       console.log("PASS stable-key upsert reuses incidents and increments occurrence history");
-      console.log("PASS durable notification cooldown and cooldown expiry");
+      console.log("PASS one notification per open incident, with one new notification after resolution and recurrence");
       console.log("PASS incident resolution and automatic reopening on recurrence");
       console.log("PASS distinct operations remain separate incidents");
       console.log("PASS open/resolved/all incident filters, deterministic pagination and page-size enforcement");

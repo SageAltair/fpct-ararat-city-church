@@ -14,7 +14,6 @@ export type OperationalAlert = {
   severity: "critical" | "error";
   route: OperationalAlertRoute;
   deduplicationKey: string;
-  deduplicationWindowSeconds: number;
   title: string;
   summary: string;
   occurredAt: string;
@@ -35,7 +34,6 @@ export function planOperationalAlert(
     operation: event.operation,
     service: event.service,
     deduplicationKey: `fpct-ararat-city-church:${identity}`,
-    deduplicationWindowSeconds: 900,
     occurredAt: event.timestamp,
   };
 

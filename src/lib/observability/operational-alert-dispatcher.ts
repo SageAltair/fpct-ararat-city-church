@@ -76,7 +76,7 @@ export async function dispatchOperationalAlerts() {
       if (!provider.id || !provider.id.trim()) throw new Error("SMTP did not return a provider message ID.");
       const confirmClient = await databasePool.connect();
       try {
-        const confirmed = await markOperationalAlertNotified(confirmClient, claim.id, provider.id, 900);
+        const confirmed = await markOperationalAlertNotified(confirmClient, claim.id, provider.id);
         if (!confirmed) throw new Error("SMTP accepted the alert but the incident notification state could not be confirmed.");
       } finally {
         confirmClient.release();

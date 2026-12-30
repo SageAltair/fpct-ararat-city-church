@@ -74,8 +74,7 @@ export async function listOperationalAlertIncidents(
   const result = await client.query<IncidentRow>(
     `SELECT id, deduplication_key, event_name, operation, route, severity,
        first_seen_at, last_seen_at, occurrence_count, status, resolved_at, last_notified_at,
-       (status = 'open' AND (last_notified_at IS NULL OR last_notified_at <= clock_timestamp() - interval '15 minutes'))
-         AS notification_eligible
+       (status = 'open' AND last_notified_at IS NULL) AS notification_eligible
      FROM app.operational_alert_incidents
      ${status === "all" ? "" : "WHERE status=$1"}
      ORDER BY CASE WHEN status='open' THEN 0 ELSE 1 END, last_seen_at DESC, id DESC
@@ -92,10 +91,6 @@ export async function recordOperationalAlert(
 ): Promise<OperationalAlertIncident> {
   const occurredAt = new Date(alert.occurredAt);
   if (!Number.isFinite(occurredAt.getTime())) throw new Error("Operational alert timestamp is invalid.");
-  if (alert.deduplicationWindowSeconds < 1 || alert.deduplicationWindowSeconds > 86_400) {
-    throw new Error("Operational alert deduplication window is invalid.");
-  }
-
   const result = await client.query<IncidentRow>(
     `INSERT INTO app.operational_alert_incidents
        (deduplication_key, event_name, operation, route, severity, first_seen_at, last_seen_at)
@@ -103,14 +98,17 @@ export async function recordOperationalAlert(
      ON CONFLICT (deduplication_key) DO UPDATE
        SET last_seen_at = GREATEST(app.operational_alert_incidents.last_seen_at, EXCLUDED.last_seen_at),
            occurrence_count = app.operational_alert_incidents.occurrence_count + 1,
+           last_notified_at = CASE
+             WHEN app.operational_alert_incidents.status = 'resolved' THEN NULL
+             ELSE app.operational_alert_incidents.last_notified_at
+           END,
            status = 'open',
            resolved_at = NULL,
            updated_at = clock_timestamp()
      RETURNING id, deduplication_key, event_name, operation, route, severity,
        first_seen_at, last_seen_at, occurrence_count, status, resolved_at, last_notified_at,
-       (last_notified_at IS NULL OR last_notified_at <= clock_timestamp() - ($7::integer * interval '1 second'))
-         AS notification_eligible`,
-    [alert.deduplicationKey, alert.event, alert.operation, alert.route, alert.severity, occurredAt, alert.deduplicationWindowSeconds],
+       (last_notified_at IS NULL) AS notification_eligible`,
+    [alert.deduplicationKey, alert.event, alert.operation, alert.route, alert.severity, occurredAt],
   );
   const row = result.rows[0];
   if (!row) throw new Error("Operational alert incident could not be persisted.");
@@ -131,7 +129,8 @@ export type ClaimedOperationalAlert = {
 /**
  * Atomically claim one eligible incident. SKIP LOCKED and a durable lease
  * prevent parallel workers from sending the same incident concurrently.
- * Claims expire after 15 minutes to recover from a crashed worker.
+ * Claims expire after 15 minutes to recover from a crashed worker. A successfully
+ * notified incident is not sent again until it is resolved and later reopens.
  */
 export async function claimNextOperationalAlert(
   client: Pick<PoolClient, "query">,
@@ -141,7 +140,7 @@ export async function claimNextOperationalAlert(
        SELECT id
        FROM app.operational_alert_incidents
        WHERE status='open'
-         AND (last_notified_at IS NULL OR last_notified_at <= clock_timestamp() - interval '15 minutes')
+         AND last_notified_at IS NULL
          AND (notification_claimed_at IS NULL OR notification_claimed_at <= clock_timestamp() - interval '15 minutes')
        ORDER BY CASE WHEN severity='critical' THEN 0 ELSE 1 END, last_seen_at ASC, id ASC
        FOR UPDATE SKIP LOCKED
@@ -175,7 +174,6 @@ export async function markOperationalAlertNotified(
   client: Pick<PoolClient, "query">,
   incidentId: string,
   providerMessageId: string,
-  deduplicationWindowSeconds = 900,
 ): Promise<boolean> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incidentId)) {
     throw new Error("Operational alert incident ID is invalid.");
@@ -183,12 +181,9 @@ export async function markOperationalAlertNotified(
   if (!providerMessageId.trim() || providerMessageId.length > 500) {
     throw new Error("Operational alert provider message ID is invalid.");
   }
-  if (!Number.isInteger(deduplicationWindowSeconds) || deduplicationWindowSeconds < 1 || deduplicationWindowSeconds > 86_400) {
-    throw new Error("Operational alert deduplication window is invalid.");
-  }
   const result = await client.query(
-    "UPDATE app.operational_alert_incidents SET last_notified_at=clock_timestamp(), last_provider_message_id=$3, notification_claimed_at=NULL, updated_at=clock_timestamp() WHERE id=$1 AND status='open' AND notification_claimed_at IS NOT NULL AND (last_notified_at IS NULL OR last_notified_at <= clock_timestamp() - ($2::integer * interval '1 second')) RETURNING id",
-    [incidentId, deduplicationWindowSeconds, providerMessageId],
+    "UPDATE app.operational_alert_incidents SET last_notified_at=clock_timestamp(), last_provider_message_id=$2, notification_claimed_at=NULL, updated_at=clock_timestamp() WHERE id=$1 AND status='open' AND notification_claimed_at IS NOT NULL AND last_notified_at IS NULL RETURNING id",
+    [incidentId, providerMessageId],
   );
   return result.rowCount === 1;
 }

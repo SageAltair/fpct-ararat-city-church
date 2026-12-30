@@ -12,14 +12,15 @@ assert.match(dispatcher, /EMAIL_PROVIDER\?\.trim\(\)\.toLowerCase\(\) !== "smtp"
 assert.match(dispatcher, /OPERATIONAL_ALERT_RECIPIENT/);
 assert.match(dispatcher, /sendChurchEmail/);
 assert.match(dispatcher, /provider\.id/);
-assert.match(dispatcher, /markOperationalAlertNotified\(confirmClient, claim\.id, provider\.id, 900\)/);
+assert.match(dispatcher, /markOperationalAlertNotified\(confirmClient, claim\.id, provider\.id\)/);
 assert.match(dispatcher, /isDefiniteSmtpRejection/);
 assert.match(dispatcher, /Retain the 15-minute lease/);
 assert.match(dispatcher, /break;/);
 assert.match(repository, /FOR UPDATE SKIP LOCKED/);
 assert.match(repository, /notification_claimed_at <= clock_timestamp\(\) - interval '15 minutes'/);
-assert.match(repository, /last_notified_at <= clock_timestamp\(\) - interval '15 minutes'/);
-assert.match(repository, /last_provider_message_id=\$3/);
+assert.match(repository, /AND last_notified_at IS NULL/);
+assert.match(repository, /WHEN app\.operational_alert_incidents\.status = 'resolved' THEN NULL/);
+assert.match(repository, /last_provider_message_id=\$2/);
 assert.match(repository, /providerMessageId\.length > 500/);
 assert.match(route, /isAuthorizedCronRequest/);
 assert.match(route, /withCronLock\("operational_alert_delivery"/);
@@ -29,7 +30,7 @@ assert.equal(vercel.crons, undefined, "do not configure a sub-daily Vercel cron 
 console.log("PASS explicit SMTP selection and recipient configuration");
 console.log("PASS concurrency-safe incident claims and 15-minute claim recovery");
 console.log("PASS provider message ID persisted only after SMTP acceptance");
-console.log("PASS successful notification timestamp enforces 15-minute cooldown");
+console.log("PASS each incident is notified once and only re-notified after resolution and recurrence");
 console.log("PASS ambiguous SMTP failures retain a lease; definite rejection releases it");
 console.log("PASS cron route requires bearer authorization and a transaction-scoped global lock");
 console.log("PASS unsupported sub-daily Vercel cron is not configured on Hobby");

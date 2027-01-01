@@ -531,3 +531,14 @@ for (const token of ["--fpct-member-self-action:#173d30;", "--fpct-member-self-h
 assert.doesNotMatch(memberSelfProfile, /#[0-9a-fA-F]{3,8}/, "member self-profile contains no hexadecimal color literals");
 for (const marker of ["/api/members/me", "PATCH", "preferred_name:", "email_communications_consent", "consentChanged", "setProfile({ ...profile, ...data.member })", "membership_status", "membership_correction", "preferred_locale"]) assert.ok(memberSelfProfile.includes(marker), "member self-profile API, consent, privacy and language behavior remains wired: " + marker);
 console.log("PASS member self-profile uses semantic tokens without changing profile, consent or official-record protections");
+
+
+const memberPortal=readFileSync("src/app/member/page.tsx","utf8");
+const churchSchedule=readFileSync("src/app/components/ChurchSchedule.tsx","utf8");
+assert.match(memberPortal,/ThemeToggle language="sw"/,"member portal exposes the global light/dark theme control");
+assert.match(memberPortal,/var\(--fpct-public-page\)/,"member portal page uses the public semantic page token");
+assert.match(memberPortal,/var\(--fpct-public-hero\)/,"member portal hero uses the public semantic hero token");
+assert.match(churchSchedule,/var\(--fpct-public-surface\)/,"weekly schedule cards use the semantic surface token");
+assert.doesNotMatch(memberPortal+"\n"+churchSchedule,/(?:text|bg|border|divide|hover:border)-\[#(?:[0-9a-fA-F]{3,8})\]/,"member portal and weekly schedule contain no hard-coded hex color utilities");
+assert.match(css,/\.member-portal-page \.member-portal-primary-action\{color:#fff!important\}/,"member portal primary action maintains readable contrast");
+console.log("PASS member portal and weekly schedule semantic theme tokens and theme switch");

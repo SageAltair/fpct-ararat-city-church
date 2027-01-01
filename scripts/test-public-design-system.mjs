@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const css = readFileSync("src/app/public-design-system.css", "utf8");
+const layout = readFileSync("src/app/layout.tsx", "utf8");
+assert.ok(layout.includes('import "./public-design-system.css"'));
+assert.ok(css.includes(".public-site-shell"));
+assert.ok(!css.startsWith(":root"));
+for (const token of ["--fpct-public-brand:", "--fpct-public-paper:", "--fpct-public-radius-md:", "--fpct-public-content-width:", "--fpct-public-section-space:"]) assert.ok(css.includes(token));
+for (const selector of [".public-resource-library", ".public-resource-grid", ".ministry-participation-section", ".visit-address"]) assert.ok(css.includes(selector));
+assert.ok(css.includes('html[data-theme="dark"]'));
+assert.ok(css.includes("--fpct-public-ink: #e7ece6;"));
+assert.ok(css.includes("prefers-reduced-motion: reduce"));
+assert.ok(css.includes("@media (max-width: 680px)"));
+assert.ok(!css.includes(".fpct-dashboard"));
+console.log("PASS isolated public design tokens, responsive resource/ministry layouts, dark theme and reduced-motion support");

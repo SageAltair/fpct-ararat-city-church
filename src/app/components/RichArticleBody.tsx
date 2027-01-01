@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-const allowed = new Set(["P", "BR", "H2", "H3", "STRONG", "B", "EM", "I", "U", "S", "UL", "OL", "LI", "BLOCKQUOTE", "A", "HR", "SPAN", "SMALL", "SUB", "SUP"]);
+const allowed = new Set(["P", "BR", "H2", "H3", "STRONG", "B", "EM", "I", "U", "S", "UL", "OL", "LI", "BLOCKQUOTE", "A", "HR", "SPAN", "SMALL", "SUB", "SUP", "IMG", "FIGURE", "FIGCAPTION"]);
 const blocked = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "SVG", "MATH", "TEMPLATE"]);
 
 function plainFallback(html: string) {
-  return html.replace(/<\/(?:p|h[1-6]|li|blockquote)>/gi, "\n\n").replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]*>/g, "").trim();
+  return html.replace(/<\/(?:p|h[1-6]|li|blockquote)>/gi, String.fromCharCode(10,10)).replace(/<br[^>]*>/gi, String.fromCharCode(10)).replace(/<[^>]*>/g, "").trim();
 }
 
 function sanitize(html: string) {
@@ -35,6 +35,17 @@ function sanitize(html: string) {
           clean.setAttribute("rel", "noopener noreferrer");
         }
       } catch { /* Invalid links are rendered as plain text. */ }
+    }
+    if (tag === "IMG") {
+      const raw = node.getAttribute("src") || "";
+      try {
+        const url = new URL(raw, window.location.origin);
+        if (!["http:", "https:"].includes(url.protocol)) return;
+        clean.setAttribute("src", url.href);
+        clean.setAttribute("alt", node.getAttribute("alt") || "");
+        clean.setAttribute("loading", "lazy");
+        clean.setAttribute("decoding", "async");
+      } catch { return; }
     }
     node.childNodes.forEach(child => copy(child, clean));
     parent.appendChild(clean);

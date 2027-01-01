@@ -11,6 +11,21 @@ function dateOnly(value: string | Date) {
   return String(value).slice(0, 10);
 }
 
+// Local-only visual test images. Real uploaded media always takes precedence.
+// This preview mapping is disabled in production and should be removed after media-library uploads.
+function localArticlePreviewImage(title: string): string | null {
+  if (process.env.NODE_ENV !== "development") return null;
+  const rules: Array<[RegExp, string]> = [
+    [/invitation to fear|mwaliko wa kumcha/i, "/test-article-images/fear-of-the-lord.webp"],
+    [/desire to know god|tamani kumjua/i, "/test-article-images/desire-to-know-god.webp"],
+    [/jonah:|yona:/i, "/test-article-images/jonah-gods-mercy.webp"],
+    [/rooted in the word|kukita mizizi/i, "/test-article-images/rooted-in-the-word.webp"],
+    [/sent to make disciples|tumetumwa kufanya wanafunzi/i, "/test-article-images/sent-to-make-disciples.webp"],
+    [/good news for the whole person|habari njema kwa mwanadamu/i, "/test-article-images/good-news-whole-person.webp"],
+    [/a light that serves the city|nuru inayoihudumia jamii/i, "/test-article-images/light-serves-city.webp"],
+  ];
+  return rules.find(([pattern]) => pattern.test(title))?.[1] ?? null;
+}
 export async function listSermons(publicOnly = false) {
   const result = await databasePool.query(
     `SELECT id, sermon_number, title, title_sw, preacher, scripture_reference, summary, content,
@@ -21,7 +36,10 @@ export async function listSermons(publicOnly = false) {
      ORDER BY app.sermons.sermon_date DESC, app.sermons.created_at DESC LIMIT 300`,
     [publicOnly],
   );
-  return result.rows;
+  return result.rows.map((row) => ({
+    ...row,
+    featured_image_url: row.featured_image_url ?? localArticlePreviewImage(row.title),
+  }));
 }
 
 export async function createSermon(values: Record<string, unknown>, actor: string) {

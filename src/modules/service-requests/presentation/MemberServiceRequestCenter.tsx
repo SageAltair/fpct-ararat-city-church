@@ -30,6 +30,7 @@ export default function MemberServiceRequestCenter({ requests, totalRequests, cu
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
   const en = language === "en";
   const t = (sw: string, english: string) => en ? english : sw;
   const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Dar_es_Salaam", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -52,7 +53,7 @@ export default function MemberServiceRequestCenter({ requests, totalRequests, cu
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(""); setMessageError(false);
     try {
       const response = await fetch("/api/service-requests", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -67,13 +68,14 @@ export default function MemberServiceRequestCenter({ requests, totalRequests, cu
       setMessage(t("Ombi lako limetumwa. Namba ya ufuatiliaji: ", "Your request was submitted. Tracking number: ") + data.request.request_number);
       router.push(pageHref(1));
     } catch (error) {
+      setMessageError(true);
       setMessage(error instanceof Error ? error.message : t("Ombi halikuweza kutumwa.", "The request could not be submitted."));
     } finally { setBusy(false); }
   }
 
   async function cancel(id: string) {
     if (!window.confirm(t("Unataka kughairi ombi hili?", "Cancel this request?"))) return;
-    setBusy(true); setMessage("");
+    setBusy(true); setMessage(""); setMessageError(false);
     try {
       const response = await fetch("/api/service-requests/" + id, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "cancelled" }),
@@ -83,6 +85,7 @@ export default function MemberServiceRequestCenter({ requests, totalRequests, cu
       setMessage(t("Ombi limeghairiwa.", "The request was cancelled."));
       router.refresh();
     } catch (error) {
+      setMessageError(true);
       setMessage(error instanceof Error ? error.message : t("Ombi halikuweza kughairiwa.", "The request could not be cancelled."));
     } finally { setBusy(false); }
   }
@@ -163,7 +166,7 @@ export default function MemberServiceRequestCenter({ requests, totalRequests, cu
           <button disabled={busy} className="w-full rounded-lg bg-[#173d30] px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-50">
             {busy ? t("Inatuma…", "Submitting…") : t("Tuma ombi", "Submit request")}
           </button>
-          {message && <p role="status" className="text-sm leading-6 text-[#41634a]">{message}</p>}
+          {message && <p role={messageError ? "alert" : "status"} className={"text-sm leading-6 " + (messageError ? "text-[#92574c]" : "text-[#41634a]")}>{message}</p>}
         </form>
       </section>
 
@@ -178,7 +181,7 @@ export default function MemberServiceRequestCenter({ requests, totalRequests, cu
             <article key={item.id} className="rounded-2xl border border-[#e1e3dc] bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div><p className="text-[10px] font-semibold tracking-wider text-[#a18450]">{item.request_number}</p>
-                  <h3 className="mt-1 font-serif text-xl">{item.subject}</h3></div>
+                  <h3 className="mt-1 min-w-0 font-serif text-xl [overflow-wrap:anywhere]">{item.subject}</h3></div>
                 <span className={"rounded-full px-3 py-1 text-[10px] font-semibold " + (tones[item.status] || tones.submitted)}>{statusLabels[item.status] || item.status}</span>
               </div>
               <p className="mt-2 text-xs text-[#7b847c]">{types[item.request_type] ? t(...types[item.request_type]) : item.request_type} · {date(item.created_at)}</p>

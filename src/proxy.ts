@@ -8,13 +8,18 @@ function isCspRolloutEnabled(): boolean {
 }
 
 export function proxy(request: NextRequest) {
+  const pathLocale = request.nextUrl.pathname.match(/^\/(sw|en)(?=\/|$)/)?.[1];
+  const cookieLocale = request.cookies.get("fpct-locale")?.value;
+  const locale = pathLocale ?? (cookieLocale === "en" || cookieLocale === "sw" ? cookieLocale : "sw");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-fpct-locale", locale);
+
   if (!isCspRolloutEnabled()) {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   const nonce = randomBytes(18).toString("base64");
   const policy = buildContentSecurityPolicy(nonce);
-  const requestHeaders = new Headers(request.headers);
 
   // Next.js reads the nonce from the request CSP header and attaches it to
   // framework-generated scripts during rendering.

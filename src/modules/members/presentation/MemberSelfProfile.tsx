@@ -16,6 +16,7 @@ export function MemberSelfProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
   useEffect(() => {
     fetch("/api/members/me").then(async (response) => {
       const data = await response.json();
@@ -28,7 +29,7 @@ export function MemberSelfProfile() {
     event.preventDefault();
     if (!profile) return;
     const form = new FormData(event.currentTarget);
-    setSaving(true); setMessage("");
+    setSaving(true); setMessage(""); setMessageError(false);
     const consentChanged = (form.get("email_communications_consent") === "on") !== profile.email_communications_consent;
     try {
       const response = await fetch("/api/members/me", {
@@ -51,8 +52,10 @@ export function MemberSelfProfile() {
         throw new Error(errors[data.error] ?? (english ? "Profile update failed. Please try again." : "Imeshindikana kusasisha taarifa. Jaribu tena."));
       }
       setProfile({ ...profile, ...data.member });
+      setMessageError(false);
       setMessage(english ? "Your contact details have been updated." : "Taarifa zako za mawasiliano zimesasishwa.");
     } catch (error) {
+      setMessageError(true);
       setMessage(error instanceof Error ? error.message : (english ? "Profile update failed." : "Imeshindikana kusasisha taarifa."));
     } finally { setSaving(false); }
   }
@@ -100,7 +103,7 @@ export function MemberSelfProfile() {
         <label className={label}>{copy.region}<input name="region" maxLength={80} defaultValue={profile.region ?? "Singida"} className={field} autoComplete="address-level1"/></label>
         <label className={label}>{copy.language}<select name="preferred_locale" defaultValue={profile.preferred_locale} className={field}><option value="sw">Kiswahili</option><option value="en">English</option></select></label>
         <label className="sm:col-span-2 flex items-start gap-3 border border-[var(--fpct-member-self-consent-border)] bg-white p-4 text-sm normal-case tracking-normal"><input type="checkbox" name="email_communications_consent" defaultChecked={profile.email_communications_consent} className="mt-1"/><span><strong className="block text-[var(--fpct-member-self-copy-strong)]">{copy.consentTitle}</strong><span className="mt-1 block text-xs leading-5 text-[var(--fpct-member-self-muted)]">{copy.consentBody}</span></span></label>
-        <div className="sm:col-span-2"><button type="submit" disabled={saving} className="bg-[var(--fpct-member-self-action)] px-6 py-3 text-sm font-semibold text-white disabled:opacity-50">{saving ? copy.saving : copy.save}</button>{message && <p role="status" aria-live="polite" className="mt-3 text-xs text-[var(--fpct-member-self-feedback)]">{message}</p>}</div>
+        <div className="sm:col-span-2"><button type="submit" disabled={saving} className="bg-[var(--fpct-member-self-action)] px-6 py-3 text-sm font-semibold text-white disabled:opacity-50">{saving ? copy.saving : copy.save}</button>{message && <p role={messageError ? "alert" : "status"} aria-live={messageError ? "assertive" : "polite"} className="mt-3 text-xs text-[var(--fpct-member-self-feedback)]">{message}</p>}</div>
       </form>
       <div className="border-t border-[var(--fpct-member-self-divider)] pt-5"><p className="text-[10px] uppercase tracking-[.16em] text-[var(--fpct-member-self-secondary)]">{copy.interests}</p><p className="mt-2 text-sm text-[var(--fpct-member-self-copy-strong)]">{profile.ministry_interests?.join(", ") || copy.none}</p></div>
       <div className="border-t border-[var(--fpct-member-self-divider)] pt-5">

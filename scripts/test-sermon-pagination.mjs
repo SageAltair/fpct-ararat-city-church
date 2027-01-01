@@ -24,4 +24,6 @@ assert.match(page, /rel="prev"/);
 assert.match(page, /rel="next"/);
 assert.match(api, /listSermons\(\)/);
 
+assert.match(page, /\/admin\/content\/articles\?sermonPage=/);
+
 console.log("PASS: admin publication library uses bounded server-side pagination and full published totals; legacy sermons API remains unchanged.");

@@ -49,7 +49,7 @@ export default async function MemberEventsPage({ searchParams }: { searchParams:
             const already = Boolean(event.my_registration_id);
             return <article key={event.id} className="border border-[#e1e3dc] bg-white p-5 sm:p-6">
               <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#a18450]">{eventTypes[event.event_type]?.[english ? "en" : "sw"] ?? event.event_type}</p>
-              <h3 className="mt-2 font-serif text-2xl">{event.title}</h3>
+              <h3 className="mt-2 min-w-0 font-serif text-2xl [overflow-wrap:anywhere]">{event.title}</h3>
               {event.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#6c766e]">{event.description}</p>}
               <p className="mt-4 text-sm font-semibold">{dateLabel(event.starts_at, locale)}</p>
               <p className="mt-1 text-xs text-[#7b847c]">{event.location || copy.noLocation}</p>
@@ -71,7 +71,7 @@ export default async function MemberEventsPage({ searchParams }: { searchParams:
         <h2 className="font-serif text-2xl">{copy.history}</h2>
         {overview.registrations.length === 0 ? <p className="mt-4 border border-[#e1e3dc] bg-white px-6 py-12 text-center text-sm text-[#778078]">{copy.emptyHistory}</p> : <div className="mt-4 divide-y divide-[#edf0ea] border border-[#e1e3dc] bg-white px-5">
           {overview.registrations.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div><h3 className="font-serif text-lg">{item.title}</h3><p className="mt-1 text-xs text-[#7b847c]">{dateLabel(item.starts_at, locale)} · {item.location || copy.noLocation}</p></div>
+            <div className="min-w-0"><h3 className="min-w-0 font-serif text-lg [overflow-wrap:anywhere]">{item.title}</h3><p className="mt-1 text-xs text-[#7b847c]">{dateLabel(item.starts_at, locale)} · {item.location || copy.noLocation}</p></div>
             <span className="border border-[#dfe4dc] px-3 py-1.5 text-xs font-semibold">{statusLabel(item.status)}</span>
           </article>)}
         </div>}

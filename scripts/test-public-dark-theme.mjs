@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+const baseUrl = process.env.FPCT_BASE_URL ?? "http://localhost:3000";
+const response = await fetch("http://127.0.0.1:9222/json/new?" + baseUrl + "/sw/resources", { method: "PUT" });
+assert.ok(response.ok);
+const target = await response.json();
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+let id=0;const pending=new Map();
+ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(new Error(m.error.message)):p.resolve(m.result);}};
+const send=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+const evaluate=async expression=>{const r=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error(r.exceptionDetails.text);return r.result.value;};
+await send("Page.enable");await send("Runtime.enable");
+await send("Emulation.setDeviceMetricsOverride",{width:375,height:850,deviceScaleFactor:1,mobile:false});
+await send("Page.navigate",{url:baseUrl+"/sw/resources"});
+await new Promise(r=>setTimeout(r,1200));
+await evaluate('localStorage.setItem("fpct-theme","dark")');
+await send("Page.navigate",{url:baseUrl+"/sw/resources"});
+await new Promise(r=>setTimeout(r,1800));
+let style=null;
+for(let attempt=0;attempt<40;attempt++){
+  style=await evaluate('(()=>{const card=document.querySelector(".public-resource-card");const root=getComputedStyle(document.documentElement);return {url:location.pathname,lang:document.documentElement.lang,theme:document.documentElement.dataset.theme,cardBackground:card?getComputedStyle(card).backgroundColor:null,cardText:card?getComputedStyle(card).color:null,heading:document.querySelector(".public-resource-heading h2")?getComputedStyle(document.querySelector(".public-resource-heading h2")).color:null,ink:root.getPropertyValue("--fpct-public-ink").trim(),cards:document.querySelectorAll(".public-resource-card").length}})()');
+  if(style.theme==="dark"&&style.cards>0)break;
+  await new Promise(r=>setTimeout(r,250));
+}
+console.log(JSON.stringify(style,null,2));
+assert.equal(style.theme,"dark");
+assert.ok(style.cards>0);
+assert.notEqual(style.cardBackground,"rgb(255, 255, 255)");
+assert.ok(style.cardText==="rgb(231, 236, 230)" || style.cardText==="rgb(231, 236, 230)");
+assert.notEqual(style.heading,"rgb(38, 59, 48)");
+assert.equal(style.ink,"#e7ece6");
+ws.close();
+console.log("PASS dark resource cards, text, headings, and semantic public tokens");

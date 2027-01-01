@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import PublicPageContent from "../../PublicPageContent";
 import LoginPage from "../../login/page";
 import RegisterPage from "../../register/page";
@@ -14,7 +14,7 @@ export default async function LocalizedPage({ params, searchParams }: Props) {
   if (path === "") return <PublicPageContent page="home" />;
   if (path === "about") return <PublicPageContent page="about" />;
   if (path === "ministries") return <PublicPageContent page="ministries" />;
-  if (path === "church-life") return <PublicPageContent page="church-life" />;
+  if (path === "church-life") redirect("/" + locale + "/resources");
   if (path === "resources") return <PublicPageContent page="resources" />;
   if (path === "visit") return <PublicVisitorPage page="visit" />;
   if (path === "contact") return <PublicVisitorPage page="contact" />;

@@ -1,3 +1,3 @@
-import PublicPageContent from "../PublicPageContent";
-export const metadata={title:"Maisha ya Kanisa"};
-export default function ChurchLifePage(){return <PublicPageContent page="church-life"/>;}
+import { redirect } from "next/navigation";
+export const metadata={title:"Rasilimali za Kanisa"};
+export default function ChurchLifePage(){redirect("/resources");}

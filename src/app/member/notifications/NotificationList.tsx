@@ -22,6 +22,7 @@ export default function NotificationList({ initial, english, filter, page, total
   const [unread, setUnread] = useState(unreadTotal);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
   const t = english
     ? { all: "All", unread: "Unread", read: "Read", mark: "Mark as read", markAll: "Mark all as read", empty: "No notifications in this view.", updated: "All notifications marked as read.", failed: "Could not update notifications.", ministry: "Ministry update", announcement: "Announcement", event: "Event", general: "Church update", open: "Open", previous: "Previous", next: "Next" }
     : { all: "Zote", unread: "Hazijasomwa", read: "Zilizosomwa", mark: "Weka kuwa imesomwa", markAll: "Weka zote kuwa zimesomwa", empty: "Hakuna arifa katika mwonekano huu.", updated: "Arifa zote zimewekwa kuwa zimesomwa.", failed: "Imeshindikana kusasisha arifa.", ministry: "Taarifa ya huduma", announcement: "Tangazo", event: "Tukio", general: "Taarifa ya kanisa", open: "Fungua", previous: "Yaliyotangulia", next: "Yanayofuata" };
@@ -32,6 +33,7 @@ export default function NotificationList({ initial, english, filter, page, total
   async function mark(id: string) {
     setBusy(true);
     setMessage("");
+    setMessageError(false);
     try {
       const response = await fetch("/api/notifications/" + encodeURIComponent(id), { method: "PATCH" });
       if (!response.ok) throw new Error("Update failed");
@@ -39,6 +41,7 @@ export default function NotificationList({ initial, english, filter, page, total
       setUnread(value => Math.max(0, value - 1));
       router.refresh();
     } catch {
+      setMessageError(true);
       setMessage(t.failed);
     } finally {
       setBusy(false);
@@ -49,6 +52,7 @@ export default function NotificationList({ initial, english, filter, page, total
     if (!unread) return;
     setBusy(true);
     setMessage("");
+    setMessageError(false);
     try {
       const response = await fetch("/api/notifications", { method: "PATCH" });
       if (!response.ok) throw new Error("Update failed");
@@ -57,6 +61,7 @@ export default function NotificationList({ initial, english, filter, page, total
       setMessage(t.updated);
       router.refresh();
     } catch {
+      setMessageError(true);
       setMessage(t.failed);
     } finally {
       setBusy(false);
@@ -70,7 +75,7 @@ export default function NotificationList({ initial, english, filter, page, total
       </div>
       {canUpdate && <button type="button" disabled={!unread || busy} onClick={() => void markAll()} className="text-xs font-semibold text-[#315b46] underline underline-offset-4 disabled:opacity-40">{t.markAll}</button>}
     </div>
-    {message && <p role="status" className="mt-3 bg-white p-3 text-xs text-[#53645a]">{message}</p>}
+    {message && <p role={messageError ? "alert" : "status"} className={"mt-3 bg-white p-3 text-xs " + (messageError ? "text-[#92574c]" : "text-[#53645a]")}>{message}</p>}
     <div className="mt-5 divide-y divide-[#e1e2da] border-y border-[#e1e2da] bg-white">
       {items.map(item => {
         const href = safeLink(item.link_url);
@@ -78,7 +83,7 @@ export default function NotificationList({ initial, english, filter, page, total
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-semibold uppercase tracking-wider text-[#9a8050]">{typeLabel(item.notification_type)}</span>{!item.read_at && <span className="h-1.5 w-1.5 rounded-full bg-[#a18450]" />}</div>
-              <h2 className="mt-2 font-medium text-[#263b30]">{item.title}</h2>
+              <h2 className="mt-2 min-w-0 font-medium text-[#263b30] [overflow-wrap:anywhere]">{item.title}</h2>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#667168]">{item.body}</p>
               <p className="mt-3 text-xs text-[#8a927f]">{new Date(item.created_at).toLocaleString(english ? "en-TZ" : "sw-TZ", { timeZone: "Africa/Dar_es_Salaam", dateStyle: "medium", timeStyle: "short" })}</p>
               {href && <Link href={href} onClick={() => { if (canUpdate && !item.read_at) void mark(item.id); }} className="mt-3 inline-block text-xs font-semibold text-[#315b46] underline underline-offset-4">{t.open}</Link>}

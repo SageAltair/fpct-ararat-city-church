@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+const read = path => readFileSync(path, "utf8");
+const page = read("src/app/PublicPageContent.tsx");
+const repository = read("src/modules/ministries/infrastructure/repository.ts");
+assert.ok(!existsSync("src/app/api/public/ministries/route.ts"), "unverified active ministry rows must not be publicly exposed");
+assert.ok(!repository.includes("listPublicMinistries"));
+assert.ok(!page.includes("/api/public/ministries"));
+assert.ok(page.includes("How we put the mission into action") || page.includes("strategyTitle"));
+assert.ok(page.includes("TAKE PART IN CHURCH LIFE"));
+assert.ok(page.includes('localizedPath("/contact")'));
+assert.ok(!page.includes("public-ministries-grid"));
+console.log("PASS: public ministry content uses approved strategic copy and contact pathway; internal QA ministry rows remain private");

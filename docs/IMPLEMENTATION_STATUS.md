@@ -1,6 +1,6 @@
 # FPCT Ararat City Church: implementation status
 
-Last source inventory: 2026-12-24
+Last source inventory: 2026-12-30
 Branch inspected: staging/task-18-email-campaign-audit
 
 ## How to read this register
@@ -10,18 +10,18 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 44 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 50 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-18-email-campaign-audit (Task 18 email campaign safety and delivery hardening; local/isolated tests only, migration 0044 not applied to the normal local database, no staging or production resources touched).
+- Current work branch: staging/task-18-email-campaign-audit (Task 18 email campaign safety and delivery hardening. Local migration ledger now reports 50 applied / 0 pending after verified local backup and restore. Staging database security reconciliation was applied and verified on 2026-12-29; no production changes or deployments were made).
 
 ## Feature inventory
 
 | Area | Repository evidence | Status | Remaining release evidence / work |
 |---|---|---|---|
 | Public website | Home, about, church-life, announcements, events, ministries, resources, visit and contact routes | Partially implemented | Visit/contact pages and homepage attendance CTA are implemented; verified gathering time/address must be supplied in church settings. Public contact/prayer forms, privacy page and complete visitor follow-up journey remain outstanding. |
-| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Better Auth counters and public registration/event/waitlist abuse counters use shared PostgreSQL storage in code; migrations 0040 and 0042 remain unapplied because the local migration runner is blocked at 0024. The exact applied 0037 source is recovered and archived; 0024 remains unresolved. Local isolated-schema abuse tests pass; staging verification remains blocked. Hosted invitation QA remains blocked until a public HTTPS custom domain is attached and verified. |
+| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Local migrations 0040 and 0042 are applied; the local migration ledger is 50 applied / 0 pending. The 0024 and 0048 historical-source limitations are handled by explicitly approved, fail-closed catalog attestations. Hosted invitation QA remains blocked until a public HTTPS staging custom domain is attached and verified. |
 | Admin dashboard | `/admin` and role-aware dashboard client | Implemented | Confirm all role-specific summaries and links against current staging data |
 | Member management | Member list/create/detail, profile editing, account invite/link, role manager, repository and validation | Implemented | Complete admin-to-member portal lifecycle and duplicate/data-integrity review |
 | Member portal | Dashboard, attendance, discipleship, events, ministries, notifications, prayer, profile and requests | Implemented | End-to-end verification of each action and visibility boundary |
@@ -49,7 +49,7 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Release blockers / evidence still required
 
 - The connected Vercel project reports a READY latest deployment, but it is not marked live and has no production target. Its only assigned domains are Vercel preview aliases; SSO protection is enabled for all deployments except custom domains. No custom domain is attached, so password setup and verification links cannot yet be made publicly reachable. The deployed commit remains unverified. This inventory did not deploy anything.
-- Staging migration reconciliation remains blocked by confirmed schema drift: the last inspected Supabase management ledger contained application migrations 0001Ã¢â‚¬â€œ0020, 0028, 0033 and 0034, plus four staging-specific records, but omitted 0022Ã¢â‚¬â€œ0027 and 0029Ã¢â‚¬â€œ0032. Local migrations 0035Ã¢â‚¬â€œ0039 have since been added and are not evidenced as applied to staging. Live inspection previously confirmed missing objects and two stale constraints. A staging-specific reconciliation, recoverable backup and deployed-commit check are required before any DDL.
+- Staging migration parity remains separate from the now-current local ledger (50 applied / 0 pending). Staging records 0047, 0049 and 0050 but not 0048; the staging 0048 featured-image postconditions remain absent. A narrow staging RLS/webhook security reconciliation was applied and verified on 2026-12-29 using the existing partial app/public archive plus isolated restore; this is not a complete Supabase backup/restore drill. Do not apply further staging migrations or DDL until a fresh complete data-inclusive backup/PITR point and isolated restore are verified.
 - Complete authenticated browser workflows must be verified against that current staging build, rather than inferred from old route smoke tests or source assertions.
 - Actual email delivery, cron execution, finance receipt upload/download, event waitlist notifications and report delivery need current staging evidence.
 - Database backup and restore need a recent, documented restore drill. The connected Supabase tools cannot list/download backups; inspect the staging project at Dashboard -> Database -> Backups. A schema-only snapshot is not a data backup, and a backup file existing is not equivalent to a successful restore.
@@ -1217,3 +1217,47 @@ Local church default-language correction (2026-12-27): PASS. Persisted `default_
 P2.2 visual acceptance remains OPEN: semantic token and contrast contracts pass, but final authenticated browser screenshot review across light/dark and desktop/mobile has not been independently captured. Do not mark visual acceptance complete based on source contracts alone.
 
 P2.2 authenticated visual spot-check (2026-12-27): the local admin settings page was inspected in light and dark themes at approximately 480px and 390px CSS viewport widths. Theme switching worked; the settings form and header controls remained visible without obvious horizontal clipping; the refreshed language control displayed Kiswahili. This is a spot-check only, not a release sign-off. The rich-text editor content surface and member dashboard still need direct visual review in both themes, plus a wider desktop pass. The Windows desktop surfaced a low-battery warning during QA; reconnect power before further prolonged device testing.
+
+### P2.2 authenticated visual acceptance - final local browser review (2026-12-27)
+- PASS: authenticated Publishing Studio article editor and linked-member dashboard were captured and visually inspected at desktop 1440x1000 and mobile 390x844, in both light and dark themes (eight screenshots retained under `docs/qa-evidence/p2.2-visual-acceptance/`). The earlier authenticated admin-settings light/dark mobile spot-check remains part of the evidence set from this QA cycle.
+- The rich-text editor surface remained readable in both themes. Browser-computed editor colors: light `rgb(255, 255, 255)` / `rgb(38, 59, 48)`; dark `rgb(25, 39, 32)` / `rgb(231, 236, 230)`. No horizontal document overflow at either viewport width.
+- Visual review found the member dashboard lacked a theme control and used fixed light-only colors. Added the global theme toggle, migrated dashboard and weekly schedule colors to the shared public semantic palette, repaired CTA foreground contrast and corrected visible mojibake punctuation. Added semantic regression assertions for the member portal and schedule.
+- Browser interaction PASS: member portal theme toggle changed the document theme in both directions. Synthetic linked-member account, member record, super-admin account, incident/audit fixture, browser cookie and target were removed; `QA_CLEANUP_PASS` confirmed cleanup.
+- `pnpm test:admin-semantic-tokens`: PASS. `pnpm quality:ci`: PASS, 49 checks; source ESLint, TypeScript and optimized Next.js 16.5.2 build passed, 56/56 static pages generated.
+- Re-ran `pnpm test:operational-alerts:browser:local`: PASS for authenticated super-admin browser resolution, member-role HTTP 403, persisted incident/audit event, resolved-filter visibility and fixture cleanup.
+- P2.2 visual acceptance is CLOSED. This is not a release-readiness sign-off and does not close unrelated P2.2 migration scope or P2.4 hosted alert-delivery work. Local-only; no staging/production, email-provider delivery, deployment, commit or push.
+
+
+### P2.3 pastoral care and prayer pagination authenticated browser QA (2026-12-27)
+- Added local-only `pnpm test:pastoral-care-pagination:browser:local`, guarded to `fpct_ararat_city_church_local` and the expected app/migrator roles.
+- PASS: authenticated super-admin access to `/admin/care`; prayer and pastoral-case full counts and page-two traversal; no page overlap; independent queue navigation preserves the other queue's current page; member-role access to the staff Care workspace is denied.
+- Re-ran the real database pagination suite: PASS for member prayer ownership, pastoral/leadership confidentiality, response/assignment field suppression, pastoral-case paging and actor-scoped case-team note visibility.
+- Cleanup PASS: browser fixtures removed and verified absent (two temporary accounts, one member, 45 prayer requests and 25 cases); the DB integration suite also removed its notes, users and fixtures. No existing care records changed.
+- `pnpm test:pastoral-care-pagination`, `pnpm test:pastoral-care-pagination:db`, `pnpm test:pastoral-care-pagination:browser:local`, TypeScript, targeted ESLint, package JSON validation and `git diff --check`: PASS.
+- Local-only. No staging/production, migration, deployment, email or external notification activity. This closes the pastoral-care pagination browser-verification blocker only, not Release 1.0 readiness.
+
+
+## Migration status correction - 2026-12-29
+
+This entry supersedes earlier statements in this file that still describe 0024 as the active local migration-runner blocker.
+
+- The exact original 0024 SQL remains unrecovered, but the user-approved catalog-attestation manifest is implemented and the read-only local migration runner now passes the 0024 attestation.
+- The exact 0037 source was recovered and its historical checksum compatibility remains verified.
+- The local database is `fpct_ararat_city_church_local`, reached over loopback as `fpct_local_migrator`. Its migration ledger contains 48 rows.
+- The current local migration-runner blocker is `0048_sermon_featured_image.sql`: ledger checksum `0aa76c5b3c84dc7d8fff292479f3b78f1faf605603e7f989d18eb69463f2dbe8`; current canonical SQL checksum `589f4fd0f144b81f7a348933081eccf379a96a0407840618b62c16a91cb4731c`.
+- Read-only catalog inspection confirmed the nullable text column and validated URL constraint defined by the current 0048 source. Exact historical 0048 SQL was not recovered from the tracked source, 48 scanned unreachable Git blobs or inspected sibling FPCT preservation snapshots.
+- A dedicated fail-closed 0048 catalog-attestation module and migration-runner gate are implemented locally. The exact manifest hash is `59034a84389fdb83230aed32676daa34152c58e5110052779083a7ce217db2ad`; approval is not enabled in `.env.local`.
+- Verification: migration checksum test, TypeScript, targeted ESLint and `git diff --check` PASS. Read-only migration status verified the catalog fingerprint and stopped at the explicit 0048 approval gate.
+- No migration was applied. Staging and production were not accessed or changed. No deployment, commit or push.
+- Full proposal and residual limitation: `docs/security/0048_FORWARD_ONLY_RECONCILIATION_PROPOSAL.md`. Consolidated release blockers: `docs/operations/RELEASE_1_GAP_REGISTER_2026-12-29.md`.
+
+
+## Local operational-alert migration completion - 2026-12-30
+
+- Read-only migration status initially reported 48 applied and two pending migrations (0049 and 0050). Live catalog inspection confirmed that both migrations' target columns, partial delivery-claim index, and provider-message-ID check constraint already existed in the local database; the ledger was stale.
+- Created a fresh full custom-format backup of `fpct_ararat_city_church_local` before reconciliation. Archive: `../_fpct-archive/database/local-pre-0049-0050-20261230/fpct_ararat_city_church_local.dump`; SHA-256: `99666A41B22BA98523BE8B5AAE8CF634547AA31BEFCDC8F1E51327446673BA79`; 529 restore-catalog entries.
+- Restored the backup into an isolated PostgreSQL 18.6 database. Restore exited 0; catalog verification found 42 application tables and confirmed both migration columns. The temporary restore database was dropped and the isolated cluster stopped after verification.
+- Applied the idempotent 0049 and 0050 migrations to the local database only. The migration runner reported both applied, synchronized runtime grants, and completed successfully. Read-only status now reports **50 applied, 0 pending**. The previously approved 0048 catalog-attestation value was supplied only to the process environment and removed afterward; no approval value was persisted.
+- PASS: operational-alert domain, dispatcher, DB integration, UI contract, cron-lock, cron-config, cron-idempotency, cron-observability and cron-auth tests (eight operational/cron suites plus UI contract).
+- PASS: authenticated local browser workflow: super-admin incident resolution, member-role HTTP 403, audit persistence and resolved-filter visibility. Temporary users, sessions, incident, audit record, browser cookie and target were cleaned up.
+- No staging or production database/migration changes, no Vercel changes, no email delivery, no deployment, commit or push. The local app and temporary browser/restore services were stopped.

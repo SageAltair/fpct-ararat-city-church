@@ -56,10 +56,10 @@ export default async function MemberPrayerPage({ searchParams }: { searchParams:
             }) => (
               <article key={p.id} className="border border-[#edf0ea] p-4">
                 <div className="flex flex-wrap justify-between gap-2">
-                  <p className="text-sm font-semibold">{p.subject}</p>
+                  <p className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{p.subject}</p>
                   <span className="text-[10px] font-semibold uppercase text-[#58705d]">{status(p.status)}</span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#667168]">{p.request_text}</p>
+                <p className="mt-2 min-w-0 whitespace-pre-wrap text-sm leading-6 text-[#667168] [overflow-wrap:anywhere]">{p.request_text}</p>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-[#899188]">
                   <span>{t.ref}: {p.request_number}</span>
                   <span>{p.confidentiality === "pastoral" ? t.pastoral : t.leadership}</span>

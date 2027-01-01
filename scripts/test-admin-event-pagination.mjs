@@ -36,6 +36,8 @@ assert.doesNotMatch(page, /listEvents\(/);
 assert.match(repository.split("export async function listEvents")[1], /LIMIT 300/, "legacy event list remains unchanged");
 assert.match(publicApi, /listEvents\(true\)/, "public event API retains its previous contract");
 assert.match(memberPage, /listEvents\(true\)/, "member dashboard retains its previous event list contract");
+assert.match(page, /\/admin\/content\/events\?upcomingPage=/);
+
 console.log("PASS admin event archive and upcoming event sections use independent 10-row server-side pages");
 console.log("PASS totals, stable ordering, and page clamping are calculated independently");
 console.log("PASS public API, member dashboard and legacy listEvents contract remain unchanged");

@@ -23,4 +23,6 @@ assert.match(page, /rel="prev"/);
 assert.match(page, /rel="next"/);
 assert.match(page, /Resource library pages/);
 
+assert.match(page, /\/admin\/content\/resources\?mediaPage=/);
+
 console.log("PASS: admin resource library uses bounded server-side pagination, stable public-resource totals, and bilingual navigation; legacy media API remains untouched.");

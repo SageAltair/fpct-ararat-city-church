@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { isMigrationChecksumCompatible, migrationChecksum, normalizeMigrationSql } from "./migration-checksum";
+import { isSermon0048ApprovalValid, SERMON_0048_MANIFEST_HASH } from "./migration-0048-catalog-attestation";
 
 const lf = "CREATE TABLE app.example (id text PRIMARY KEY);\nCOMMENT ON TABLE app.example IS 'stable';\n";
 const crlf = lf.replace(/\n/g, "\r\n");
@@ -21,4 +22,13 @@ assert.equal(isMigrationChecksumCompatible("0037_engagement_analytics.sql", migr
 assert.equal(isMigrationChecksumCompatible("another_migration.sql", recovered0037Canonical, recovered0037Ledger), false);
 assert.equal(isMigrationChecksumCompatible("0037_engagement_analytics.sql", recovered0037Canonical, "0".repeat(64)), false);
 
-console.log("Migration checksum verification: PASS (canonical line endings, exact recovered legacy checksum, and tamper rejection)");
+const applied0048 = "0aa76c5b3c84dc7d8fff292479f3b78f1faf605603e7f989d18eb69463f2dbe8";
+const current0048 = readFileSync("database/migrations/0048_sermon_featured_image.sql", "utf8");
+const current0048Canonical = migrationChecksum(current0048);
+assert.equal(current0048Canonical, "589f4fd0f144b81f7a348933081eccf379a96a0407840618b62c16a91cb4731c");
+assert.equal(isMigrationChecksumCompatible("0048_sermon_featured_image.sql", current0048Canonical, applied0048), false);
+assert.equal(isSermon0048ApprovalValid(SERMON_0048_MANIFEST_HASH), true);
+assert.equal(isSermon0048ApprovalValid("0".repeat(64)), false);
+assert.equal(isSermon0048ApprovalValid(undefined), false);
+
+console.log("Migration checksum verification: PASS (canonical line endings, exact recovered legacy checksum, pinned 0048 attestation approval, and tamper rejection)");

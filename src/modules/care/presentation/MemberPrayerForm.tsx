@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 export default function MemberPrayerForm({ language = "en" }: { language?: "sw" | "en" }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
   const [busy, setBusy] = useState(false);
   const en = language === "en";
   const t = en ? {
@@ -25,6 +26,7 @@ export default function MemberPrayerForm({ language = "en" }: { language?: "sw" 
     const form = e.currentTarget;
     setBusy(true);
     setMessage("");
+    setMessageError(false);
     const data = new FormData(form);
     try {
       const response = await fetch("/api/care/prayer", {
@@ -42,6 +44,7 @@ export default function MemberPrayerForm({ language = "en" }: { language?: "sw" 
       setMessage(t.success);
       router.refresh();
     } catch (error) {
+      setMessageError(true);
       setMessage(error instanceof Error ? error.message : t.error);
     } finally {
       setBusy(false);
@@ -61,7 +64,7 @@ export default function MemberPrayerForm({ language = "en" }: { language?: "sw" 
       <button disabled={busy} className="bg-[#173d30] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">
         {busy ? t.submitting : t.submit}
       </button>
-      {message && <p role="status" className="text-sm text-[#41634a]">{message}</p>}
+      {message && <p role={messageError ? "alert" : "status"} aria-live={messageError ? "assertive" : "polite"} className="text-sm text-[#41634a]">{message}</p>}
     </form>
   );
 }

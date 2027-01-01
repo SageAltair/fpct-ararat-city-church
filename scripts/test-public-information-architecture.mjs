@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(path, "utf8");
+const chrome = read("src/app/components/PublicSiteChrome.tsx");
+const route = read("src/app/[locale]/[[...slug]]/page.tsx");
+const home = read("src/app/PublicPageContent.tsx");
+const resources = read("src/app/components/PublicMediaLibrary.tsx");
+const publication = read("src/app/components/PublicPublicationPage.tsx");
+const aboutStart = home.indexOf('if(page==="about")');
+const ministriesStart = home.indexOf('if(page==="ministries")');
+const resourcesStart = home.indexOf('return <main className="public-page"><section className="public-page-hero"', ministriesStart);
+assert.ok(aboutStart > 0 && ministriesStart > aboutStart && resourcesStart > ministriesStart);
+
+const about = home.slice(aboutStart, ministriesStart);
+const ministries = home.slice(ministriesStart, resourcesStart);
+assert.ok(chrome.includes('href:"/about"') && chrome.includes('href:"/ministries"'));
+assert.ok(chrome.includes('href:"/resources"') && chrome.includes('href:"/visit"') && chrome.includes('href:"/contact"'));
+assert.ok(route.includes('path === "about"') && route.includes('path === "ministries"'));
+assert.ok(route.includes('path === "resources"') && route.includes('path === "visit"') && route.includes('path === "contact"'));
+assert.match(route, /if \(path === "church-life"\) redirect\("\/" \+ locale \+ "\/resources"\)/);
+assert.ok(!home.includes("ChurchLifeSection") && !home.includes('href:"/church-life"'));
+assert.ok(about.includes("t.aboutText") && about.includes("t.visionText") && about.includes("t.missionText"));
+assert.ok(about.includes("t.goalText") && about.includes("t.reachText") && about.includes("t.transformText") && about.includes("t.empowerText"));
+assert.ok(about.includes("t.scriptures.map"));
+assert.ok(!about.includes("t.commitments.map") && !about.includes("t.successText") && !about.includes("t.successQuote"));
+assert.ok(ministries.includes("t.evangelismText") && ministries.includes("t.teachingText"));
+assert.ok(ministries.includes("t.spiritualText") && ministries.includes("t.physicalText") && ministries.includes("t.intellectualText") && ministries.includes("t.emotionalText"));
+assert.ok(!ministries.includes("t.scriptures.map") && !ministries.includes("t.reachText"));
+assert.match(home, /homepageEvents\.length > 0 \? <section className="home-activities/);
+assert.ok(!home.includes("No upcoming events have been published yet"));
+assert.ok(resources.includes("publicationTypeLabel(item.content_type, language)"));
+assert.ok(resources.includes("item.featured_image_url"));
+assert.ok(publication.includes("publication.featured_image_url") && publication.includes("related.map") && publication.includes("item.featured_image_url"));
+console.log("PASS public information architecture: six destinations, canonical Resources, clear About/Ministries ownership, no duplicate Church Life, and event-only homepage preview");

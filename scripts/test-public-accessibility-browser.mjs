@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 
 const baseUrl = process.env.FPCT_BASE_URL ?? "http://localhost:3104";
 const cdpEndpoint = process.env.FPCT_CDP_ENDPOINT ?? "http://127.0.0.1:9222";
@@ -35,11 +35,17 @@ const evaluate = async expression => {
 await send("Page.enable");
 await send("Runtime.enable");
 await send("Fetch.enable", { patterns: [{ urlPattern: "*://*/api/engagement*", requestStage: "Request" }] });
-const paths = ["/sw", "/sw/about", "/sw/ministries", "/sw/church-life", "/sw/resources", "/en", "/en/about", "/en/ministries", "/en/church-life", "/en/resources"];
+const paths = ["/sw", "/sw/about", "/sw/ministries", "/sw/church-life", "/sw/resources", "/sw/visit", "/sw/contact", "/en", "/en/about", "/en/ministries", "/en/church-life", "/en/resources", "/en/visit", "/en/contact"];
 const results = [];
 for (const path of paths) {
   await send("Page.navigate", { url: `${baseUrl}${path}` });
-  await delay(1100);
+  await delay(700);
+  const expectedLanguage = path.startsWith("/en") ? "en" : "sw";
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const currentLanguage = await evaluate('document.documentElement.lang');
+    if (currentLanguage === expectedLanguage) break;
+    await delay(250);
+  }
   const result = await evaluate(`(()=>{
     const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=="hidden"&&s.display!=="none"};
     const name=e=>(e.getAttribute("aria-label")||e.getAttribute("title")||e.innerText||e.textContent||e.querySelector("img")?.alt||"").trim().replace(/\\s+/g," ");

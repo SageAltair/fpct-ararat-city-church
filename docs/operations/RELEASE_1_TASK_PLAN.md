@@ -147,7 +147,7 @@
 
 ### P2.3 Data scale and page states
 
-**Status - IN PROGRESS (2026-12-25):** first low-risk page-state slice is implemented locally. Root and locale-segment 404 boundaries return HTTP 404 with a branded recovery page; route and global error boundaries provide safe retry/home actions without exposing exception details. The state styling uses shared public semantic tokens and supports light/dark themes. A focused contract test is part of the quality gate. Local TypeScript, targeted ESLint, production build (104 routes), and HTTP smoke tests for root, /sw and /en unknown paths PASS. Full P2.3 remains IN PROGRESS: server-side pagination/search/filtering, phone-friendly list layouts and standardized loading/empty/success/error states across data modules are not yet implemented.
+**Status - IN PROGRESS (updated 2026-12-28):** the page-state foundation remains in place: root and locale-segment 404 boundaries return HTTP 404 with branded recovery; route/global error boundaries provide safe retry/home actions without exposing exception details; shared admin loading/error boundaries expose accessible busy/alert semantics. Server-side pagination and filter-preserving page states are now implemented and covered by source, database and authenticated-browser evidence across the principal member and admin data workflows. Responsive acceptance now includes 12 admin mobile-view source contracts, 70 public browser viewport checks in light/dark themes, and authenticated member-history/announcement checks at 320, 375, 768 and 1280 CSS pixels. Full P2.3 remains IN PROGRESS: the admin responsive browser gate now passes 32 routes at four widths (128 checks), including four existing dynamic detail routes (visitor, attendance session, ministry and event), the principal import/report/settings/content submodules, and mobile drawer open/close. Remaining work is a cross-module audit/standardization of loading, empty, success and error states.
 
 - Add server-side pagination, search and useful filters to members, visitors, giving, expenses and other capped/unpaged lists.
 - Ensure records beyond former caps (for example 250 visitors or 300 finance rows) remain reachable.
@@ -1368,3 +1368,189 @@
 - Corrected only `default_locale` to `sw` using the same transactional `updateChurchSettings` repository path as the admin API and the active local super-admin actor. Existing church settings were loaded and passed through unchanged.
 - Verification: settings re-read as `sw`; every other editable setting matched its pre-update value; exactly one `church_settings.updated` audit row was added with `default_locale` in its field list; local homepage returned HTTP 200 with `<html lang="sw">` and Swahili content.
 - Local database only. No staging/production settings changed.
+
+
+### P2.3 pastoral care and prayer pagination authenticated browser verification (2026-12-27)
+- Added the local-only `pnpm test:pastoral-care-pagination:browser:local` test with strict local database host/database/role guards.
+- Authenticated super-admin browser checks passed for the Care workspace, full counts, prayer/case page-two traversal, no overlap, and independent page navigation that preserves the other queue's page. Member-role access to the staff Care workspace was denied.
+- The existing local DB integration test passed again for prayer ownership, confidentiality, private response/assignment fields and actor-scoped pastoral case notes.
+- Temporary browser fixtures were cleaned and verified absent: two accounts, one member, 45 prayer requests and 25 pastoral cases. No existing care records or hosted environments were changed.
+- Contract, DB integration, authenticated browser, TypeScript, targeted ESLint, package JSON and diff checks: PASS. Local-only; no staging/production or deployment activity.
+- Evidence: `docs/qa-evidence/P2.3-pastoral-care-browser.md`.
+
+
+### P2.3 ministry report pagination authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:ministry-report-pagination:browser:local`, with strict loopback/database-name/app-role/migrator-role guards and temporary Better Auth accounts.
+- Authenticated super-admin reviewer history and ministry-leader assigned history both passed browser page-one/page-two traversal, full count display, 25-row page boundaries and independent role-specific pagination controls.
+- Existing source and PostgreSQL integration tests passed for ordering, page boundaries, no overlap, clamping, page-size bounds, leader assignment scope and cross-ministry isolation.
+- Cleanup PASS: both temporary accounts, one member, one ministry, its assignment and all 30 report fixtures were removed and verified absent.
+- Evidence: `docs/qa-evidence/P2.3-ministry-report-pagination-browser.md`. Local only; no staging/production, migration, deployment, commit or push.
+- Remaining P2.3 work after subsequent browser passes: authenticated browser verification for member-owned histories (service requests, attendance, prayer, events, notifications and announcements), plus responsive/mobile and common page-state acceptance checks. Existing database evidence remains valid and is not being repeated as browser evidence.
+
+
+### P2.3 visitor directory authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:visitor-pagination:browser:local` with strict local database identity guards and a temporary Better Auth super-admin.
+- Authenticated visitor directory search returned 30 synthetic matching rows; browser verified the 25-row first page, filter-preserving Next link, five-row second page and no overlap.
+- Cleanup PASS: temporary super-admin and all 30 visitor fixtures were removed and verified absent. Existing visitor records were not changed.
+- Evidence: `docs/qa-evidence/P2.3-visitor-pagination-browser.md`. No staging/production, migration, deployment, commit or push.
+
+
+### P2.3 publishing library pagination authenticated browser verification and navigation fix (2026-12-27)
+- Authenticated browser QA found that resource, publication and event pagination links navigated to the general Studio overview rather than retaining their dedicated section routes. Fixed the route targets to `/admin/content/resources`, `/admin/content/articles` and `/admin/content/events`, preserving the independent page parameters.
+- Resource and publication browser checks passed with temporary super-admin authentication: 24-item first pages, six remaining synthetic rows on page two, accurate page navigation, no overlap, and preservation of the other library's page parameter.
+- Temporary super-admin, 30 private media metadata rows and 30 draft publication rows were removed and verified absent. No file objects were uploaded or deleted.
+- Media, publication and event pagination source contracts pass with assertions for their section-specific route targets. Evidence: `docs/qa-evidence/P2.3-publishing-library-pagination-browser.md`.
+- Local only; no staging/production, migrations, deployment, commit or push.
+
+
+### P2.3 attendance session pagination authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:attendance-pagination:browser:local` with strict local database guards and temporary Better Auth super-admin authentication.
+- Browser verified the filtered 30-session result, 25-row first page, search-preserving Next link, five-row second page and no overlap.
+- Preflight confirmed zero expired open sessions before the page expiry hook ran. All fixtures were closed sessions; no attendance records were created.
+- Cleanup PASS: temporary account and all 30 sessions removed and verified absent. Evidence: `docs/qa-evidence/P2.3-attendance-pagination-browser.md`.
+- Local only; no staging/production, migration, deployment, commit or push.
+
+
+### P2.3 ministry directory pagination authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:ministry-directory-pagination:browser:local` with strict local database identity guards and temporary Better Auth super-admin authentication.
+- Browser verified 30 matching ministries, 24-card first page, search-preserving Next navigation, six-card second page and no overlap.
+- Cleanup PASS: temporary account and all 30 ministry fixtures removed and verified absent. Existing ministries, members and assignments were not changed.
+- Evidence: `docs/qa-evidence/P2.3-ministry-directory-pagination-browser.md`. No staging/production, migration, deployment, commit or push.
+
+
+### P2.3 consolidated verification gate (2026-12-27)
+- All 18 pagination source-contract scripts passed, including visitor, media, publication, attendance, member histories, admin events, announcements, campaigns, ministry activity/directory/reports, pastoral care and admin service requests.
+- Full `pnpm quality:ci` PASS: source lint, TypeScript, 49 quality checks, production build and static page generation.
+- Browser PASS evidence now exists for pastoral care (prior run), ministry reports, visitors, resources, publications, attendance sessions, ministry directory, and independent upcoming/archive events.
+- No commit or push. Existing unrelated worktree changes were preserved.
+
+
+### P2.3 admin event archive and upcoming pagination authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:admin-event-pagination:browser:local` with temporary super-admin authentication and strict local database identity guards.
+- Authenticated browser verified upcoming and archive page-one/page-two traversal independently, ten rows per page, no overlap, dedicated `/admin/content/events` route retention, and preservation of the other list's page parameter.
+- Cleanup PASS: temporary account and all 60 synthetic event rows removed and verified absent. No registrations or existing events were changed.
+- Evidence: `docs/qa-evidence/P2.3-admin-event-pagination-browser.md`. No staging/production, migration, deployment, commit or push.
+
+
+### P2.3 finance giving and expense pagination authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:finance-pagination:browser:local` with strict loopback/database/app-role/migrator-role guards and a temporary Better Auth super-admin.
+- Browser verified independent giving and expense page traversal across 60 synthetic rows per register (25 + 25 + 10), accurate totals, no overlap, and preservation of the other register's page parameter. Both lists remained on `/admin/finance`.
+- The test did not perform financial workflow actions. Cleanup PASS: temporary account and all 120 finance fixtures were deleted and verified absent; existing finance data and reference records were unchanged.
+- Finance regression: 17 checks PASS; finance period controls: 7 PASS; expense three-person separation checks PASS; authorization suite: 315 assertions PASS.
+- Evidence: `docs/qa-evidence/P2.3-finance-pagination-browser.md`. Local only; no staging/production, migration, deployment, commit or push.
+
+
+### P2.3 ministry activity pagination authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:ministry-activity-pagination:browser:local` with strict local database identity guards and temporary Better Auth super-admin authentication.
+- Browser verified ministry activity history across three pages (20 + 20 + 5), all 45 fixtures exactly once, stable full-history summary count and correct ministry route/activityPage navigation.
+- Cleanup PASS: temporary account, ministry and all 45 activities deleted and verified absent. No attendance sessions, notifications, assignments or existing ministry data were changed.
+- Evidence: `docs/qa-evidence/P2.3-ministry-activity-pagination-browser.md`. No staging/production, migration, deployment, commit or push.
+
+
+### P2.3 admin service-request queue authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:admin-service-request-pagination:browser:local` with strict local database identity guards and temporary super-admin, ministry-leader, pastor and member sessions.
+- Super-admin browser verified full 45-request queue (25 + 20), including pastoral requests, search/filter-preserving navigation and no overlap. Ministry-leader browser verified assigned-only standard queue (25 + 5), excluding unassigned and pastoral-confidential requests. Normal-member browser access to the staff queue was denied.
+- Source contract and DB integration passed for filters, assigned scope, pastoral confidentiality, scoped status summaries, stable ordering and page bounds. Cleanup PASS: 45 requests, two member profiles and five temporary users removed and verified absent. No workflow action or member notification was triggered.
+- Evidence: `docs/qa-evidence/P2.3-admin-service-request-pagination-browser.md`. Local only; no staging/production, migration, deployment, commit or push.
+
+
+### P2.3 announcement and email campaign history authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:communication-pagination:browser:local` with strict local database identity guards and temporary Better Auth super-admin authentication.
+- Browser verified announcement history across three pages (25 + 25 + 10), including draft, archived and expired entries; email campaign history across two pages (25 + 5); no overlap; and independent page-state preservation between the two lists.
+- No publish, send, retry, notification or campaign delivery action was invoked. Cleanup PASS: temporary account, 60 announcements and 30 campaigns removed and verified absent.
+- Announcement and campaign source contracts, database integrations, targeted ESLint and TypeScript passed. Evidence: `docs/qa-evidence/P2.3-communication-pagination-browser.md`. No staging/production, migration, deployment, email, commit or push.
+
+
+### P2.3 member-owned histories authenticated browser verification (2026-12-27)
+- Added local-only `pnpm test:member-histories-pagination:browser:local` with strict local database identity guards and one temporary linked member account.
+- Browser verified service requests (25 + 25 + 10), attendance (25 + 25 + 10), prayer requests (25 + 20), notifications (all 25 + 25 + 10; unread/read 25 + 5 each), and independent upcoming-event/registration histories (12 + 12 + 6 each).
+- Verified staff-note exclusion, cancelled attendance exclusion, unread badge count and independent event page-state preservation. No cancel, create, register, mark-read or other member mutation was invoked.
+- Source contracts, database integrations, targeted ESLint and TypeScript passed. Cleanup PASS: temporary account/profile and all 353 synthetic member-owned records/related fixtures deleted and verified absent. Evidence: `docs/qa-evidence/P2.3-member-histories-pagination-browser.md`. No staging/production, migration, deployment, email, commit or push.
+
+
+### P2.3 member announcement history authenticated browser verification (2026-12-28)
+- Added local-only `pnpm test:member-announcement-pagination:browser:local` with strict loopback/database/role guards and a temporary linked Better Auth member.
+- Browser verified the member-only `/announcements` route across three pages (20 + 20 + 5): recipient-scoped results, exact page counts, valid route/query links, no overlap and complete 45-record coverage.
+- Member-announcement source contract, PostgreSQL integration (all-member/ministry targeting, active assignments, four-member isolation), targeted ESLint, TypeScript and `git diff --check` PASS. Browser cleanup PASS: temporary member/profile and all 45 announcements removed and verified absent. An orphaned fixture set from the earlier interrupted attempt was separately identified and cleaned before the passing rerun.
+- Evidence: `docs/qa-evidence/P2.3-member-announcement-pagination-browser.md`. No staging/production, migration, deployment, email, commit or push. P2.3 remains IN PROGRESS pending the remaining cross-workflow responsive/mobile and page-state acceptance gate.
+- After all member and admin mobile wrapping fixes, final `pnpm quality:ci` passed: all 49 checks, full source ESLint, TypeScript and optimized Next.js 16.5.2 production build with 56 static pages. `git diff --check` passed. Final local residue query returned zero announcement/member/giving/expense QA fixtures and zero temporary auth users. Staging/production remain untouched.
+- Admin responsive browser QA PASS: 32 core admin/submodule/detail routes x 4 widths (320/375/768/1280) = 128 authenticated checks; mobile drawer open/close PASS. Four dynamic detail routes were sourced read-only from the local database. The ministry long-name overflow found during the first pass was corrected and rerun successfully. Evidence: `docs/qa-evidence/P2.3-admin-responsive-browser.md`.
+
+
+### P2.3 authenticated member mobile pagination acceptance (2026-12-28)
+- Extended the member-history and member-announcement authenticated browser suites to verify 320, 375, 768 and 1280 CSS-pixel layouts using the member's own session. Five history routes (requests, attendance, prayer, notifications and events) plus member announcements now pass with no horizontal overflow or card clipping. Existing pagination, ownership and privacy assertions remain active in the same browser runs.
+- Browser checks exposed long unbroken synthetic titles/subjects expanding the content beyond narrow viewports. Added safe anywhere-wrapping to member service-request subjects, prayer subjects/body, notification titles, event titles/history titles and announcement titles/body. This also protects legitimate long identifiers or user-entered text.
+- Final authenticated browser PASS: all five member-history workflows and member announcements; all original page traversal/no-overlap/page-state assertions passed; cleanup verified every temporary member/profile/fixture removed. Evidence updated in the corresponding P2.3 member-history and member-announcement QA records.
+
+- Dynamic detail-route responsive extension PASS: existing visitor, attendance-session, ministry and event records rendered in authenticated admin context at 320/375/768/1280px. Total admin responsive browser matrix is now 32 routes x 4 widths = 128 checks. The existing finance pagination browser run also passed and its temporary user and 120 finance fixtures were cleaned. Evidence: `docs/qa-evidence/P2.3-admin-responsive-browser.md`.
+
+- Focused page-state consistency audit PASS: admin loading/error boundary semantics are now included in `test:page-states`; ministry report loading is announced accessibly and its empty state is suppressed until loading finishes, preventing a false empty flash. Monthly leadership recipients now announce loading, suppress false empty states after failed requests, clear stale errors on retry and provide an explicit retry action. Engagement analytics now keeps the selected date range synchronized with the currently displayed dataset when a range request fails. `pnpm test:page-states`, targeted ESLint, TypeScript and `git diff --check` PASS. Evidence: `docs/qa-evidence/P2.3-page-state-audit.md`. This does not close the full cross-module page-state audit.
+
+### P2.3 additional page-state consistency fixes (2026-12-28)
+- Finance cash reconciliation now announces initial/month-switch loading and exposes a retry action after a failed period fetch. The period switch clears stale values and error state before loading the new month.
+- Publishing Studio list-load failures now provide a retry link that preserves the active section and page parameters. Failed event/publication/resource reads no longer render false empty states; overview metrics distinguish unavailable data from true zero counts.
+- Media recovery invalidates its previously inspected list after a failed refresh so stale quarantine entries cannot be restored/deleted from an unverified snapshot. Failure messaging now uses alert semantics.
+- Expanded scripts/test-page-states.mjs to cover finance-period loading/retry, Publishing Studio retry/empty-state behavior and media-recovery stale-list/error handling. Evidence: docs/qa-evidence/P2.3-page-state-audit.md.
+- Focused page-state test, targeted ESLint, TypeScript and git diff --check PASS. Audit remains INCOMPLETE across all member/staff asynchronous workflows and remaining forms/import paths. Local only; no staging/production, migration, deployment, commit or push.
+
+- Additional member-facing mutation-state fix: service-request submit/cancel and notification mark-read/mark-all failures now expose alert semantics, while successful outcomes remain status messages. Added source-contract coverage. No member data was changed.
+
+
+### P2.3 member mutation announcement follow-up (2026-12-28)
+- Notification-preference save failures now announce as assertive alerts; successful saves remain polite status messages. Retrying clears the old error state.
+- Event registration/waitlist failures, expired offers and connection failures now announce as alerts. Successful outcomes and already-registered results remain status messages.
+- Expanded scripts/test-page-states.mjs source contracts for both components. Focused page-state tests PASS. Targeted ESLint, TypeScript and git diff --check were run; runtime fetch-failure injection and rendered assistive-technology verification remain INCOMPLETE.
+- The cross-module member/staff page-state audit remains IN PROGRESS. Local only; no member data, staging/production, migration, deployment, commit or push changed.
+
+
+### P2.3 prayer and pastoral-care error announcements (2026-12-28)
+- Member prayer submission failures now use assertive alert semantics; successful submission remains a polite status message.
+- Pastoral-care shared create/update handlers now distinguish errors from successful status messages for prayer, case and discipleship workflows.
+- Extended page-state source-contract tests. Focused tests, targeted ESLint, TypeScript and `git diff --check` PASS. Runtime failure injection and assistive-technology browser verification remain INCOMPLETE.
+
+
+### P2.3 member profile and account-security feedback (2026-12-28)
+- Member self-profile save failures now use alert semantics; successful updates remain status messages.
+- Account security password validation/change failures, session loading failures and session revocation failures now announce as alerts; successful operations remain status messages.
+- Added source-contract assertions. Focused tests passed; targeted ESLint/TypeScript/diff-check verification was started, with final process result pending at time of update. Runtime failure injection remains INCOMPLETE.
+
+
+### P2.3 authenticated runtime failure injection (2026-12-28)
+- Added pnpm run test:member-runtime-failures:browser:local for local browser failure injection in a dedicated QA tab. Authenticated temporary member session used; no production/staging access.
+- Deliberately aborted account-security session-list GET, member-profile PATCH and member prayer POST. Each produced a visible role=alert in the rendered page. Session-list GET was observed twice under development Strict Mode; profile PATCH and prayer POST were each intercepted once. Synthetic prayer subject query returned zero rows; temporary member and auth user cleanup verified.
+- Browser runtime failure injection PASS for these three member workflows. Remaining admin/staff workflow runtime failures and full assistive-technology verification remain INCOMPLETE.
+- Staff communication feedback fix: announcement/email-draft/send mutation failures now render assertive alerts; successful outcomes remain polite status messages. Persisted delivery errors use alert semantics. Source-contract tests, targeted ESLint, TypeScript and diff check PASS. Browser failure-injection and assistive-technology verification for staff/admin workflows remain pending; no email was sent.
+- Additional local staff workflow checks: authenticated CSV import E2E PASS with synthetic attendance/content records, audit/duplicate validation and full fixture cleanup verified; campaign delivery policy 7 assertions PASS. Page-state source contracts now cover CSV import errors and staff pastoral-care mutation failures. No campaign was sent. Browser network-failure injection for staff/admin actions remains pending.
+
+### P2.3 full local quality-gate rerun (2026-12-28)
+- Re-ran `pnpm quality:ci` after the latest page-state, communication, CSV-import and pastoral-care changes.
+- PASS: all 49 quality checks, full `eslint src scripts`, TypeScript typecheck, role/route authorization matrix (315 assertions), migration checksum integrity, and optimized Next.js 16.5.2 production build (56 static pages).
+- This validates source contracts and production compilation. It does not substitute for staff/admin browser-level request-failure injection or assistive-technology verification; those remain INCOMPLETE. P2.3 remains IN PROGRESS.
+- Local only. No staging/production, migration execution, deployment, commit, push, campaign send or real member workflow mutation.
+
+### P2.3 authenticated staff/admin runtime failure injection (2026-12-28)
+- Added `scripts/test-staff-runtime-failures-authenticated-browser.mjs` and package command `pnpm run test:staff-runtime-failures:browser:local`.
+- PASS: authenticated local super-admin browser intercepted and replaced four mutation requests with synthetic HTTP 503 responses before they reached the application server. Announcement creation, email campaign draft creation, CSV content-import validation, and pastoral-care prayer-record creation each rendered a visible `role=alert` error.
+- CSV validation request was asserted to carry `commit=false`; no import commit was attempted. The campaign send endpoint was not invoked. No real emails or notifications were sent.
+- Cleanup PASS: temporary super-admin account was deleted and independently verified absent. The test uses a dedicated CDP tab and removes only its own session cookie. Both DB connections were verified against the approved local database and roles before test setup.
+- Runtime failure injection PASS for all four staff/admin flows. This confirms visible alert semantics in the browser; it is not a screen-reader usability test. Manual assistive-technology verification remains INCOMPLETE.
+- `pnpm test:page-states`, targeted ESLint for the new harness, `pnpm typecheck` and `git diff --check`: PASS. Full `pnpm quality:ci` previously passed all 49 checks and production build; it has not been rerun after adding this QA harness.
+- Local only. No staging/production, migrations, deployment, commit, push or campaign delivery.
+
+### P2.3 post-harness full local quality-gate verification (2026-12-28)
+- Re-ran `pnpm quality:ci` after adding the authenticated staff/admin runtime failure-injection harness. PASS: all 49 registered quality checks, full `eslint src scripts`, TypeScript typecheck, 315 role/route authorization assertions, migration checksum integrity, and optimized Next.js 16.5.2 production build with 56/56 static pages generated. Process exited 0.
+- The staff/admin runtime harness is an explicit separate browser command, not one of the 49 quality-gate checks; its four authenticated HTTP 503 failure scenarios were independently executed and passed. The full source lint includes the new harness.
+- `git diff --check`: PASS. Existing CRLF conversion warnings are informational; no whitespace errors were reported.
+- P2.3 remains IN PROGRESS solely for manual assistive-technology verification of the asynchronous status/error announcements. DOM role/live-region semantics, source contracts and browser-visible failure feedback are verified, but no screen-reader session has been performed. Do not treat this as screen-reader certification.
+- Local-only verification. No staging/production access, migration execution, deployment, commit, push, campaign send or real member mutation.
+
+
+## Local operational-alert migration completion - 2026-12-30
+
+- Read-only migration status initially reported 48 applied and two pending migrations (0049 and 0050). Live catalog inspection confirmed that both migrations' target columns, partial delivery-claim index, and provider-message-ID check constraint already existed in the local database; the ledger was stale.
+- Created a fresh full custom-format backup of `fpct_ararat_city_church_local` before reconciliation. Archive: `../_fpct-archive/database/local-pre-0049-0050-20261230/fpct_ararat_city_church_local.dump`; SHA-256: `99666A41B22BA98523BE8B5AAE8CF634547AA31BEFCDC8F1E51327446673BA79`; 529 restore-catalog entries.
+- Restored the backup into an isolated PostgreSQL 18.6 database. Restore exited 0; catalog verification found 42 application tables and confirmed both migration columns. The temporary restore database was dropped and the isolated cluster stopped after verification.
+- Applied the idempotent 0049 and 0050 migrations to the local database only. The migration runner reported both applied, synchronized runtime grants, and completed successfully. Read-only status now reports **50 applied, 0 pending**. The previously approved 0048 catalog-attestation value was supplied only to the process environment and removed afterward; no approval value was persisted.
+- PASS: operational-alert domain, dispatcher, DB integration, UI contract, cron-lock, cron-config, cron-idempotency, cron-observability and cron-auth tests (eight operational/cron suites plus UI contract).
+- PASS: authenticated local browser workflow: super-admin incident resolution, member-role HTTP 403, audit persistence and resolved-filter visibility. Temporary users, sessions, incident, audit record, browser cookie and target were cleaned up.
+- No staging or production database/migration changes, no Vercel changes, no email delivery, no deployment, commit or push. The local app and temporary browser/restore services were stopped.

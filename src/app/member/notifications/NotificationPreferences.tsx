@@ -19,6 +19,7 @@ export default function NotificationPreferences({
   const [values, setValues] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageError, setMessageError] = useState(false);
 
   const rows = [
     {
@@ -46,6 +47,7 @@ export default function NotificationPreferences({
   async function save() {
     setBusy(true);
     setMessage("");
+    setMessageError(false);
     try {
       const response = await fetch("/api/member/notification-preferences", {
         method: "PATCH",
@@ -57,6 +59,7 @@ export default function NotificationPreferences({
       setValues(result.preferences);
       setMessage(english ? "Notification preferences saved." : "Mipangilio ya arifa imehifadhiwa.");
     } catch {
+      setMessageError(true);
       setMessage(english ? "Could not save preferences. Try again." : "Imeshindikana kuhifadhi mipangilio. Jaribu tena.");
     } finally {
       setBusy(false);
@@ -88,7 +91,7 @@ export default function NotificationPreferences({
         ))}
       </div>
       <p className="mt-3 text-xs leading-5 text-[#8a927f]">{english ? "Personal account security and service-request updates remain enabled. These settings do not change email campaign consent." : "Taarifa binafsi za usalama wa akaunti na maombi yako kwa kanisa zitaendelea kutumwa. Mipangilio hii haibadilishi ridhaa ya kupokea barua pepe za kampeni."}</p>
-      {message && <p role="status" className="mt-4 text-xs text-[#53645a]">{message}</p>}
+      {message && <p role={messageError ? "alert" : "status"} aria-live={messageError ? "assertive" : "polite"} className="mt-4 text-xs text-[#53645a]">{message}</p>}
       <button type="button" onClick={() => void save()} disabled={busy} className="mt-5 bg-[#173d30] px-5 py-3 text-xs font-semibold text-white disabled:opacity-50">
         {busy ? (english ? "Saving..." : "Inahifadhi...") : (english ? "Save preferences" : "Hifadhi mipangilio")}
       </button>

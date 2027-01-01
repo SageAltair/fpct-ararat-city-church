@@ -73,14 +73,11 @@ export const auth = betterAuth({
       await databasePool.query('UPDATE public."user" SET "emailVerified"=true WHERE id=$1', [user.id]);
     },
     sendResetPassword: async ({ user, token }) => {
-      // Better Auth's default reset URL uses /reset-password/:token, while
-      // the church's custom page consumes /reset-password?token=... .
-      // Build the exact URL understood by the custom page for invitations
-      // and ordinary password-reset requests alike.
-      const appUrl = resolvePublicAppUrl();
-      const setupUrl = new URL("/reset-password", appUrl);
+      // Protected Vercel staging links carry a deployment-only bypass query so
+      // the recipient can reach the reset form from a fresh browser session.
+      const setupUrl = new URL("/reset-password", resolvePublicAppUrl());
       setupUrl.searchParams.set("token", token);
-      const url = setupUrl.toString();
+      const url = toPublicAppUrl(setupUrl.toString());
       await sendChurchEmail({ to: user.email, subject: "Set your FPCT Ararat City Church portal password", html: `<p>Hello ${escapeEmailHtml(user.name)},</p><p>Use the secure link below to set or reset your church portal password.</p><p><a href="${url}">Set password</a></p><p>If you did not request this, ignore this email.</p>`, text: "Hello " + user.name + ". Set your church portal password using this link: " + url });
     },
   },
@@ -143,7 +140,7 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     // Shared PostgreSQL counters keep limits consistent across server instances.
-    // The matching table is created by migration 0040_shared_auth_rate_limits.sql.
+    // The matching table is created by migration 0051_shared_auth_rate_limits.sql.
     storage: useDatabaseRateLimitStorage ? "database" : "memory",
     modelName: "rateLimit",
     window: 60,

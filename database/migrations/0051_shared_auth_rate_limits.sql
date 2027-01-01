@@ -1,5 +1,6 @@
--- Shared Better Auth rate-limit counters for multi-instance/serverless deployments.
--- Keys are short-lived operational data and are automatically expired by Better Auth.
+-- Better Auth's shared PostgreSQL rate-limit storage for serverless deployments.
+-- 0040 is already used by email campaign tracking; this uniquely numbered migration
+-- ensures the auth rate-limit table is registered and applied in every environment.
 CREATE TABLE IF NOT EXISTS public."rateLimit" (
   id text PRIMARY KEY,
   key text NOT NULL UNIQUE,

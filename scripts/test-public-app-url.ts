@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { resolvePublicAppUrl, toPublicAppUrl } from "../src/lib/public-app-url";
 
 const canonical = "https://portal.fpct.example";
@@ -20,6 +20,8 @@ for (const blocked of [
   "https://192.168.1.20",
   "https://fpct-preview.vercel.app",
   "https://fpct.vercel.app",
+  "https://service.local",
+  "https://service.internal",
   "http://portal.fpct.example",
 ]) {
   assert.throws(
@@ -68,4 +70,39 @@ assert.equal(
   canonical + "/verify-email?token=qa-token",
 );
 
-console.log("PASS public email URL policy: HTTPS custom origin accepted; production localhost/private/preview origins rejected; development loopback reset links accepted; LAN origins rejected.");
+const stagingPreview = {
+  NODE_ENV: "production",
+  FPCT_PUBLIC_APP_URL: "https://fpct-staging.vercel.app",
+  FPCT_ALLOW_VERCEL_PREVIEW_EMAIL_LINKS: "true",
+  FPCT_VERCEL_PROTECTION_BYPASS: "0123456789abcdef0123456789abcdef",
+};
+assert.throws(
+  () => resolvePublicAppUrl({ ...stagingPreview, FPCT_ALLOW_VERCEL_PREVIEW_EMAIL_LINKS: undefined }),
+  /FPCT_PUBLIC_APP_URL/,
+  "Vercel preview email links remain blocked unless explicitly enabled.",
+);
+assert.equal(resolvePublicAppUrl(stagingPreview), "https://fpct-staging.vercel.app");
+assert.equal(
+  toPublicAppUrl("/reset-password?token=qa-token", stagingPreview),
+  "https://fpct-staging.vercel.app/reset-password?token=qa-token&x-vercel-protection-bypass=0123456789abcdef0123456789abcdef&x-vercel-set-bypass-cookie=true",
+);
+assert.equal(
+  toPublicAppUrl("https://another-project.vercel.app/reset-password?token=qa-token", stagingPreview),
+  "https://another-project.vercel.app/reset-password?token=qa-token",
+  "Never leak the staging bypass secret to a different Vercel project.",
+);
+assert.throws(
+  () => resolvePublicAppUrl({ ...stagingPreview, FPCT_VERCEL_PROTECTION_BYPASS: undefined }),
+  /FPCT_PUBLIC_APP_URL/,
+  "A preview cannot send email links without a Vercel bypass secret.",
+);
+assert.equal(
+  toPublicAppUrl("/reset-password?token=qa-token", {
+    NODE_ENV: "production",
+    FPCT_PUBLIC_APP_URL: canonical,
+  }),
+  canonical + "/reset-password?token=qa-token",
+  "Custom-domain production links must not receive a Vercel bypass token.",
+);
+
+console.log("PASS public email URL policy: HTTPS custom origin, loopback development, fail-closed production, protected Vercel preview links, and no bypass-token leakage to other hosts.");

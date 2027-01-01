@@ -37,7 +37,7 @@ async function main() {
   }
 
   try {
-    const migrationSql = await readFile("database/migrations/0040_shared_auth_rate_limits.sql", "utf8");
+    const migrationSql = await readFile("database/migrations/0051_shared_auth_rate_limits.sql", "utf8");
     assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS public\."rateLimit"/);
     assert.match(migrationSql, /key text NOT NULL UNIQUE/);
     assert.match(migrationSql, /"lastRequest" bigint/);

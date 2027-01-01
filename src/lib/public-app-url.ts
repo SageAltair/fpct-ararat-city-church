@@ -1,7 +1,22 @@
-﻿function isLocalHostname(hostname: string): boolean {
+function isLoopbackHostname(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "0.0.0.0") return true;
-  if (host === "vercel.app" || host.endsWith(".vercel.app") || host.endsWith(".local") || host.endsWith(".internal")) return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host === "::1") return true;
+  const octets = host.split(".");
+  return octets.length === 4
+    && octets.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+    && Number(octets[0]) === 127;
+}
+
+function isPrivateNetworkHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost"
+    || host.endsWith(".localhost")
+    || host === "::1"
+    || host === "0.0.0.0"
+    || host.endsWith(".local")
+    || host.endsWith(".internal")
+  ) return true;
   const octets = host.split(".");
   if (octets.length !== 4 || octets.some(part => !/^\d{1,3}$/.test(part) || Number(part) > 255)) return false;
   const [first, second] = octets.map(Number);
@@ -11,13 +26,16 @@
     || (first === 192 && second === 168);
 }
 
-function isLoopbackHostname(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host.endsWith(".localhost") || host === "::1") return true;
-  const octets = host.split(".");
-  return octets.length === 4
-    && octets.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255)
-    && Number(octets[0]) === 127;
+function isVercelPreviewHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "vercel.app" || host.endsWith(".vercel.app");
+}
+
+function previewEmailLinksEnabled(env: Record<string, string | undefined>): boolean {
+  return (
+    env.FPCT_ALLOW_VERCEL_PREVIEW_EMAIL_LINKS === "true"
+    && Boolean(env.FPCT_VERCEL_PROTECTION_BYPASS?.trim())
+  );
 }
 
 export function resolvePublicAppUrl(env: Record<string, string | undefined> = process.env): string {
@@ -34,7 +52,8 @@ export function resolvePublicAppUrl(env: Record<string, string | undefined> = pr
     try {
       const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
       if (url.protocol !== "https:" || !url.hostname || url.username || url.password) continue;
-      if (isLocalHostname(url.hostname)) continue;
+      if (isPrivateNetworkHostname(url.hostname)) continue;
+      if (isVercelPreviewHostname(url.hostname) && !previewEmailLinksEnabled(env)) continue;
       return url.origin;
     } catch {
       // Ignore malformed candidates and continue to the next configured origin.
@@ -59,14 +78,22 @@ export function resolvePublicAppUrl(env: Record<string, string | undefined> = pr
     }
   }
 
-  throw new Error("Set FPCT_PUBLIC_APP_URL to a publicly reachable HTTPS custom domain. Localhost, private-network, and protected Vercel preview URLs are not valid in outbound email links.");
+  throw new Error("Set FPCT_PUBLIC_APP_URL to a publicly reachable HTTPS custom domain. Protected Vercel preview URLs require FPCT_ALLOW_VERCEL_PREVIEW_EMAIL_LINKS=true and FPCT_VERCEL_PROTECTION_BYPASS.");
 }
 
 export function toPublicAppUrl(value: string, env: Record<string, string | undefined> = process.env): string {
   const publicOrigin = resolvePublicAppUrl(env);
   const url = new URL(value, publicOrigin);
-  if (url.protocol !== "https:" || isLocalHostname(url.hostname)) {
+  if (url.protocol !== "https:" || isPrivateNetworkHostname(url.hostname)) {
     return new URL(url.pathname + url.search + url.hash, publicOrigin).toString();
+  }
+  if (isVercelPreviewHostname(url.hostname) && url.origin === publicOrigin) {
+    const bypass = env.FPCT_VERCEL_PROTECTION_BYPASS?.trim();
+    if (!previewEmailLinksEnabled(env) || !bypass) {
+      throw new Error("Protected Vercel preview email links require an explicit deployment bypass.");
+    }
+    url.searchParams.set("x-vercel-protection-bypass", bypass);
+    url.searchParams.set("x-vercel-set-bypass-cookie", "true");
   }
   return url.toString();
 }

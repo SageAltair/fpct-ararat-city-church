@@ -12,7 +12,8 @@ export default function ResetPasswordContent({ token, invalidLink }: { token: st
   function chooseLanguage(next:"sw"|"en") {
     setLanguage(next);
     const path=localeMatch?pathname.replace(/^\/(sw|en)(?=\/|$)/,""):pathname;
-    router.push(`/${next}${path}`);
+    // Preserve one-time reset tokens and other URL state when switching language.
+    router.push(`/${next}${path}${window.location.search}${window.location.hash}`);
   }
   const t = (sw: string, en: string) => language === "sw" ? sw : en;
   return <main className="flex min-h-screen items-center justify-center bg-[#f6f6f2] px-5 py-12 text-[#263b30]"><section className="w-full max-w-md border border-[#e1e3dc] bg-white p-7 sm:p-9">

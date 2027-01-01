@@ -18,7 +18,7 @@ export async function GET(
   }
 
   const { filename } = await params;
-  if (!/^[0-9a-f-]{36}\.(jpg|png|webp|gif|mp3|wav|ogg|mp4|webm|pdf)$/i.test(filename)) {
+  if (!/^[0-9a-f-]{36}\.(jpg|png|webp|gif|mp3|wav|ogg|mp4|webm|pdf|docx|txt)$/i.test(filename)) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
@@ -34,7 +34,9 @@ export async function GET(
         "content-type": asset.mime_type || "application/octet-stream",
         "content-length": String(bytes.length),
         "cache-control": "private, no-store",
-        "content-disposition": "attachment; filename=\"" + filename + "\"",
+        "content-disposition": asset.mime_type === "application/pdf" || asset.mime_type === "text/plain"
+          ? "inline; filename=\"" + filename + "\""
+          : "attachment; filename=\"" + filename + "\"",
         "x-content-type-options": "nosniff",
       },
     });

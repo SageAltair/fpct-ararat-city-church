@@ -12,7 +12,7 @@
 
 ## Quarantined static inventory
 
-All 10 remaining static items have been removed from the public `public/Resources` directory and public catalogue until rights are verified. Original bytes are preserved outside the Git repository at `C:\Dev\Builder\02-Projects\client\fpct-ararat-city-church-resource-quarantine-20261224`. SHA-256 hashes were verified before removal and are recorded in that directory's `SHA256SUMS.txt`. The quarantine directory is not included in repository commits or deployment artifacts.
+All 10 remaining static items were removed from the public `public/Resources` directory and public catalogue until rights are verified. The expected external quarantine directory was absent during the 2027-01-01 recovery check, but the original archive copy was present at `C:\Dev\Builder\02-Projects\client\_fpct-archive\resources\quarantine-20261224`. All 10 original files were restored from that archive into `C:\Dev\Builder\02-Projects\client\fpct-ararat-city-church-resource-quarantine-20261224` and verified against the archive's `SHA256SUMS.txt`. Nine files also match repository commit `0bec73f`; `Uongozi.txt` differs, so the archive version is authoritative and the Git-derived variant is preserved separately under `alternate_git_recovery`. `RECOVERY_MANIFEST.json` records the verified archive source and hashes. The restored directory remains outside the Git repository and deployment artifacts.
 
 | File | Catalogue title / attribution | Rights evidence | Status |
 |---|---|---|---|
@@ -58,7 +58,17 @@ For each quarantined item, record:
 4. Permission date, granting party, scope, expiry and attribution conditions.
 5. Person who reviewed and approved publication.
 
-**Current result:** 1 publication withdrawn, 10 static files quarantined, and the local database-backed library contains only the church logo. Public media publishing is now gated by a rights attestation and audit event. P0.1 remains **IN PROGRESS** until the quarantined items' evidence is reviewed, church leadership confirms the logo's ownership, and the staging media inventory is audited. The withdrawn PDF may still exist in older Git history; no history rewrite was performed.
+**Current result:** 1 publication withdrawn; 10 source files remain quarantined from public distribution but are now available as private admin previews in both local and staging media libraries. All 10 private storage objects were read back and SHA-256 verified; all corresponding media rows have `is_public=false`. No document was added to the public library. Public media publishing remains gated by a rights attestation and audit event. P0.1 remains **IN PROGRESS** until rights evidence for each item is reviewed and church leadership confirms the logo's ownership. The withdrawn PDF may still exist in older Git history; no history rewrite was performed.
+
+## Private admin preview recovery and verification - 2027-01-01
+
+- Recovered all 10 original files from the preserved archive at `_fpct-archive/resources/quarantine-20261224` after the expected external copy was found missing. All 10 match the archive's original SHA256SUMS.txt. Nine also match commit `0bec73f`; the archive's Uongozi.txt differs from the Git-derived version, which is retained separately under alternate_git_recovery. The external recovery manifest records each original filename, source archive, byte size, and SHA-256.
+- Uploaded 7 PDFs, 2 DOCX files, and 1 TXT file to the local private media store and created 10 local `app.media_assets` rows. All 10 local files were read back and their SHA-256 values matched the recovered originals.
+- Uploaded the same 10 files to the staging Supabase bucket `fpct-private-documents`. The bucket is private. Every object was downloaded after upload and its SHA-256 matched the original.
+- Created 10 staging `app.media_assets` rows with `media_type='document'` and `is_public=false`. No rights attestation was fabricated and no document was published to the public media bucket.
+- Upload validation now supports PDF, DOCX, and UTF-8 TXT, including file-signature checks. PDF and TXT private links can open inline; DOCX remains a protected download.
+- **Publication status remains BLOCKED pending rights review.** These files are available for authorized admin inspection only. The new storage MIME allowlist does not override the application-level rights attestation required for public publication.
+
 
 ## Local re-verification - 2026-12-26
 

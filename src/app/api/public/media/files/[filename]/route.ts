@@ -9,7 +9,7 @@ export async function GET(
   { params }: { params: Promise<{ filename: string }> },
 ) {
   const { filename } = await params;
-  if (!/^[0-9a-f-]{36}\.(jpg|png|webp|gif|mp3|wav|ogg|mp4|webm|pdf)$/i.test(filename)) {
+  if (!/^[0-9a-f-]{36}\.(jpg|png|webp|gif|mp3|wav|ogg|mp4|webm|pdf|docx|txt)$/i.test(filename)) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 

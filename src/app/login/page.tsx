@@ -33,12 +33,22 @@ export default function LoginPage() {
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result.error) {
-        const unverified = result.error.code === "EMAIL_NOT_VERIFIED";
+        const code = String(result.error.code ?? "").toUpperCase();
+        const status = Number(result.error.status ?? 0);
+        const unverified = code === "EMAIL_NOT_VERIFIED";
         setNeedsVerification(unverified);
-        setError(unverified ? t("Thibitisha barua pepe yako kabla ya kuingia.", "Verify your email address before signing in.") : t("Barua pepe au nenosiri si sahihi.", "Email or password is incorrect."));
+        if (unverified) {
+          setError(t("Thibitisha barua pepe yako kabla ya kuingia.", "Verify your email address before signing in."));
+        } else if (status === 401 || code === "INVALID_EMAIL_OR_PASSWORD") {
+          setError(t("Barua pepe au nenosiri si sahihi.", "Email or password is incorrect."));
+        } else if (status === 429 || code.includes("RATE_LIMIT")) {
+          setError(t("Majaribio mengi sana. Subiri kidogo kisha ujaribu tena.", "Too many attempts. Wait a moment, then try again."));
+        } else {
+          setError(t("Huduma ya kuingia haijaweza kukamilisha ombi. Jaribu tena baada ya muda mfupi.", "The sign-in service could not complete the request. Please try again shortly."));
+        }
         return;
       }
-      router.replace(result.data?.user?.role === "member" ? "/member" : "/admin");
+      router.replace(localeHref(result.data?.user?.role === "member" ? "/member" : "/admin"));
       router.refresh();
     } catch {
       setError(t("Imeshindikana kuingia. Jaribu tena.", "Unable to sign in. Please try again."));

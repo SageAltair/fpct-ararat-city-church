@@ -67,7 +67,7 @@ export default function MediaCreateForm() {
       </label>
       <label className="studio-field md:col-span-2">
         <span>{t("Chagua faili", "Choose file")} *</span>
-        <input ref={input} required name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,audio/mpeg,audio/wav,audio/ogg,video/mp4,video/webm,application/pdf" />
+        <input ref={input} required name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,audio/mpeg,audio/wav,audio/ogg,video/mp4,video/webm,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" />
       </label>
       <label className="studio-field md:col-span-2">
         <span>{t("Maelezo", "Description")}</span>
@@ -123,7 +123,7 @@ export default function MediaCreateForm() {
       )}
 
       <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[10px] text-[var(--fpct-finance-muted-soft)]">{t("JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM au PDF. Hadi MB 25.", "JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM or PDF. Up to 25 MB.")}</p>
+        <p className="text-[10px] text-[var(--fpct-finance-muted-soft)]">{t("JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM, PDF, DOCX au TXT. Hadi MB 25.", "JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM, PDF, DOCX or TXT. Up to 25 MB.")}</p>
         <button disabled={busy} className="studio-primary">
           {busy ? <LoaderCircle className="animate-spin" size={15} /> : <FileUp size={15} />}
           {busy ? t("Inapakia...", "Uploading...") : t("Pakia rasilimali", "Upload resource")}

@@ -1,6 +1,6 @@
 # FPCT Ararat City Church: implementation status
 
-Last source inventory: 2026-12-30
+Last source inventory: 2027-01-01
 Branch inspected: staging/task-18-email-campaign-audit
 
 ## How to read this register
@@ -10,18 +10,43 @@ This is a source-code inventory, not a declaration that every workflow is produc
 ## Current repository baseline
 
 - Next.js App Router application with Better Auth and PostgreSQL (`pg`).
-- 50 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
+- 53 numbered application SQL migration files in `database/migrations/` and four historical staging-only SQL records in `database/staging-migrations/`.
 - Server-side Supabase Storage adapter with separate public-media and private-document buckets. The staging bucket integration was previously verified; see `STAGING_RECONCILIATION.md` for the dated evidence and its scope.
 - English and Kiswahili support is implemented across public, admin and member-facing areas. Complete route-by-route translation verification must be treated separately from the existence of translation helpers.
 - Local and staging configuration files are separate and ignored by Git. Production remains outside this implementation activity.
-- Current work branch: staging/task-18-email-campaign-audit (Task 18 email campaign safety and delivery hardening. Local migration ledger now reports 50 applied / 0 pending after verified local backup and restore. Staging database security reconciliation was applied and verified on 2026-12-29; no production changes or deployments were made).
+- Current work branch: `staging/task-18-email-campaign-audit`. The local migration ledger contains 50 recorded rows, but the migration runner is currently BLOCKED at the 0048 historical-checksum/catalog-attestation gate; the missing 0040 source file has been restored from Git history. Local 0051-0053 remain unapplied. Staging migrations 0051, 0052 and 0053 are recorded as applied; 0052 protects the shared auth rate-limit table and 0053 adds DOCX/TXT MIME support to the media buckets. Production remains untouched.
+
+## Evidence added 2027-01-01 - authentication and private document resources
+
+### Authentication findings
+
+- Both staging super-admin accounts exist, are email-verified, are not banned, and have Better Auth password credentials. Their credential records were last updated on 2026-12-18; no password update was recorded during the 2027-01-01 incident. The latest recorded sign-in counter was one request, not a lockout.
+- The existing staging super-admin session was created at 14:50 UTC. The staging BETTER_AUTH_SECRET environment variable was updated at 15:46 UTC. That invalidates cookies signed with the prior secret and explains why an existing session could stop working; it does not by itself change the stored password.
+- The current Vercel preview environment trusts the generated branch/unique preview origins, but its configured BETTER_AUTH_TRUSTED_ORIGINS, BETTER_AUTH_URL and FPCT_PUBLIC_APP_URL do not include the stable fpct-ararat-city-church-fpct1.vercel.app alias. Better Auth rejects requests from an untrusted Origin before password verification. The old login form displayed many non-401 server errors as “email or password is incorrect”; that misleading mapping has been fixed.
+- trusted-origins.ts now includes explicit canonical app URLs from BETTER_AUTH_URL, FPCT_PUBLIC_APP_URL, NEXT_PUBLIC_SITE_URL and NEXT_PUBLIC_APP_URL, while retaining Vercel preview-origin handling and keeping preview metadata out of production. The forgot-password form now rejects SSO redirects/non-JSON responses instead of falsely reporting success and distinguishes rate-limit and server failures.
+- Local auth API checks: session endpoint HTTP 200; a synthetic invalid sign-in with a valid local Origin returned the expected 401; the same request without an Origin returned 403; a synthetic nonexistent-account reset request returned the Better Auth success-shaped response without sending email. Local SMTP verification passed in the earlier environment check. Staging SMTP delivery and an actual reset-email redemption have not yet been verified.
+- The stable staging alias still points to an older deployment, while the latest branch preview is a different deployment. Vercel environment-secret reads return 403 and no Vercel CLI is installed on the connected workstation. No Vercel alias or environment changes have been made; staging login is therefore not yet certified.
+- Local and staging role assignments are not identical: one account is a member locally but a super-admin in staging; another is a local super-admin. No role was changed.
+
+### Private document library
+
+- Recovered all 10 originals from the preserved archive at _fpct-archive/resources/quarantine-20261224 after the expected external copy was found missing. All 10 match the archive SHA256SUMS.txt. Nine also match commit 0bec73f; Uongozi.txt differs from the Git-derived version, so the archive version was restored and the Git variant retained separately under alternate_git_recovery. The external recovery manifest records the archive source, size and SHA-256 for each original.
+- Uploaded 7 PDFs, 2 DOCX files and 1 TXT file to local private storage and staging's private fpct-private-documents bucket. All 10 files were read back from each storage backend and their SHA-256 values matched the recovered originals.
+- Created 10 local and 10 staging app.media_assets records with media_type=document and is_public=false. Staging object metadata sizes match all 10 database file_size_bytes values. A query confirmed zero matching objects in the public-media bucket.
+- The admin resource cards now open PDF/TXT files in a new browser tab and retain download behavior for DOCX. Upload validation accepts PDF, DOCX and UTF-8 TXT with signature checks. Publication rights remain unverified; these files are private admin previews only and must not be made public without documented rights approval.
+
+### Migration state and verification boundary
+
+- Restored database/migrations/0040_shared_auth_rate_limits.sql from Git history because commit c7f040 had removed a migration source file still referenced by the local ledger. The local migration runner now passes that missing-file check but remains blocked at the 0048 historical-checksum/catalog-attestation gate. No approval flag was forced. Local migrations 0051-0053 remain unapplied.
+- Staging migration 0053 (20270101170713) was applied to add DOCX/TXT MIME types to the public/private storage bucket allowlists. Staging migration history records 0051, 0052 and 0053. No production resource was touched. The independent full-project backup/PITR restore remains unverified.
+- Verification after the final resource-link change: test:file-signatures PASS; test:auth-security-config PASS; test:public-app-url PASS; test:media-rights-policy PASS; test:public-resource-rights PASS; test:media-storage PASS; TypeScript PASS; lint:source PASS with two pre-existing no-unused-expressions warnings in test-public-dark-theme.mjs and test-public-header-controls.mjs; production build PASS. The build emitted a non-fatal Next.js database-compaction warning. The media-storage negative-path test emitted expected missing-file operational logs, but completed with exit code 0. git diff --check PASS (line-ending notices only). The staging login/reset workflow remains INCOMPLETE until Vercel alias/environment access is repaired and a real password-reset email is received and redeemed.
 
 ## Feature inventory
 
 | Area | Repository evidence | Status | Remaining release evidence / work |
 |---|---|---|---|
 | Public website | Home, about, church-life, announcements, events, ministries, resources, visit and contact routes | Partially implemented | Visit/contact pages and homepage attendance CTA are implemented; verified gathering time/address must be supplied in church settings. Public contact/prayer forms, privacy page and complete visitor follow-up journey remain outstanding. |
-| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented | Local migrations 0040 and 0042 are applied; the local migration ledger is 50 applied / 0 pending. The 0024 and 0048 historical-source limitations are handled by explicitly approved, fail-closed catalog attestations. Hosted invitation QA remains blocked until a public HTTPS staging custom domain is attached and verified. |
+| Authentication | Better Auth routes, login, registration, reset-password pages, member claim/password/session APIs | Implemented; staging verification incomplete | Login error handling now distinguishes invalid credentials from origin, rate-limit and server failures. Trusted origins include explicitly configured canonical app URLs. Staging accounts exist and are verified, but the stable staging alias is not in the current trusted-origin configuration; the active session predates the 2027-01-01 Better Auth secret update and is no longer valid. Reset-email delivery and successful staging sign-in still require a deployed fix and live verification. Local migration verification remains blocked at 0048. |
 | Admin dashboard | `/admin` and role-aware dashboard client | Implemented | Confirm all role-specific summaries and links against current staging data |
 | Member management | Member list/create/detail, profile editing, account invite/link, role manager, repository and validation | Implemented | Complete admin-to-member portal lifecycle and duplicate/data-integrity review |
 | Member portal | Dashboard, attendance, discipleship, events, ministries, notifications, prayer, profile and requests | Implemented | End-to-end verification of each action and visibility boundary |
@@ -48,8 +73,8 @@ This is a source-code inventory, not a declaration that every workflow is produc
 
 ## Release blockers / evidence still required
 
-- The connected Vercel project reports a READY latest deployment, but it is not marked live and has no production target. Its only assigned domains are Vercel preview aliases; SSO protection is enabled for all deployments except custom domains. No custom domain is attached, so password setup and verification links cannot yet be made publicly reachable. The deployed commit remains unverified. This inventory did not deploy anything.
-- Staging migration parity remains separate from the now-current local ledger (50 applied / 0 pending). Staging records 0047, 0049 and 0050 but not 0048; the staging 0048 featured-image postconditions remain absent. A narrow staging RLS/webhook security reconciliation was applied and verified on 2026-12-29 using the existing partial app/public archive plus isolated restore; this is not a complete Supabase backup/restore drill. Do not apply further staging migrations or DDL until a fresh complete data-inclusive backup/PITR point and isolated restore are verified.
+- Staging deployment/authentication is not yet closed: the latest branch preview and the stable `fpct-ararat-city-church-fpct1.vercel.app` alias point to different deployments. The stable alias is absent from the current `BETTER_AUTH_TRUSTED_ORIGINS` value, so sign-in POSTs from that origin can be rejected before password verification. The login page previously mislabeled those server errors as bad credentials; this is now corrected in source. Vercel environment-secret reads return 403 and no Vercel CLI is installed on the connected workstation, so alias/environment updates and reset-email delivery remain BLOCKED pending authorized Vercel access.
+- Migration parity is still incomplete. The local app.schema_migrations ledger contains 50 rows, but the runner stops at the 0048 historical-checksum/catalog-attestation gate; local 0051-0053 are pending. Staging supabase_migrations.schema_migrations records 0048 and 0051-0053, including the new 0053 media MIME allowlist update. The 0053 change only adds DOCX/TXT MIME types to the existing public/private bucket allowlists; it did not alter existing objects or application data. The previously documented 0052 rate-limit protection remains applied. No independent full-project backup/PITR restore has been verified; avoid further staging DDL until that prerequisite is satisfied.
 - Complete authenticated browser workflows must be verified against that current staging build, rather than inferred from old route smoke tests or source assertions.
 - Actual email delivery, cron execution, finance receipt upload/download, event waitlist notifications and report delivery need current staging evidence.
 - Database backup and restore need a recent, documented restore drill. The connected Supabase tools cannot list/download backups; inspect the staging project at Dashboard -> Database -> Backups. A schema-only snapshot is not a data backup, and a backup file existing is not equivalent to a successful restore.
@@ -58,12 +83,12 @@ This is a source-code inventory, not a declaration that every workflow is produc
 
 ## Execution order
 
-1. Assign and verify a publicly reachable staging custom domain for invitations, confirm staging deployment/configuration access, and keep production untouched.
-2. Reconcile staging migration ledger against the current repository and verify the deployed commit.
-3. Run one coordinated authenticated staging workflow covering member lifecycle, visitor conversion, attendance, ministries, events/waitlist, care, finance, content, communication and reports. Reuse one session and synthetic fixtures; clean them up.
-4. Fix confirmed workflow failures, not speculative edge cases. Keep targeted checks close to each fix.
-5. Complete infrastructure restore/delivery checks and public website review.
-6. Produce a final release decision with explicit PASS / FAIL / BLOCKED / INCOMPLETE evidence.
+1. Obtain authorized Vercel project access; align the stable staging alias, Better Auth base URL, trusted origins and password-reset bypass URL. Keep production untouched.
+2. Deploy the current branch and verify the exact deployed commit, login, password-reset email delivery and reset completion for the existing super-admin accounts.
+3. Reconcile the local 0048 historical-checksum attestation and apply pending local migrations only after the source/schema evidence is accepted. Keep staging migration parity separately documented.
+4. Verify the private document library in the authenticated local and staging admin UI; retain private visibility until rights evidence is approved.
+5. Run one coordinated authenticated staging workflow covering member lifecycle, visitor conversion, attendance, ministries, events/waitlist, care, finance, content, communication and reports. Reuse one session and synthetic fixtures; clean them up.
+6. Complete infrastructure restore/delivery checks and public website review, then produce a final release decision with explicit PASS / FAIL / BLOCKED / INCOMPLETE evidence.
 
 ## Verification boundary
 

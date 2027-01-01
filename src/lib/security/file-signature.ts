@@ -37,6 +37,21 @@ const signatures: Record<string, (bytes: Uint8Array) => boolean> = {
     bytes[3] === 0xa3,
   "application/pdf": (bytes) =>
     bytes.length >= 5 && ascii(bytes, 0, 5) === "%PDF-",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": (bytes) =>
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04,
+  "text/plain": (bytes) => {
+    if (!bytes.length || bytes.includes(0)) return false;
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return true;
+    } catch {
+      return false;
+    }
+  },
 };
 
 function ascii(bytes: Uint8Array, start: number, length: number): string {

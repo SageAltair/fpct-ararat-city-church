@@ -22,6 +22,8 @@ const accepted: Record<string, string> = {
   "video/mp4": "mp4",
   "video/webm": "webm",
   "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "text/plain": "txt",
 };
 const maxBytes = 25 * 1024 * 1024;
 
@@ -67,7 +69,7 @@ export async function POST(request: NextRequest) {
   const extension = accepted[file.type];
   if (!extension || file.size < 1 || file.size > maxBytes) {
     return NextResponse.json({
-      error: "Unsupported file. Use JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM or PDF up to 25 MB.",
+      error: "Unsupported file. Use JPG, PNG, WEBP, GIF, MP3, WAV, OGG, MP4, WEBM, PDF, DOCX or TXT up to 25 MB.",
     }, { status: 422 });
   }
 

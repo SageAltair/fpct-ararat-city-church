@@ -24,9 +24,21 @@ export default function ForgotPasswordForm({ language }: { language: "sw" | "en"
           redirectTo: window.location.origin + "/reset-password",
         }),
       });
+      const contentType = response.headers.get("content-type") ?? "";
+      if (response.redirected || !contentType.toLowerCase().includes("application/json")) {
+        throw new Error(t(
+          "Ulinzi wa staging umeelekeza ombi nje ya mfumo. Fungua kiungo cha staging kilichoidhinishwa kisha ujaribu tena.",
+          "Staging access protection redirected the request. Open the approved staging link, complete its access check, then try again.",
+        ));
+      }
       const result = await response.json().catch(() => null);
-      if (!response.ok || result?.status === false) {
-        throw new Error(t("Seva haikuweza kushughulikia ombi hili. Jaribu tena.", "The server could not process this request. Please try again."));
+      if (!response.ok || result?.status !== true) {
+        const message = response.status === 429
+          ? t("Majaribio mengi sana. Subiri kidogo kisha ujaribu tena.", "Too many attempts. Wait a moment, then try again.")
+          : response.status >= 500
+            ? t("Huduma ya barua pepe haipatikani kwa sasa. Jaribu tena baadaye.", "The email service is unavailable right now. Please try again later.")
+            : t("Seva haikuweza kushughulikia ombi hili. Jaribu tena.", "The server could not process this request. Please try again.");
+        throw new Error(message);
       }
       setMessage(t("Ikiwa akaunti ipo kwa anwani hiyo, kiungo cha kubadilisha nenosiri kimetumwa.", "If an account exists for that address, a reset link has been sent."));
     } catch (cause) {

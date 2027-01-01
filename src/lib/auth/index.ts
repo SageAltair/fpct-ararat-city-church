@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
 import { Pool } from "pg";
 import { accessControl, churchRoles } from "./permissions";
+import { resolveTrustedAuthOrigins } from "./trusted-origins";
 import { sendChurchEmail, escapeEmailHtml, emailDeliveryConfigured } from "@/lib/email/resend";
 import { resolvePublicAppUrl, toPublicAppUrl } from "@/lib/public-app-url";
 
@@ -52,11 +53,7 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
   secret: process.env.BETTER_AUTH_SECRET,
   database: databasePool,
-  trustedOrigins: [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? []),
-  ],
+  trustedOrigins: resolveTrustedAuthOrigins(),
   emailAndPassword: {
     enabled: true,
     // Public sign-up is still controlled by ALLOW_INITIAL_SIGNUP. When enabled,

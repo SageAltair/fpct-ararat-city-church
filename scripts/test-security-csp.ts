@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildContentSecurityPolicy } from "../src/modules/security/content-security-policy";
+import { resolveCspMode } from "../src/modules/security/csp-rollout";
 
 const nonce = "YWJjZGVmZ2hpamtsbW5vcA==";
 const policy = buildContentSecurityPolicy(nonce);
@@ -25,14 +26,21 @@ assert.equal(policy.includes("script-src 'unsafe-inline'"), false);
 assert.throws(() => buildContentSecurityPolicy("not a nonce"), /valid base64 request nonce/);
 assert.throws(() => buildContentSecurityPolicy(""), /valid base64 request nonce/);
 
+assert.equal(resolveCspMode({ vercelEnv: "development", configuredMode: "enforce", gitBranch: "staging/task-18-email-campaign-audit" }), "off");
+assert.equal(resolveCspMode({ vercelEnv: "production", configuredMode: "enforce", gitBranch: "staging/task-18-email-campaign-audit" }), "off");
+assert.equal(resolveCspMode({ vercelEnv: "preview", configuredMode: "enforce", gitBranch: "feature/other" }), "report-only");
+assert.equal(resolveCspMode({ vercelEnv: "preview", configuredMode: "report-only", gitBranch: "staging/task-18-email-campaign-audit" }), "report-only");
+assert.equal(resolveCspMode({ vercelEnv: "preview", configuredMode: "enforce", gitBranch: "staging/task-18-email-campaign-audit" }), "enforce");
+
 const proxy = readFileSync(new URL("../src/proxy.ts", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-assert.match(proxy, /VERCEL_ENV === "preview"/);
-assert.doesNotMatch(proxy, /VERCEL_ENV === "production"/);
 assert.match(proxy, /requestHeaders\.set\("Content-Security-Policy", policy\)/);
+assert.match(proxy, /response\.headers\.set\("Content-Security-Policy", policy\)/);
 assert.match(proxy, /response\.headers\.set\("Content-Security-Policy-Report-Only", policy\)/);
+assert.match(proxy, /VERCEL_GIT_COMMIT_REF/);
+assert.match(proxy, /FPCT_CSP_MODE/);
 assert.match(proxy, /NextResponse\.next\(\{[\s\S]*request:\s*\{\s*headers:\s*requestHeaders/);
 assert.ok(proxy.includes('matcher: ["/((?!api/|_next/|.*\\\\..*).*)"]'));
 assert.match(layout, /export const dynamic = "force-dynamic"/);
 
-console.log("CSP policy contract: PASS (preview-only nonce propagation, report-only response, dynamic rendering, no unsafe-eval or inline scripts)");
+console.log("CSP policy contract: PASS (per-request nonce, staging-branch enforcement gate, report-only fallback, no unsafe-eval or inline scripts)");

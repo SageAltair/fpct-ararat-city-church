@@ -61,3 +61,12 @@ Potential policy directives to evaluate (not a proposed final header): `default-
 - All six responses had distinct nonces; no generated script was missing its request nonce. No inline style elements were emitted on these routes, so the temporary `style-src-attr` exception remains only for React style attributes, not `<style>` blocks.
 - The admin route remains excluded from PASS because the local database still lacks Better Auth `rateLimit`; it returned HTTP 500 while CSP propagation itself was present. Do not resolve by bypassing migration 0040 / migration-history safeguards.
 - Local server stopped. No deployment, staging, production, database, commit or push actions.
+
+
+## Staging authentication hardening follow-up - 2027-01-01
+
+- Added an explicit CSP mode resolver. The policy remains report-only by default on Vercel Preview; enforcement is available only when `FPCT_CSP_MODE=enforce` is configured on the exact `staging/task-18-email-campaign-audit` branch. Production and local development remain outside this rollout. Nonce propagation and the narrowly scoped React style-attribute exception are retained.
+- The staging browser-violation review is still not complete. The preview is protected by Vercel SSO, and no authenticated browser evidence covering public, admin, authentication, media and account flows was available during this pass. Do not set `FPCT_CSP_MODE=enforce` until that review is completed. The mode gate is implemented and covered by tests, but enforcement is not yet active.
+- Authentication now sets Secure cookies on Vercel Preview as well as Production, keeps local HTTP development usable, rejects weak/placeholder Better Auth secrets, and fails startup if server-only secret names are configured with a `NEXT_PUBLIC_` prefix.
+- The server-only secret guard allows public Supabase URL/anon-key configuration while rejecting public database URLs, migration URLs, passwords, tokens, service keys and private API keys.
+- No `unsafe-eval` or inline-script exception was introduced. The existing `style-src-attr 'unsafe-inline'` exception remains and still requires a documented acceptance or a later CSS refactor.

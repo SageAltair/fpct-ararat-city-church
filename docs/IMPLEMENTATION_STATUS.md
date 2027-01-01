@@ -1261,3 +1261,13 @@ This entry supersedes earlier statements in this file that still describe 0024 a
 - PASS: operational-alert domain, dispatcher, DB integration, UI contract, cron-lock, cron-config, cron-idempotency, cron-observability and cron-auth tests (eight operational/cron suites plus UI contract).
 - PASS: authenticated local browser workflow: super-admin incident resolution, member-role HTTP 403, audit persistence and resolved-filter visibility. Temporary users, sessions, incident, audit record, browser cookie and target were cleaned up.
 - No staging or production database/migration changes, no Vercel changes, no email delivery, no deployment, commit or push. The local app and temporary browser/restore services were stopped.
+
+
+## Staging authentication security follow-up - 2027-01-01
+
+- Vercel staging environment metadata was reviewed without decrypting or printing values. The following branch-scoped variables were reclassified from encrypted Config to Sensitive: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `SUPABASE_SECRET_KEY`, `SMTP_USER`, `SMTP_PASS`, and `FPCT_VERCEL_PROTECTION_BYPASS`. Their existing values, targets and branch scope were preserved. `CRON_SECRET` was already Sensitive. No production variables were changed.
+- Added server-side secret-name/strength validation and enabled Secure authentication cookies on Preview HTTPS deployments.
+- Added migration `0052_protect_shared_auth_rate_limits.sql` to enable RLS on Better Auth's shared `public."rateLimit"` table, revoke table privileges from PUBLIC/anon/authenticated/service_role, and allow only the dedicated local/staging runtime roles through explicit policies. Added matching local runtime grants/policy.
+- The staging database currently reports RLS disabled on `public."rateLimit"` and seven existing rows. The migration has NOT been applied to staging. Supabase's security advisory explicitly requires policy selection and forbids automatic remediation; the earlier staging audit also requires a verified data-inclusive backup and isolated restore before DDL. Both remain hard gates.
+- CSP now has a tested staging-branch-only enforcement switch (`FPCT_CSP_MODE=enforce`); the default remains report-only. Staging enforcement has NOT been activated because browser violation review across auth/admin/media flows is still outstanding and preview access is SSO-protected.
+- Vercel environment metadata endpoint access initially returned 403; the authorized Vercel CLI fallback succeeded. Only metadata was read. No secret values were decrypted, logged, rotated or changed.

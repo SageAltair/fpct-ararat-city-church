@@ -38,15 +38,39 @@ async function main() {
 
   try {
     const migrationSql = await readFile("database/migrations/0051_shared_auth_rate_limits.sql", "utf8");
+    const protectionSql = await readFile("database/migrations/0052_protect_shared_auth_rate_limits.sql", "utf8");
     assert.match(migrationSql, /CREATE TABLE IF NOT EXISTS public\."rateLimit"/);
     assert.match(migrationSql, /key text NOT NULL UNIQUE/);
     assert.match(migrationSql, /"lastRequest" bigint/);
+    assert.match(protectionSql, /ENABLE ROW LEVEL SECURITY/);
+    assert.match(protectionSql, /REVOKE ALL ON TABLE public\."rateLimit" FROM PUBLIC/);
 
     await adminPool.query('CREATE SCHEMA "' + schema + '"');
     schemaCreated = true;
-    await adminPool.query(migrationSql.replaceAll("public.", '"' + schema + '".'));
+    const scopedMigrationSql = migrationSql.replaceAll("public.", '"' + schema + '".');
+    const scopedProtectionSql = protectionSql.replaceAll("public.", '"' + schema + '".');
+    await adminPool.query(scopedMigrationSql);
+    await adminPool.query(scopedProtectionSql);
     await adminPool.query('GRANT USAGE ON SCHEMA "' + schema + '" TO fpct_local_app');
-    await adminPool.query('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "' + schema + '"."rateLimit" TO fpct_local_app');
+
+    const rls = await adminPool.query<{ relrowsecurity: boolean }>(
+      'SELECT relrowsecurity FROM pg_class WHERE oid=$1::regclass',
+      ['"' + schema + '"."rateLimit"'],
+    );
+    assert.equal(rls.rows[0]?.relrowsecurity, true, "Better Auth rate-limit table must have RLS enabled.");
+    const policies = await adminPool.query<{ policyname: string }>(
+      "SELECT policyname FROM pg_policies WHERE schemaname=$1 AND tablename=$2",
+      [schema, "rateLimit"],
+    );
+    assert.ok(policies.rows.some((row) => row.policyname === "rate_limit_fpct_local_app"), "Local runtime role must have an explicit RLS policy.");
+    const grants = await adminPool.query<{ grantee: string }>(
+      "SELECT grantee FROM information_schema.role_table_grants WHERE table_schema=$1 AND table_name=$2",
+      [schema, "rateLimit"],
+    );
+    assert.ok(grants.rows.some((row) => row.grantee === "fpct_local_app"), "Local runtime role must retain table DML grants.");
+    for (const deniedRole of ["anon", "authenticated", "service_role"]) {
+      assert.equal(grants.rows.some((row) => row.grantee === deniedRole), false, deniedRole + " must not have direct rate-limit table grants.");
+    }
 
     const scopedRuntimeUrl = new URL(runtimeUrl);
     scopedRuntimeUrl.searchParams.set("options", "-csearch_path=" + schema + ",public");
@@ -92,7 +116,7 @@ async function main() {
     assert.ok(Number(counters.rows[0]?.rows ?? 0) >= 2, "Expected independent persisted rate-limit keys.");
     assert.ok(Number(counters.rows[0]?.maximum ?? 0) >= 2, "Expected a persisted request counter greater than one.");
 
-    console.log("PASS: isolated PostgreSQL rate-limit schema and runtime permissions");
+    console.log("PASS: isolated PostgreSQL rate-limit schema has RLS and an explicit local-runtime policy");
     console.log("PASS: project Better Auth instance persisted counters in PostgreSQL");
     console.log("PASS: second independent Better Auth instance observed the same blocked IP");
     console.log("PASS: separate client IP received an independent counter");
@@ -102,7 +126,6 @@ async function main() {
     if (schemaCreated) await adminPool.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
     await adminPool.end();
   }
-
 }
 
 void main().catch((error) => {

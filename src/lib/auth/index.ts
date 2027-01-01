@@ -4,14 +4,20 @@ import { admin } from "better-auth/plugins";
 import { Pool } from "pg";
 import { accessControl, churchRoles } from "./permissions";
 import { resolveTrustedAuthOrigins } from "./trusted-origins";
+import { findPublicSecretEnvironmentVariables, isSecureAuthDeployment, isStrongServerSecret } from "./security-config";
 import { sendChurchEmail, escapeEmailHtml, emailDeliveryConfigured } from "@/lib/email/resend";
 import { resolvePublicAppUrl, toPublicAppUrl } from "@/lib/public-app-url";
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is required to initialize authentication.");
 }
-if (!process.env.BETTER_AUTH_SECRET || process.env.BETTER_AUTH_SECRET.length < 32) {
-  throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
+const publicSecretVariables = findPublicSecretEnvironmentVariables(process.env);
+if (publicSecretVariables.length) {
+  throw new Error("Server-only secrets must never use NEXT_PUBLIC_: " + publicSecretVariables.join(", "));
+}
+const authSecret = process.env.BETTER_AUTH_SECRET;
+if (!isStrongServerSecret(authSecret)) {
+  throw new Error("BETTER_AUTH_SECRET must contain at least 32 non-whitespace characters.");
 }
 
 // Remove URL-level SSL options because node-postgres gives them precedence over
@@ -46,12 +52,13 @@ export const databasePool = globalForDatabase.fpctDatabasePool ?? new Pool({
 globalForDatabase.fpctDatabasePool = databasePool;
 
 const isProduction = process.env.NODE_ENV === "production";
+const isSecureDeployment = isSecureAuthDeployment({ vercelEnv: process.env.VERCEL_ENV });
 const useDatabaseRateLimitStorage = isProduction || process.env.FPCT_AUTH_RATE_LIMIT_STORAGE === "database";
 
 export const auth = betterAuth({
   appName: "FPCT Ararat City Church",
   baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
-  secret: process.env.BETTER_AUTH_SECRET,
+  secret: authSecret,
   database: databasePool,
   trustedOrigins: resolveTrustedAuthOrigins(),
   emailAndPassword: {
@@ -127,11 +134,11 @@ export const auth = betterAuth({
     cookieCache: { enabled: false },
   },
   advanced: {
-    useSecureCookies: isProduction,
+    useSecureCookies: isSecureDeployment,
     defaultCookieAttributes: {
       httpOnly: true,
       sameSite: "lax",
-      secure: isProduction,
+      secure: isSecureDeployment,
     },
   },
   rateLimit: {

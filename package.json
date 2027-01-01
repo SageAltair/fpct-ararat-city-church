@@ -140,7 +140,9 @@
     "test:communication-pagination:browser:local": "tsx scripts/test-communication-pagination-authenticated-browser.mjs",
     "test:member-histories-pagination:browser:local": "tsx scripts/test-member-histories-pagination-authenticated-browser.mjs",
     "test:member-runtime-failures:browser:local": "tsx scripts/test-member-runtime-failures-authenticated-browser.mjs",
-    "test:member-announcement-pagination:browser:local": "tsx scripts/test-member-announcement-pagination-authenticated-browser.mjs"
+    "test:member-announcement-pagination:browser:local": "tsx scripts/test-member-announcement-pagination-authenticated-browser.mjs",
+    "test:auth-security-config": "tsx scripts/test-auth-security-config.ts",
+    "test:csp-rollout": "tsx scripts/test-csp-rollout.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

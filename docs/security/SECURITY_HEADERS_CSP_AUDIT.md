@@ -70,3 +70,5 @@ Potential policy directives to evaluate (not a proposed final header): `default-
 - Authentication now sets Secure cookies on Vercel Preview as well as Production, keeps local HTTP development usable, rejects weak/placeholder Better Auth secrets, and fails startup if server-only secret names are configured with a `NEXT_PUBLIC_` prefix.
 - The server-only secret guard allows public Supabase URL/anon-key configuration while rejecting public database URLs, migration URLs, passwords, tokens, service keys and private API keys.
 - No `unsafe-eval` or inline-script exception was introduced. The existing `style-src-attr 'unsafe-inline'` exception remains and still requires a documented acceptance or a later CSS refactor.
+
+- A live preview access probe was redirected to the Vercel Authentication page before the application loaded. CSP messages observed during that probe belonged to Vercel's own login page (its restrictive `script-src 'none'` / `connect-src 'none'` policy), not the FPCT application. They are excluded from the application's CSP findings. The short-lived preview share link was not used to access the app; Vercel Authentication was not disabled.

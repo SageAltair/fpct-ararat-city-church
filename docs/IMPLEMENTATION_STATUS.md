@@ -1272,7 +1272,7 @@ This entry supersedes earlier statements in this file that still describe 0024 a
 - CSP now has a tested staging-branch-only enforcement switch (`FPCT_CSP_MODE=enforce`); the default remains report-only. Staging enforcement has NOT been activated because browser violation review across auth/admin/media flows is still outstanding and preview access is SSO-protected.
 - Vercel environment metadata endpoint access initially returned 403; the authorized Vercel CLI fallback succeeded. Only metadata was read. No secret values were decrypted, logged, rotated or changed.
 
- 
+
 ## Staging Better Auth rate-limit table protection - 2027-01-01
 
 - Target: Supabase staging project `hbwisnsgduwnphqrmcjp` (`fpct-ararat-city-church-staging`), PostgreSQL 17.12. Production was not accessed or changed.

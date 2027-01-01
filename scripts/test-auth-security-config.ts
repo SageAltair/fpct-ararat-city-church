@@ -38,4 +38,4 @@ assert.deepEqual(
   ],
 );
 
-console.log("Auth security configuration: PASS (HTTPS preview cookies, high-entropy server secret, no public secret variables)");
+console.log("Auth security configuration: PASS (HTTPS preview cookies, non-placeholder server secret, no public secret variables)");
